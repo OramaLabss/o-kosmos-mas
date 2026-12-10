@@ -1,0 +1,17 @@
+# Dependencies & build output
+node_modules
+dist
+dist-ssr
+*.local
+
+# Netlify, Cloudflare & environment secrets (NEVER commit API keys)
+.netlify
+.wrangler
+.dev.vars
+.env
+.env.*
+!.env.example
+!.dev.vars.example
+
+# Editor / OS
+.DS_Store
