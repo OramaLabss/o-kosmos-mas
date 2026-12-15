@@ -12,6 +12,7 @@ import {
   getCompanionLabel,
   getCompanionLabelEl,
 } from '../../components/ui/MythPrimitives';
+import { SchoolBrandPill } from '../../components/ui/SchoolBrandBadge';
 import type { GreekWearable, MythicCompanion } from '../../core/types';
 import { playGreekAudio } from '../../services/mythAudio';
 import { usePlatformStore } from '../../store/usePlatformStore';
@@ -57,6 +58,7 @@ export function ProfileSwitchScreen() {
   const navigate = useNavigate();
   const children = usePlatformStore((s) => s.children);
   const classroom = usePlatformStore((s) => s.classroom);
+  const hasLinkedSchool = Boolean(classroom && children.some((c) => Boolean(c.classroomId)));
   const family = usePlatformStore((s) => s.family);
   const pendingInviteCode = usePlatformStore((s) => s.pendingInviteCode);
   const selectChild = usePlatformStore((s) => s.selectChild);
@@ -221,11 +223,21 @@ export function ProfileSwitchScreen() {
       {/* Pinned Top Header */}
       <header className="relative shrink-0 z-30 mx-auto flex w-full max-w-[1344px] flex-col items-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 text-center sm:px-8">
         <div className="flex w-full items-center justify-between gap-3">
-          <span className="hidden w-[110px] sm:inline-block" aria-hidden="true" />
-          <div className="inline-flex items-center rounded-full border-[3px] border-aegean-cobalt bg-cycladic-white px-5 py-1.5 shadow-[0_4px_0_#0B4F9C]">
-            <MythCrest clickable primary="el" />
+          <span className="hidden w-[110px] shrink-0 sm:inline-block" aria-hidden="true" />
+          <div className="flex min-w-0 flex-wrap items-center justify-center gap-2.5">
+            <div className="inline-flex items-center rounded-full border-[3px] border-aegean-cobalt bg-cycladic-white px-5 py-1.5 shadow-[0_4px_0_#0B4F9C]">
+              <MythCrest clickable primary="el" />
+            </div>
+            {hasLinkedSchool && classroom ? (
+              <SchoolBrandPill
+                schoolName={classroom.schoolName}
+                logoUrl={classroom.schoolLogoUrl}
+                subtitle={classroom.className}
+                className="hidden md:inline-flex"
+              />
+            ) : null}
           </div>
-          <div className="flex w-auto sm:w-[110px] justify-end">
+          <div className="flex w-auto shrink-0 sm:w-[110px] justify-end">
             <MythButton
               variant="white"
               size="sm"
@@ -237,6 +249,15 @@ export function ProfileSwitchScreen() {
             </MythButton>
           </div>
         </div>
+        {hasLinkedSchool && classroom ? (
+          <div className="mt-2.5 flex w-full justify-center md:hidden">
+            <SchoolBrandPill
+              schoolName={classroom.schoolName}
+              logoUrl={classroom.schoolLogoUrl}
+              subtitle={classroom.className}
+            />
+          </div>
+        ) : null}
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 sm:mt-5">
           <h1 className="text-[26px] font-black leading-[1.12] tracking-tight text-aegean-navy sm:text-[38px]">

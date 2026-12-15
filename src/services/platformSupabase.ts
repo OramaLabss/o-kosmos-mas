@@ -458,19 +458,83 @@ export async function ensureAdultBootstrap(
   return { ok: true, familyId: null, role };
 }
 
+const ALLOWED_SCHOOL_LOGO_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_SCHOOL_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB
+
+export async function uploadSchoolLogoFile(
+  userId: string,
+  file: File,
+): Promise<{ ok: boolean; publicUrl?: string; error?: string }> {
+  if (!supabase || !isUuid(userId)) {
+    return { ok: false, error: 'Sign in to an EU Teacher account to upload a school logo.' };
+  }
+  if (!ALLOWED_SCHOOL_LOGO_MIME.has(file.type)) {
+    return { ok: false, error: 'Please upload a PNG, JPG, or WebP image.' };
+  }
+  if (file.size > MAX_SCHOOL_LOGO_BYTES) {
+    return { ok: false, error: 'School logo must be 2 MB or smaller.' };
+  }
+
+  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const filePath = `${userId}/school-logo-${Date.now()}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('school-logos')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: file.type,
+    });
+
+  if (uploadError) {
+    return { ok: false, error: uploadError.message };
+  }
+
+  const { data } = supabase.storage.from('school-logos').getPublicUrl(filePath);
+  if (!data?.publicUrl) {
+    return { ok: false, error: 'Logo uploaded, but public URL could not be resolved.' };
+  }
+  return { ok: true, publicUrl: data.publicUrl };
+}
+
 export async function createCloudSchool(params: {
   schoolName: string;
   countryCode?: string;
+  logoUrl?: string | null;
 }): Promise<{ ok: boolean; school?: SchoolSummary; error?: string }> {
   if (!supabase) return { ok: false, error: 'Supabase not configured.' };
   const { data, error } = await supabase.rpc('create_school_and_membership', {
     p_school_name: params.schoolName.trim(),
     p_country_code: (params.countryCode ?? 'GB').trim().toUpperCase() || 'GB',
+    p_logo_url: params.logoUrl?.trim() || null,
   });
   if (error) return { ok: false, error: error.message };
   const res = data as { ok?: boolean; school?: SchoolSummary; error?: string } | null;
   if (!res?.ok || !res.school) {
     return { ok: false, error: res?.error ?? 'Could not create school.' };
+  }
+  return { ok: true, school: res.school };
+}
+
+export async function updateCloudSchoolBranding(params: {
+  schoolId: string;
+  schoolName?: string;
+  logoUrl?: string | null;
+  clearLogo?: boolean;
+}): Promise<{ ok: boolean; school?: SchoolSummary; error?: string }> {
+  if (!supabase || !isUuid(params.schoolId)) {
+    return { ok: false, error: 'Active school required.' };
+  }
+  const { data, error } = await supabase.rpc('update_school_branding', {
+    p_school_id: params.schoolId,
+    p_school_name: params.schoolName?.trim() || null,
+    p_logo_url: params.logoUrl?.trim() || null,
+    p_clear_logo: Boolean(params.clearLogo),
+  });
+  if (error) return { ok: false, error: error.message };
+  const res = data as { ok?: boolean; school?: SchoolSummary; error?: string } | null;
+  if (!res?.ok || !res.school) {
+    return { ok: false, error: res?.error ?? 'Could not update school branding.' };
   }
   return { ok: true, school: res.school };
 }
@@ -557,6 +621,7 @@ export async function createCloudTeacherClassroom(params: {
   teacherUserId: string;
   schoolId?: string | null;
   schoolName: string;
+  schoolLogoUrl?: string | null;
   className: string;
   teacherDisplayName: string;
   classCode?: string;
@@ -613,6 +678,7 @@ export async function createCloudTeacherClassroom(params: {
       id: created.id as string,
       schoolId: (created.school_id as string | null) ?? null,
       schoolName: created.school_name as string,
+      schoolLogoUrl: params.schoolLogoUrl ?? null,
       className: created.class_name as string,
       teacherDisplayName: created.teacher_display_name as string,
       classCode: created.class_code as string,
@@ -1072,7 +1138,7 @@ export async function hydrateCloudAccountState(
     const [schoolMemRes, ownedClassesRes] = await Promise.all([
       supabase
         .from('school_memberships')
-        .select('role, status, schools(id, name, country_code, teacher_join_code)')
+        .select('role, status, schools(id, name, country_code, logo_url, teacher_join_code)')
         .eq('user_id', userId)
         .eq('status', 'active')
         .limit(1)
@@ -1086,8 +1152,8 @@ export async function hydrateCloudAccountState(
 
     let school: SchoolSummary | null = null;
     const rawSchool = schoolMemRes.data?.schools as
-      | { id: string; name: string; country_code: string; teacher_join_code: string }
-      | { id: string; name: string; country_code: string; teacher_join_code: string }[]
+      | { id: string; name: string; country_code: string; logo_url: string | null; teacher_join_code: string }
+      | { id: string; name: string; country_code: string; logo_url: string | null; teacher_join_code: string }[]
       | null
       | undefined;
     const schoolObj = Array.isArray(rawSchool) ? rawSchool[0] : rawSchool;
@@ -1096,6 +1162,7 @@ export async function hydrateCloudAccountState(
         id: schoolObj.id,
         name: schoolObj.name,
         countryCode: schoolObj.country_code || 'GB',
+        logoUrl: schoolObj.logo_url ?? null,
         teacherJoinCode: schoolObj.teacher_join_code,
         role: (schoolMemRes.data?.role as 'school_admin' | 'teacher') ?? 'teacher',
       };
@@ -1150,7 +1217,8 @@ export async function hydrateCloudAccountState(
       return {
         id: cid,
         schoolId: (row.school_id as string | null) ?? school?.id ?? null,
-        schoolName: row.school_name as string,
+        schoolName: school?.name || (row.school_name as string),
+        schoolLogoUrl: school?.logoUrl ?? null,
         className: row.class_name as string,
         teacherDisplayName: row.teacher_display_name as string,
         classCode: row.class_code as string,
@@ -1321,7 +1389,8 @@ export async function hydrateCloudAccountState(
 
     if (targetClassroomRow) {
       const cid = targetClassroomRow.id as string;
-      const [relRes, postsRes, evRes] = await Promise.all([
+      const targetSchoolId = (targetClassroomRow.school_id as string | null) ?? null;
+      const [relRes, postsRes, evRes, schoolRes] = await Promise.all([
         supabase.from('class_level_releases').select('*').eq('classroom_id', cid),
         supabase
           .from('class_story_posts')
@@ -1335,6 +1404,13 @@ export async function hydrateCloudAccountState(
           .eq('classroom_id', cid)
           .order('created_at', { ascending: false })
           .limit(25),
+        targetSchoolId
+          ? supabase
+              .from('schools')
+              .select('id, name, logo_url')
+              .eq('id', targetSchoolId)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
       ]);
 
       const releases: Record<string, ClassLevelRelease> = {};
@@ -1349,11 +1425,15 @@ export async function hydrateCloudAccountState(
       }
 
       const childNameById = new Map(children.map((c) => [c.id, c.displayName]));
+      const resolvedSchoolName =
+        (schoolRes.data?.name as string | undefined) || (targetClassroomRow.school_name as string);
+      const resolvedSchoolLogoUrl = (schoolRes.data?.logo_url as string | null | undefined) ?? null;
 
       classroom = {
         id: cid,
-        schoolId: (targetClassroomRow.school_id as string | null) ?? null,
-        schoolName: targetClassroomRow.school_name as string,
+        schoolId: targetSchoolId,
+        schoolName: resolvedSchoolName,
+        schoolLogoUrl: resolvedSchoolLogoUrl,
         className: targetClassroomRow.class_name as string,
         teacherDisplayName: targetClassroomRow.teacher_display_name as string,
         classCode: targetClassroomRow.class_code as string,
@@ -1368,7 +1448,7 @@ export async function hydrateCloudAccountState(
         id: p.id as string,
         classroomId: cid,
         authorName: p.author_name as string,
-        schoolName: targetClassroomRow.school_name as string,
+        schoolName: resolvedSchoolName,
         message: p.message as string,
         createdAtLabel: formatRelativeTime(p.created_at as string),
         childName: p.child_id ? childNameById.get(p.child_id as string) : undefined,

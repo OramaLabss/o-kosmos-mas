@@ -70,6 +70,7 @@ export interface SchoolSummary {
   id: string;
   name: string;
   countryCode: string;
+  logoUrl?: string | null;
   teacherJoinCode: string;
   role: 'school_admin' | 'teacher';
 }
@@ -91,6 +92,7 @@ export interface InvitePreview {
   inviteType?: 'personal_invite' | 'class_code';
   code?: string;
   schoolName?: string;
+  schoolLogoUrl?: string | null;
   className?: string;
   teacherDisplayName?: string;
   childHintName?: string | null;
@@ -101,6 +103,7 @@ export interface Classroom {
   id: string;
   schoolId?: string | null;
   schoolName: string;
+  schoolLogoUrl?: string | null;
   className: string;
   teacherDisplayName: string;
   classCode: string;

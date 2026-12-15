@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
+import { SchoolCoBrandBanner, SchoolLogoAvatar } from '../../components/ui/SchoolBrandBadge';
 import {
   GreekWordChip,
   MythAvatar,
@@ -103,6 +104,7 @@ export function ParentHomeScreen() {
   const children = usePlatformStore((s) => s.children);
   const activeChildId = usePlatformStore((s) => s.activeChildId);
   const classroom = usePlatformStore((s) => s.classroom);
+  const hasLinkedSchool = Boolean(classroom && children.some((c) => Boolean(c.classroomId)));
   const pendingInviteCode = usePlatformStore((s) => s.pendingInviteCode);
   const laurelEvents = usePlatformStore((s) => s.laurelEvents);
   const classStoryPosts = usePlatformStore((s) => s.classStoryPosts);
@@ -441,6 +443,22 @@ export function ParentHomeScreen() {
         {/* Scrollable Inner Workspace */}
         <main className="flex-1 min-h-0 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1280px] px-4 py-5 sm:px-6 md:py-7 lg:px-8">
+
+          {hasLinkedSchool && classroom ? (
+            <div className="mb-6">
+              <SchoolCoBrandBanner
+                schoolName={classroom.schoolName}
+                logoUrl={classroom.schoolLogoUrl}
+                eyebrow="Connected School • Συνδεδεμένο Σχολείο"
+                subtitle={`${classroom.className} • ${classroom.teacherDisplayName}`}
+                rightSlot={
+                  <MythBadge tone="gold" className="px-3.5 py-1.5 text-[13px] font-black tabular-nums">
+                    Term {classroom.activeTerm} • {classroom.classCode}
+                  </MythBadge>
+                }
+              />
+            </div>
+          ) : null}
 
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' ? (
@@ -805,15 +823,24 @@ export function ParentHomeScreen() {
           {activeTab === 'story' ? (
             <section className="flex flex-col gap-5">
               <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h2 className="text-[20px] font-black text-aegean-navy">
-                    Class Story &amp; Laurel Celebrations
-                  </h2>
-                  <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                    {classroom
-                      ? `Warm classroom updates and positive Laurel Points from ${classroom.teacherDisplayName} at ${classroom.schoolName}.`
-                      : 'Connect a child to their Greek school classroom to receive teacher updates and Laurel Points.'}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3.5">
+                  {hasLinkedSchool && classroom ? (
+                    <SchoolLogoAvatar
+                      schoolName={classroom.schoolName}
+                      logoUrl={classroom.schoolLogoUrl}
+                      size="sm"
+                    />
+                  ) : null}
+                  <div className="min-w-0">
+                    <h2 className="text-[20px] font-black text-aegean-navy">
+                      Class Story &amp; Laurel Celebrations
+                    </h2>
+                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                      {hasLinkedSchool && classroom
+                        ? `Warm classroom updates and positive Laurel Points from ${classroom.teacherDisplayName} at ${classroom.schoolName}.`
+                        : 'Connect a child to their Greek school classroom to receive teacher updates and Laurel Points.'}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -1069,13 +1096,22 @@ export function ParentHomeScreen() {
             <section className="flex flex-col gap-6">
               <MythCard interactive={false} className="p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-[20px] font-black text-aegean-navy">
-                      School Class Sync &amp; Release Mode
-                    </h2>
-                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                      Link a child with their teacher&apos;s Class Code or Invite Code (e.g. MYT-4821 or INV-9K2P) to follow Term pacing, or keep them in Family Self-Paced Mode.
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    {hasLinkedSchool && classroom ? (
+                      <SchoolLogoAvatar
+                        schoolName={classroom.schoolName}
+                        logoUrl={classroom.schoolLogoUrl}
+                        size="sm"
+                      />
+                    ) : null}
+                    <div className="min-w-0">
+                      <h2 className="text-[20px] font-black text-aegean-navy">
+                        School Class Sync &amp; Release Mode
+                      </h2>
+                      <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                        Link a child with their teacher&apos;s Class Code or Invite Code (e.g. MYT-4821 or INV-9K2P) to follow Term pacing, or keep them in Family Self-Paced Mode.
+                      </p>
+                    </div>
                   </div>
                   {pendingInviteCode ? (
                     <MythBadge tone="olive">Pending Invite: {pendingInviteCode}</MythBadge>
@@ -1230,16 +1266,23 @@ export function ParentHomeScreen() {
               )}
 
               {/* Live Teacher Release Schedule Preview for Parents */}
-              {classroom ? (
+              {hasLinkedSchool && classroom ? (
                 <MythCard interactive={false} className="p-5 sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-lg font-black text-aegean-navy">
-                        {classroom.schoolName} • {classroom.className} Term Release Schedule
-                      </h3>
-                      <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                        Live pacing controlled by {classroom.teacherDisplayName} (Class Code: {classroom.classCode})
-                      </p>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <SchoolLogoAvatar
+                        schoolName={classroom.schoolName}
+                        logoUrl={classroom.schoolLogoUrl}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <h3 className="text-lg font-black text-aegean-navy">
+                          {classroom.schoolName} • {classroom.className} Term Release Schedule
+                        </h3>
+                        <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                          Live pacing controlled by {classroom.teacherDisplayName} (Class Code: {classroom.classCode})
+                        </p>
+                      </div>
                     </div>
                     <MythBadge tone="olive">Term {classroom.activeTerm}</MythBadge>
                   </div>

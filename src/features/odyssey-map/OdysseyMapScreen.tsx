@@ -23,6 +23,7 @@ import {
   MythButton,
   MythModal,
 } from '../../components/ui/MythPrimitives';
+import { SchoolLogoAvatar } from '../../components/ui/SchoolBrandBadge';
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../../core/greekAudioCatalog';
 import { CURRICULUM_LEVELS, resolveLevelState } from '../../core/levelRelease';
 import type { CurriculumLevel, LevelAvailability } from '../../core/types';
@@ -673,11 +674,23 @@ export function OdysseyMapScreen() {
           {/* Center Bilingual Mode Badge */}
           <div className="order-3 flex w-full justify-center md:order-2 md:w-auto">
             {isSchoolLinked && classroom ? (
-              <MythBadge tone="olive" className="px-4 py-1.5 text-[13px]">
-                <span>
-                  Τάξη {classroom.teacherDisplayName} • Term {classroom.activeTerm}
+              <div
+                className="inline-flex max-w-full items-center gap-2 rounded-full border-2 border-aegean-border bg-cycladic-white py-1 pl-1.5 pr-3.5 text-[13px] font-extrabold text-aegean-navy"
+                title={`${classroom.schoolName} • Τάξη ${classroom.teacherDisplayName} • Term ${classroom.activeTerm}`}
+              >
+                <SchoolLogoAvatar
+                  schoolName={classroom.schoolName}
+                  logoUrl={classroom.schoolLogoUrl}
+                  size="xs"
+                />
+                <span className="truncate">{classroom.schoolName}</span>
+                <span className="hidden shrink-0 text-aegean-navy-muted lg:inline">
+                  • Τάξη {classroom.teacherDisplayName}
                 </span>
-              </MythBadge>
+                <span className="shrink-0 rounded-full border border-olive-green/30 bg-olive-tint px-2 py-0.5 text-[11.5px] font-black text-olive-green">
+                  Term {classroom.activeTerm}
+                </span>
+              </div>
             ) : (
               <MythBadge tone="cobalt" className="px-4 py-1.5 text-[13px]">
                 <span>Οικογενειακή Λειτουργία • Family Mode</span>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -10,12 +10,14 @@ import {
   Check,
   Copy,
   GraduationCap,
+  ImagePlus,
   KeyRound,
   Link2,
   Lock,
   LogOut,
   Mail,
   MessageSquarePlus,
+  Pencil,
   Plus,
   QrCode,
   RefreshCw,
@@ -23,6 +25,7 @@ import {
   Share2,
   Sparkles,
   Star,
+  Trash2,
   Trophy,
   Unlock,
   UserPlus,
@@ -30,6 +33,11 @@ import {
   X,
 } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
+import {
+  SchoolBrandPill,
+  SchoolCoBrandBanner,
+  SchoolLogoAvatar,
+} from '../../components/ui/SchoolBrandBadge';
 import {
   GreekWordChip,
   MythAvatar,
@@ -58,6 +66,18 @@ type TeacherTab = 'releases' | 'class' | 'story' | 'codes' | 'curriculum';
 type TermFilter = 1 | 2 | 3 | 'all';
 
 const VALID_TABS: TeacherTab[] = ['releases', 'class', 'story', 'codes', 'curriculum'];
+const ALLOWED_SCHOOL_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_SCHOOL_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB
+
+function validateSchoolLogoFile(file: File): string | null {
+  if (!ALLOWED_SCHOOL_LOGO_TYPES.has(file.type)) {
+    return 'Please choose a PNG, JPG, or WebP image.';
+  }
+  if (file.size > MAX_SCHOOL_LOGO_BYTES) {
+    return 'School logo must be 2 MB or smaller.';
+  }
+  return null;
+}
 
 const COUNTRY_OPTIONS: { code: string; label: string }[] = [
   { code: 'GB', label: 'GB — United Kingdom' },
@@ -141,6 +161,7 @@ export function TeacherPortalScreen() {
   const laurelEvents = usePlatformStore((s) => s.laurelEvents);
 
   const createSchool = usePlatformStore((s) => s.createSchool);
+  const updateSchoolBranding = usePlatformStore((s) => s.updateSchoolBranding);
   const joinSchoolByCode = usePlatformStore((s) => s.joinSchoolByCode);
   const createTeacherClassroom = usePlatformStore((s) => s.createTeacherClassroom);
   const selectClassroom = usePlatformStore((s) => s.selectClassroom);
@@ -173,10 +194,46 @@ export function TeacherPortalScreen() {
   // State A: School setup form state
   const [schoolNameInput, setSchoolNameInput] = useState('');
   const [countryCodeInput, setCountryCodeInput] = useState('GB');
+  const [newSchoolLogoFile, setNewSchoolLogoFile] = useState<File | null>(null);
+  const [newSchoolLogoPreview, setNewSchoolLogoPreview] = useState<string | null>(null);
+  const newSchoolLogoInputRef = useRef<HTMLInputElement | null>(null);
   const [creatingSchool, setCreatingSchool] = useState(false);
 
   const [joinSchoolCodeInput, setJoinSchoolCodeInput] = useState('');
   const [joiningSchool, setJoiningSchool] = useState(false);
+
+  // School Branding Modal state (school_admin only)
+  const [showSchoolBrandingModal, setShowSchoolBrandingModal] = useState(false);
+  const [editSchoolName, setEditSchoolName] = useState('');
+  const [editLogoFile, setEditLogoFile] = useState<File | null>(null);
+  const [editLogoPreview, setEditLogoPreview] = useState<string | null>(null);
+  const [editClearLogo, setEditClearLogo] = useState(false);
+  const [savingBranding, setSavingBranding] = useState(false);
+  const editLogoInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!newSchoolLogoFile) {
+      setNewSchoolLogoPreview(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(newSchoolLogoFile);
+    setNewSchoolLogoPreview(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [newSchoolLogoFile]);
+
+  useEffect(() => {
+    if (!editLogoFile) {
+      setEditLogoPreview(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(editLogoFile);
+    setEditLogoPreview(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [editLogoFile]);
 
   // State B & New Class modal: Classroom creation state
   const [classNameInput, setClassNameInput] = useState('');
@@ -344,6 +401,105 @@ export function TeacherPortalScreen() {
     window.setTimeout(() => setCopiedSchoolCode(false), 2200);
   };
 
+  const handleNewSchoolLogoChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) return;
+    const validationError = validateSchoolLogoFile(file);
+    if (validationError) {
+      showToast({
+        message: 'Invalid school logo',
+        subMessage: validationError,
+        tone: 'danger',
+      });
+      e.target.value = '';
+      return;
+    }
+    setNewSchoolLogoFile(file);
+  };
+
+  const handleRemoveNewSchoolLogo = () => {
+    setNewSchoolLogoFile(null);
+    if (newSchoolLogoInputRef.current) {
+      newSchoolLogoInputRef.current.value = '';
+    }
+  };
+
+  const openSchoolBrandingModal = () => {
+    if (!school || school.role !== 'school_admin') return;
+    setEditSchoolName(school.name);
+    setEditLogoFile(null);
+    setEditClearLogo(false);
+    if (editLogoInputRef.current) {
+      editLogoInputRef.current.value = '';
+    }
+    setShowSchoolBrandingModal(true);
+  };
+
+  const handleEditLogoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) return;
+    const validationError = validateSchoolLogoFile(file);
+    if (validationError) {
+      showToast({
+        message: 'Invalid school logo',
+        subMessage: validationError,
+        tone: 'danger',
+      });
+      e.target.value = '';
+      return;
+    }
+    setEditLogoFile(file);
+    setEditClearLogo(false);
+  };
+
+  const handleRemoveEditLogo = () => {
+    setEditLogoFile(null);
+    setEditClearLogo(true);
+    if (editLogoInputRef.current) {
+      editLogoInputRef.current.value = '';
+    }
+  };
+
+  const handleSaveSchoolBranding = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!school) return;
+    const trimmedName = editSchoolName.trim();
+    if (!trimmedName) {
+      showToast({
+        message: 'School name required',
+        subMessage: 'Please enter your Greek school or academy name.',
+        tone: 'danger',
+      });
+      return;
+    }
+    setSavingBranding(true);
+    try {
+      const res = await updateSchoolBranding({
+        schoolName: trimmedName,
+        logoFile: editLogoFile,
+        clearLogo: editClearLogo,
+      });
+      if (!res.ok) {
+        showToast({
+          message: 'Could not update school branding',
+          subMessage: res.error ?? 'Please try again.',
+          tone: 'danger',
+        });
+        return;
+      }
+      showToast({
+        message: 'School branding updated!',
+        subMessage: `${res.school?.name ?? trimmedName} is now live across your classrooms & parent invites.`,
+        tone: 'olive',
+      });
+      setEditLogoFile(null);
+      setEditClearLogo(false);
+      setShowSchoolBrandingModal(false);
+    } finally {
+      setSavingBranding(false);
+    }
+  };
+
   const handleCreateSchoolSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = schoolNameInput.trim();
@@ -360,6 +516,7 @@ export function TeacherPortalScreen() {
       const res = await createSchool({
         schoolName: trimmed,
         countryCode: countryCodeInput,
+        logoFile: newSchoolLogoFile,
       });
       if (!res.ok || !res.school) {
         showToast({
@@ -370,6 +527,7 @@ export function TeacherPortalScreen() {
         return;
       }
       setSchoolNameInput('');
+      handleRemoveNewSchoolLogo();
       showToast({
         message: `${res.school.name} registered!`,
         subMessage: `Colleague Teacher Join Code: ${res.school.teacherJoinCode}`,
@@ -453,6 +611,124 @@ export function TeacherPortalScreen() {
       setCreatingClass(false);
     }
   };
+
+  const hasEditableSchoolLogo = Boolean(editLogoFile || (!editClearLogo && school?.logoUrl));
+
+  const schoolBrandingModal = school ? (
+    <MythModal
+      open={showSchoolBrandingModal && school.role === 'school_admin'}
+      onClose={() => {
+        if (!savingBranding) setShowSchoolBrandingModal(false);
+      }}
+      ariaLabelledBy="school-branding-modal-title"
+      maxWidthClass="max-w-md"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="school-branding-modal-title" className="text-xl font-black text-aegean-navy">
+            Edit School Branding
+          </h2>
+          <p className="text-xs font-bold text-aegean-navy-muted">
+            Partner School crest &amp; name shown alongside Mythiko Chorio.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (!savingBranding) setShowSchoolBrandingModal(false);
+          }}
+          aria-label="Close school branding modal"
+          className="myth-tactile myth-btn-white flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      <form
+        onSubmit={(e) => void handleSaveSchoolBranding(e)}
+        className="mt-4 flex flex-col gap-4"
+      >
+        <div className="flex flex-wrap items-center gap-3.5 rounded-2xl border-2 border-aegean-border bg-aegean-mist/55 p-3.5">
+          <SchoolLogoAvatar
+            schoolName={editSchoolName || school.name}
+            logoUrl={editLogoPreview ?? (editClearLogo ? null : school.logoUrl)}
+            size="lg"
+          />
+          <div className="min-w-0 flex-1">
+            <input
+              ref={editLogoInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleEditLogoFileChange}
+              className="hidden"
+              aria-label="Upload new school logo"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <MythButton
+                variant="white"
+                size="sm"
+                icon={<ImagePlus className="h-4 w-4" />}
+                onClick={() => editLogoInputRef.current?.click()}
+              >
+                Upload New Logo
+              </MythButton>
+              {hasEditableSchoolLogo ? (
+                <MythButton
+                  variant="white"
+                  size="sm"
+                  icon={<Trash2 className="h-4 w-4" />}
+                  onClick={handleRemoveEditLogo}
+                >
+                  Remove Logo
+                </MythButton>
+              ) : null}
+            </div>
+            <p className="mt-1.5 text-[11.5px] font-bold text-aegean-navy-muted">
+              {editLogoFile ? editLogoFile.name : 'PNG, JPG, or WebP • Max 2 MB'}
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="edit-school-name"
+            className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+          >
+            School Name
+          </label>
+          <input
+            id="edit-school-name"
+            type="text"
+            required
+            value={editSchoolName}
+            onChange={(e) => setEditSchoolName(e.target.value)}
+            placeholder="e.g. St. Sophia Greek School"
+            className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap justify-end gap-2.5 pt-1">
+          <MythButton
+            variant="white"
+            size="portal"
+            disabled={savingBranding}
+            onClick={() => setShowSchoolBrandingModal(false)}
+          >
+            Cancel
+          </MythButton>
+          <MythButton
+            type="submit"
+            variant="cobalt"
+            size="portal"
+            disabled={savingBranding}
+            icon={<Check className="h-4 w-4" />}
+          >
+            {savingBranding ? 'Saving...' : 'Save Branding'}
+          </MythButton>
+        </div>
+      </form>
+    </MythModal>
+  ) : null;
 
   // =========================================================================
   // STATE A: NO SCHOOL YET (!school)
@@ -558,6 +834,54 @@ export function TeacherPortalScreen() {
                         </option>
                       ))}
                     </select>
+                  </div>
+
+                  <div>
+                    <span className="mb-1.5 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                      School Logo (Optional • PNG, JPG, WebP — max 2 MB)
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3.5 rounded-2xl border-2 border-aegean-border bg-aegean-mist/55 p-3">
+                      <SchoolLogoAvatar
+                        schoolName={schoolNameInput || 'Your School'}
+                        logoUrl={newSchoolLogoPreview}
+                        size="lg"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <input
+                          ref={newSchoolLogoInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleNewSchoolLogoChange}
+                          className="hidden"
+                          aria-label="Upload school logo"
+                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <MythButton
+                            variant="white"
+                            size="sm"
+                            icon={<ImagePlus className="h-4 w-4" />}
+                            onClick={() => newSchoolLogoInputRef.current?.click()}
+                          >
+                            Upload School Logo
+                          </MythButton>
+                          {newSchoolLogoFile ? (
+                            <MythButton
+                              variant="white"
+                              size="sm"
+                              icon={<Trash2 className="h-4 w-4" />}
+                              onClick={handleRemoveNewSchoolLogo}
+                            >
+                              Remove
+                            </MythButton>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 truncate text-[11.5px] font-bold text-aegean-navy-muted">
+                          {newSchoolLogoFile
+                            ? newSchoolLogoFile.name
+                            : 'Displayed alongside Mythiko Chorio for your teachers & families.'}
+                        </p>
+                      </div>
+                    </div>
                   </div>
 
                   <MythButton
@@ -667,30 +991,37 @@ export function TeacherPortalScreen() {
           </div>
         </header>
 
-        <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col justify-center px-4 py-8 sm:px-6">
-          <MythCard interactive={false} className="flex flex-col gap-5 p-6 sm:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-olympus-gold-border bg-olympus-cream p-4">
-              <div>
-                <p className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
-                  Active School • {school.countryCode}
-                </p>
-                <h2 className="text-[20px] font-black text-aegean-navy">{school.name}</h2>
-              </div>
-              <div className="flex items-center gap-2">
-                <MythBadge tone="gold" className="tabular-nums">
-                  Join Code: {school.teacherJoinCode}
-                </MythBadge>
+        <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col justify-center gap-5 px-4 py-8 sm:px-6">
+          <SchoolCoBrandBanner
+            schoolName={school.name}
+            logoUrl={school.logoUrl}
+            eyebrow="Registered School • Σχολείο"
+            subtitle={`Teacher Join Code: ${school.teacherJoinCode}`}
+            rightSlot={
+              <>
                 <MythButton
                   variant="white"
                   size="sm"
                   icon={copiedSchoolCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   onClick={() => void handleCopySchoolJoinCode()}
                 >
-                  {copiedSchoolCode ? 'Copied' : 'Copy'}
+                  {copiedSchoolCode ? 'Copied' : 'Copy Code'}
                 </MythButton>
-              </div>
-            </div>
+                {school.role === 'school_admin' ? (
+                  <MythButton
+                    variant="gold"
+                    size="sm"
+                    icon={<Pencil className="h-3.5 w-3.5" />}
+                    onClick={openSchoolBrandingModal}
+                  >
+                    Edit Logo
+                  </MythButton>
+                ) : null}
+              </>
+            }
+          />
 
+          <MythCard interactive={false} className="flex flex-col gap-5 p-6 sm:p-8">
             <div>
               <h1 className="text-[24px] font-black tracking-tight text-aegean-navy sm:text-[28px]">
                 Create Your First Classroom
@@ -756,6 +1087,7 @@ export function TeacherPortalScreen() {
             </form>
           </MythCard>
         </main>
+        {schoolBrandingModal}
       </div>
     );
   }
@@ -944,22 +1276,39 @@ export function TeacherPortalScreen() {
 
           {/* School Badge & Multi-Class Switcher */}
           <div className="flex flex-col gap-2.5 rounded-2xl border-2 border-[#2A4E7E] bg-[#13325B] p-3.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
+            <div className="flex items-center gap-3">
+              <SchoolLogoAvatar schoolName={school.name} logoUrl={school.logoUrl} size="md" />
+              <div className="min-w-0 flex-1">
                 <p className="text-[10.5px] font-black uppercase tracking-wider text-olympus-gold">
-                  {school.countryCode} School
+                  {school.role === 'school_admin' ? 'School Admin' : 'Teacher'} • {school.countryCode}
                 </p>
                 <p className="truncate text-sm font-black text-cycladic-white">{school.name}</p>
               </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#2A4E7E] bg-[#0B2545]/75 px-2.5 py-1.5">
+              <span className="text-[11px] font-bold text-moonlight-muted">Join Code</span>
               <button
                 type="button"
                 onClick={() => void handleCopySchoolJoinCode()}
                 title="Copy teacher join code for colleagues"
-                className="myth-tactile shrink-0 rounded-lg border border-[#3B60A8] bg-[#1E3F6E] px-2 py-1 text-[11px] font-black text-olympus-gold tabular-nums hover:bg-[#274F88]"
+                className="myth-tactile shrink-0 rounded-lg border border-[#3B60A8] bg-[#1E3F6E] px-2 py-0.5 text-[11px] font-black text-olympus-gold tabular-nums hover:bg-[#274F88]"
               >
                 {copiedSchoolCode ? 'Copied!' : school.teacherJoinCode}
               </button>
             </div>
+
+            {school.role === 'school_admin' ? (
+              <MythButton
+                variant="white"
+                size="sm"
+                className="w-full"
+                icon={<Pencil className="h-3.5 w-3.5" />}
+                onClick={openSchoolBrandingModal}
+              >
+                Edit Logo &amp; School
+              </MythButton>
+            ) : null}
 
             <div>
               <label
@@ -1060,9 +1409,10 @@ export function TeacherPortalScreen() {
             <div className="min-w-0">
               {/* Mobile Top Bar */}
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 md:hidden">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <MythCrest primary="en" clickable />
                   <MythBadge tone="gold">TEACHER</MythBadge>
+                  <SchoolBrandPill schoolName={school.name} logoUrl={school.logoUrl} />
                 </div>
                 <div className="flex items-center gap-2">
                   <MythButton
@@ -1140,6 +1490,35 @@ export function TeacherPortalScreen() {
         {/* Scrollable Inner Content Workspace */}
         <main className="flex-1 min-h-0 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1280px] px-4 py-5 sm:px-6 md:py-7 lg:px-8">
+            <SchoolCoBrandBanner
+              schoolName={school.name}
+              logoUrl={school.logoUrl}
+              eyebrow="Partner School • Σχολείο"
+              subtitle={`${classroom.className} • ${classroom.teacherDisplayName} • Class Code: ${classroom.classCode}`}
+              className="mb-6"
+              rightSlot={
+                <>
+                  {school.role === 'school_admin' ? (
+                    <MythButton
+                      variant="white"
+                      size="sm"
+                      icon={<Pencil className="h-3.5 w-3.5" />}
+                      onClick={openSchoolBrandingModal}
+                    >
+                      Edit School Logo
+                    </MythButton>
+                  ) : null}
+                  <MythButton
+                    variant="cobalt"
+                    size="sm"
+                    icon={copiedInviteLink ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+                    onClick={() => void handleCopyClassInviteLink()}
+                  >
+                    {copiedInviteLink ? 'Invite Link Copied!' : 'Share Invite Link'}
+                  </MythButton>
+                </>
+              }
+            />
 
           {/* MAIN WORKSPACE: 2-Column on lg: for Level Release */}
           {isSplitWorkspace ? (
@@ -2464,6 +2843,7 @@ export function TeacherPortalScreen() {
           </div>
         ) : null}
       </MythModal>
+      {schoolBrandingModal}
     </div>
   );
 }

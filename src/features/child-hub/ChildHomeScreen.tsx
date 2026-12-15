@@ -14,6 +14,7 @@ import {
   MythBadge,
   MythCrest,
 } from '../../components/ui/MythPrimitives';
+import { SchoolBrandPill } from '../../components/ui/SchoolBrandBadge';
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../../core/greekAudioCatalog';
 import { CURRICULUM_LEVELS, resolveLevelState } from '../../core/levelRelease';
 import { playGreekAudio } from '../../services/mythAudio';
@@ -191,13 +192,22 @@ export function ChildHomeScreen() {
             </span>
           </button>
 
-          {/* Center: Clickable Mythiko Chorio Wordmark on Tablet/Desktop */}
-          <div className="myth-panel-static hidden items-center rounded-full px-4 py-1.5 md:inline-flex">
-            <MythCrest clickable primary="el" />
+          {/* Center: Clickable Mythiko Chorio Wordmark on Tablet/Desktop + Optional School Co-Brand Pill */}
+          <div className="hidden min-w-0 items-center gap-2 md:inline-flex">
+            <div className="myth-panel-static inline-flex shrink-0 items-center rounded-full px-4 py-1.5">
+              <MythCrest clickable primary="el" />
+            </div>
+            {activeChild?.classroomId && classroom ? (
+              <SchoolBrandPill
+                schoolName={classroom.schoolName}
+                logoUrl={classroom.schoolLogoUrl}
+                className="hidden max-w-[240px] lg:inline-flex"
+              />
+            ) : null}
           </div>
 
           {/* Right: Olympus Gold Level/Stars Pill + Sound Mute Toggle */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <div
               className="inline-flex min-h-[46px] items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-3.5 py-1.5 text-[14px] font-black text-aegean-navy tabular-nums sm:px-4 sm:text-[15px]"
               aria-label={`Επίπεδο ${currentLevel}, ${activeChild.starBalance} αστέρια (Level ${currentLevel}, ${activeChild.starBalance} stars)`}
@@ -219,6 +229,14 @@ export function ChildHomeScreen() {
             </button>
           </div>
         </div>
+        {activeChild?.classroomId && classroom ? (
+          <div className="mt-1.5 flex w-full justify-center lg:hidden">
+            <SchoolBrandPill
+              schoolName={classroom.schoolName}
+              logoUrl={classroom.schoolLogoUrl}
+            />
+          </div>
+        ) : null}
       </header>
 
       {/* Scrollable Middle Content */}

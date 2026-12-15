@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { MythBadge, MythButton, MythCrest } from '../../components/ui/MythPrimitives';
+import { SchoolLogoAvatar } from '../../components/ui/SchoolBrandBadge';
 import type { AccountRole, InvitePreview } from '../../core/types';
 import {
   previewCloudClassInvite,
@@ -343,11 +344,19 @@ export function WelcomeAuthScreen() {
             aria-label="Class Invitation"
             className="rounded-[22px] border-2 border-olympus-gold-border bg-olympus-cream p-4 text-aegean-navy"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-olympus-gold-border bg-olympus-gold text-aegean-navy">
-                  <Sparkles className="h-5 w-5" />
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5">
+                {invitePreview.schoolName ? (
+                  <SchoolLogoAvatar
+                    schoolName={invitePreview.schoolName}
+                    logoUrl={invitePreview.schoolLogoUrl}
+                    size="lg"
+                  />
+                ) : (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-olympus-gold-border bg-olympus-gold text-aegean-navy">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                )}
                 <div>
                   <p className="text-[16px] font-black text-aegean-navy sm:text-[17px]">
                     You&apos;re invited to join {invitePreview.schoolName} • {invitePreview.className}

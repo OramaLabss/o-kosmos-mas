@@ -37,6 +37,8 @@ import {
   signOutAccount,
   unlinkCloudChildFromClass,
   updateCloudFamilySettings,
+  updateCloudSchoolBranding,
+  uploadSchoolLogoFile,
   upsertCloudLevelRelease,
   type AuthSessionSummary,
 } from '../services/platformSupabase';
@@ -156,6 +158,12 @@ export interface PlatformStoreState extends AccountDataSlice {
   createSchool: (input: {
     schoolName: string;
     countryCode?: string;
+    logoFile?: File | null;
+  }) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>;
+  updateSchoolBranding: (input: {
+    schoolName?: string;
+    logoFile?: File | null;
+    clearLogo?: boolean;
   }) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>;
   joinSchoolByCode: (
     joinCode: string,
@@ -308,17 +316,72 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
     });
   },
 
-  createSchool: async ({ schoolName, countryCode }) => {
+  createSchool: async ({ schoolName, countryCode, logoFile }) => {
     const user = get().authUser;
     if (!user) {
       return { ok: false, error: 'Sign in to a Teacher account first.' };
     }
-    const res = await createCloudSchool({ schoolName, countryCode });
+
+    let logoUrl: string | null = null;
+    if (logoFile) {
+      const uploaded = await uploadSchoolLogoFile(user.userId, logoFile);
+      if (!uploaded.ok || !uploaded.publicUrl) {
+        return { ok: false, error: uploaded.error ?? 'Could not upload school logo.' };
+      }
+      logoUrl = uploaded.publicUrl;
+    }
+
+    const res = await createCloudSchool({ schoolName, countryCode, logoUrl });
     if (!res.ok || !res.school) {
       return { ok: false, error: res.error };
     }
     set({ school: res.school });
     return { ok: true, school: res.school };
+  },
+
+  updateSchoolBranding: async ({ schoolName, logoFile, clearLogo }) => {
+    const { authUser, school } = get();
+    if (!authUser || !school) {
+      return { ok: false, error: 'Active school required.' };
+    }
+
+    let logoUrl: string | null | undefined;
+    if (logoFile) {
+      const uploaded = await uploadSchoolLogoFile(authUser.userId, logoFile);
+      if (!uploaded.ok || !uploaded.publicUrl) {
+        return { ok: false, error: uploaded.error ?? 'Could not upload school logo.' };
+      }
+      logoUrl = uploaded.publicUrl;
+    }
+
+    const res = await updateCloudSchoolBranding({
+      schoolId: school.id,
+      schoolName,
+      logoUrl,
+      clearLogo,
+    });
+    if (!res.ok || !res.school) {
+      return { ok: false, error: res.error };
+    }
+
+    const updated = res.school;
+    set((s) => ({
+      school: updated,
+      classroom: s.classroom
+        ? {
+            ...s.classroom,
+            schoolName: updated.name,
+            schoolLogoUrl: updated.logoUrl ?? null,
+          }
+        : null,
+      classrooms: s.classrooms.map((c) => ({
+        ...c,
+        schoolName: updated.name,
+        schoolLogoUrl: updated.logoUrl ?? null,
+      })),
+    }));
+
+    return { ok: true, school: updated };
   },
 
   joinSchoolByCode: async (joinCode) => {
@@ -344,6 +407,7 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
       teacherUserId: user.userId,
       schoolId: activeSchool?.id ?? null,
       schoolName: activeSchool?.name || schoolName,
+      schoolLogoUrl: activeSchool?.logoUrl ?? null,
       className,
       teacherDisplayName: teacherDisplayName || get().accountDisplayName || 'Teacher',
     });
