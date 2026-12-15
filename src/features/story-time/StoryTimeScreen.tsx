@@ -181,12 +181,12 @@ function renderHighlightedGreekText(params: {
           type="button"
           onClick={() => onVocabWordClick(matchedWordId)}
           aria-label={`Listen to ${entry?.el ?? tok.raw} (${entry?.en ?? ''})`}
-          className={`inline cursor-pointer underline decoration-2 underline-offset-4 transition-colors duration-75 focus-visible:outline-2 focus-visible:outline-olympus-gold ${
+          className={`m-0 inline cursor-pointer rounded-[3px] border-0 p-0 font-inherit underline decoration-2 underline-offset-4 transition-colors duration-75 focus-visible:outline-2 focus-visible:outline-olympus-gold ${
             isActiveWord
-              ? '-mx-0.5 rounded-md bg-olympus-gold px-1 font-black text-aegean-navy decoration-aegean-navy/70 shadow-[0_0_14px_rgba(251,191,36,0.75)]'
+              ? 'bg-olympus-gold text-aegean-navy decoration-aegean-navy/70 shadow-[0_0_0_3px_#FBBF24,0_0_14px_rgba(251,191,36,0.75)]'
               : isUpcomingWord
-                ? 'rounded-xs font-black text-[#CBD5E1] decoration-olympus-gold/85 hover:text-olympus-gold'
-                : 'rounded-xs font-black text-[#FDE68A] decoration-olympus-gold/85 hover:text-olympus-gold'
+                ? 'bg-transparent text-[#CBD5E1] decoration-olympus-gold/85 hover:text-olympus-gold'
+                : 'bg-transparent text-[#FDE68A] decoration-olympus-gold/85 hover:text-olympus-gold'
           }`}
         >
           {tok.raw}
@@ -201,12 +201,12 @@ function renderHighlightedGreekText(params: {
         type="button"
         onClick={() => onSeekToWord(tok.wordIndex)}
         aria-label={`Jump narration to "${tok.raw}"`}
-        className={`inline cursor-pointer transition-colors duration-75 focus-visible:outline-2 focus-visible:outline-olympus-gold ${
+        className={`m-0 inline cursor-pointer rounded-[3px] border-0 p-0 font-inherit transition-colors duration-75 focus-visible:outline-2 focus-visible:outline-olympus-gold ${
           isActiveWord
-            ? '-mx-0.5 rounded-md bg-olympus-gold px-1 font-black text-aegean-navy shadow-[0_0_14px_rgba(251,191,36,0.75)]'
+            ? 'bg-olympus-gold text-aegean-navy shadow-[0_0_0_3px_#FBBF24,0_0_14px_rgba(251,191,36,0.75)]'
             : isUpcomingWord
-              ? 'rounded-xs text-[#CBD5E1] hover:text-[#F8FAFC]'
-              : 'rounded-xs text-[#F8FAFC] hover:text-olympus-gold/90'
+              ? 'bg-transparent text-[#CBD5E1] hover:text-[#F8FAFC]'
+              : 'bg-transparent text-[#F8FAFC] hover:text-olympus-gold/90'
         }`}
       >
         {tok.raw}
