@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GraduationCap, Lock, Plus, Volume2 } from 'lucide-react';
+import { Compass, GraduationCap, Lock, Plus, Volume2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   BilingualLabel,
@@ -11,6 +11,7 @@ import {
   getCompanionLabel,
   getCompanionLabelEl,
 } from '../../components/ui/MythPrimitives';
+import { OnboardingWizardModal } from '../../components/ui/OnboardingWizardModal';
 import type { GreekWearable, MythicCompanion } from '../../core/types';
 import { playGreekAudio } from '../../services/mythAudio';
 import { usePlatformStore } from '../../store/usePlatformStore';
@@ -46,6 +47,7 @@ export function ProfileSwitchScreen() {
   const unlockParentGate = usePlatformStore((s) => s.unlockParentGate);
 
   const [gateTarget, setGateTarget] = useState<GateTarget>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   const handleSelectChild = (childId: string) => {
     selectChild(childId);
@@ -234,6 +236,15 @@ export function ProfileSwitchScreen() {
 
           <div className="flex flex-wrap items-center justify-center gap-3">
             <MythButton
+              variant="gold"
+              size="portal"
+              icon={<Compass className="h-5 w-5 stroke-[2.4]" />}
+              onClick={() => setWizardOpen(true)}
+              className="min-h-[48px]"
+            >
+              Οδηγός • Guided Setup
+            </MythButton>
+            <MythButton
               variant="white"
               size="portal"
               icon={<GraduationCap className="h-5 w-5 stroke-[2.4]" />}
@@ -261,6 +272,8 @@ export function ProfileSwitchScreen() {
         onSuccess={handleGateSuccess}
         onClose={() => setGateTarget(null)}
       />
+
+      <OnboardingWizardModal open={wizardOpen} onClose={() => setWizardOpen(false)} />
     </div>
   );
 }

@@ -142,4 +142,28 @@ describe('usePlatformStore — Family, School Sync & Controlled Level Release', 
       .children.find((c) => c.id === 'child-elena')!.starBalance;
     expect(afterStars).toBe(beforeStars + 2);
   });
+
+  it('unlocks a 3D Village Trophy using earned stars and guards insufficient balances', () => {
+    const beforeElena = usePlatformStore
+      .getState()
+      .children.find((c) => c.id === 'child-elena')!;
+    const beforeStars = beforeElena.starBalance; // 24 ★
+
+    const okRes = usePlatformStore
+      .getState()
+      .unlockTrophyWithStars('child-elena', 'trophy_golden_lyre'); // costs 6 ★
+    expect(okRes.ok).toBe(true);
+
+    const afterElena = usePlatformStore
+      .getState()
+      .children.find((c) => c.id === 'child-elena')!;
+    expect(afterElena.starBalance).toBe(beforeStars - 6);
+    expect(afterElena.unlockedGifts).toContain('Golden Lyre');
+
+    // Insufficient star balance check on Nikos (14 ★ vs 16 ★ Odyssey Ship)
+    const failRes = usePlatformStore
+      .getState()
+      .unlockTrophyWithStars('child-nikos', 'trophy_odyssey_ship');
+    expect(failRes.ok).toBe(false);
+  });
 });

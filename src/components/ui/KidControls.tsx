@@ -159,9 +159,10 @@ const ROOM_WORD_IDS: GreekAudioId[] = [
 
 export interface KidControlsProps {
   playCornerCelebrationCount: number;
+  hudHidden?: boolean;
 }
 
-export function KidControls({ playCornerCelebrationCount }: KidControlsProps) {
+export function KidControls({ playCornerCelebrationCount, hudHidden = false }: KidControlsProps) {
   const activeTheme = useRoomStore((s) => s.currentState.theme);
   const currentHat = useRoomStore((s) => s.currentState.character.hat);
   const previousState = useRoomStore((s) => s.previousState);
@@ -290,6 +291,10 @@ export function KidControls({ playCornerCelebrationCount }: KidControlsProps) {
     }
   };
 
+  if (hudHidden) {
+    return null;
+  }
+
   return (
     <>
       <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+1.25rem)] sm:pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
@@ -360,8 +365,8 @@ export function KidControls({ playCornerCelebrationCount }: KidControlsProps) {
             </button>
           </div>
 
-          {/* Greek Mythology Wearables Rack — sits cleanly below Top-Left Home bar */}
-          <div className="flex justify-start pt-1 sm:pt-1.5">
+          {/* Greek Mythology Wearables Rack — sits cleanly below Top-Left Home & Trophies bar */}
+          <div className="flex justify-start pt-1 mt-11 sm:mt-12 lg:mt-1 sm:pt-1.5">
             <div
               role="group"
               aria-label="Ενδυμασίες • Greek Wearables"

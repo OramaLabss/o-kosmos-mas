@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { AESOP_FABLES, CURRICULUM_LEVELS } from '../core/levelRelease';
 import { DEFAULT_VOCABULARY_WORDS } from '../core/miniGamesEngine';
+import { VILLAGE_TROPHIES, isTrophyUnlockedForChild } from '../core/villageTrophies';
 import type {
   AesopFable,
   ChildProfile,
@@ -259,6 +260,7 @@ export interface PlatformStoreState extends PersistedPlatformState {
   completeLevel: (childId: string, levelId: string, stars?: number) => void;
   recordMiniGameResult: (childId: string, result: MiniGameResult) => void;
   awardStoryCompletion: (childId: string, storyId: string, stars?: number) => void;
+  unlockTrophyWithStars: (childId: string, trophyId: string) => { ok: boolean; error?: string };
   setClassReleaseStatus: (levelId: string, status: ReleaseStatus, releaseAt?: string | null) => void;
   awardLaurelPoints: (studentId: string, skillName: LaurelSkill, points?: number, note?: string) => void;
   postClassStory: (message: string) => void;
@@ -589,6 +591,61 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
         newStarBalance: updatedBalance,
       });
     }
+  },
+
+  unlockTrophyWithStars: (childId, trophyId) => {
+    const trophy = VILLAGE_TROPHIES.find((t) => t.id === trophyId);
+    if (!trophy) return { ok: false, error: 'Trophy not found.' };
+    const child = get().children.find((c) => c.id === childId);
+    if (!child) return { ok: false, error: 'Explorer profile not found.' };
+    if (isTrophyUnlockedForChild(child, trophy)) {
+      return { ok: true };
+    }
+    if (child.starBalance < trophy.starCost) {
+      return {
+        ok: false,
+        error: `Needs ${trophy.starCost} ★ (you have ${child.starBalance} ★).`,
+      };
+    }
+
+    const updatedBalance = Math.max(0, child.starBalance - trophy.starCost);
+    set((state) => ({
+      children: state.children.map((c) =>
+        c.id === childId
+          ? {
+              ...c,
+              starBalance: updatedBalance,
+              unlockedGifts: [...c.unlockedGifts, trophy.giftNameEn],
+            }
+          : c,
+      ),
+    }));
+    persistState(snapshotPersisted(get()));
+
+    if (get().authUser && isUuid(childId)) {
+      void persistCloudMiniGameScore({
+        childId,
+        result: {
+          gameType: 'listen_match',
+          islandId: 'open_world_village',
+          levelId: `trophy_${trophy.id}`,
+          starsEarned: 1,
+          score: 100,
+          accuracy: 1,
+          timeSpentSecs: 1,
+          hintsUsed: 0,
+          attempts: 1,
+          souvenir: {
+            type: trophy.id,
+            labelEl: trophy.giftNameEl,
+            labelEn: trophy.giftNameEn,
+          },
+        },
+        newStarBalance: updatedBalance,
+      });
+    }
+
+    return { ok: true };
   },
 
   setClassReleaseStatus: (levelId, status, releaseAt = null) => {

@@ -6,6 +6,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Compass,
   Home,
   Link2,
   Moon,
@@ -20,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
+import { OnboardingWizardModal } from '../../components/ui/OnboardingWizardModal';
 import {
   GreekWordChip,
   MythAvatar,
@@ -101,6 +103,7 @@ export function ParentHomeScreen() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const family = usePlatformStore((s) => s.family);
+  const authUser = usePlatformStore((s) => s.authUser);
   const children = usePlatformStore((s) => s.children);
   const activeChildId = usePlatformStore((s) => s.activeChildId);
   const classroom = usePlatformStore((s) => s.classroom);
@@ -151,6 +154,7 @@ export function ParentHomeScreen() {
 
   // Bedtime reset confirm modal
   const [confirmReset, setConfirmReset] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   const nextScheduled = useMemo(
     () => getNextScheduledRelease(classroom.releases),
@@ -339,6 +343,17 @@ export function ParentHomeScreen() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {!authUser ? (
+                <MythButton
+                  variant="gold"
+                  size="sm"
+                  className="sm:min-h-[46px] sm:px-5 sm:py-2.5 sm:rounded-[14px] sm:text-[15px]"
+                  icon={<Compass className="h-4 w-4" strokeWidth={2.5} />}
+                  onClick={() => setWizardOpen(true)}
+                >
+                  Guided Setup Wizard
+                </MythButton>
+              ) : null}
               <MythButton
                 variant="cobalt"
                 size="sm"
@@ -1397,6 +1412,12 @@ export function ParentHomeScreen() {
           </MythButton>
         </div>
       </MythModal>
+
+      <OnboardingWizardModal
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
+        initialRole="parent"
+      />
     </div>
   );
 }

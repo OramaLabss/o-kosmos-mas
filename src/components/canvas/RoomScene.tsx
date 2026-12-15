@@ -9,6 +9,7 @@ import {
 } from '../../utils/roomPhysics';
 import { Character } from './Character';
 import { PropCatalog } from './PropCatalog';
+import { VillageTrophyShelf } from './VillageTrophyShelf';
 
 function setPointerCursor(active: boolean) {
   document.body.style.cursor = active ? 'pointer' : 'auto';
@@ -1278,8 +1279,8 @@ function DiningAndFamilyPlayZone({
         ])}
       </group>
 
-      {/* === FRAMED WORLD MAP ON REAR DINING WALL (x = 4.6, y = 2.1, z = -7.84 — video 00:04) === */}
-      <group position={[4.6, 2.1, -7.84]}>
+      {/* === FRAMED WORLD MAP ABOVE STAIRCASE ON WEST WALL (clear of North Trophy Alcove) === */}
+      <group position={[-8.84, 2.75, 3.5]} rotation={[0, Math.PI / 2, 0]}>
         <mesh castShadow>
           <boxGeometry args={[1.95, 1.25, 0.06]} />
           <meshStandardMaterial color="#92400e" roughness={0.55} />
@@ -2023,6 +2024,9 @@ export function RoomScene({ onEnterPlayCorner }: RoomSceneProps) {
 
         {/* === FLOOR TAP TARGET INDICATOR === */}
         <TapTargetRing position={tapTarget} />
+
+        {/* === CYCLADIC MARBLE TROPHY SHELF ALCOVE === */}
+        <VillageTrophyShelf />
 
         {/* === CUSTOMIZABLE PROPS === */}
         <PropCatalog />

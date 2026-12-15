@@ -1,25 +1,31 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
   Award,
+  BarChart3,
   BookOpen,
   Calendar,
   Check,
+  Compass,
   Copy,
   GraduationCap,
   Lock,
   MessageSquarePlus,
   QrCode,
+  RefreshCw,
   Send,
   Share2,
   Sparkles,
+  Star,
+  Trophy,
   Unlock,
   Users,
   X,
 } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
+import { OnboardingWizardModal } from '../../components/ui/OnboardingWizardModal';
 import {
   GreekWordChip,
   MythAvatar,
@@ -37,6 +43,10 @@ import type { GreekAudioId } from '../../core/greekAudioCatalog';
 import { CURRICULUM_LEVELS } from '../../core/levelRelease';
 import type { ClassroomStudentSummary, LaurelSkill } from '../../core/types';
 import { playTactileSfx } from '../../services/mythAudio';
+import {
+  fetchClassroomAnalytics,
+  type ClassroomAnalyticsBundle,
+} from '../../services/platformSupabase';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
 
@@ -94,6 +104,7 @@ export function TeacherPortalScreen() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const authUser = usePlatformStore((s) => s.authUser);
   const classroom = usePlatformStore((s) => s.classroom);
   const children = usePlatformStore((s) => s.children);
   const classStoryPosts = usePlatformStore((s) => s.classStoryPosts);
@@ -124,6 +135,71 @@ export function TeacherPortalScreen() {
 
   const [selectedTerm, setSelectedTerm] = useState<TermFilter>(classroom.activeTerm);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
+
+  // Live Classroom Analytics state
+  const [analytics, setAnalytics] = useState<ClassroomAnalyticsBundle | null>(null);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+  const [insightsStudentId, setInsightsStudentId] = useState<string | null>(null);
+
+  const loadAnalytics = useCallback(
+    async (showFeedback = false) => {
+      setLoadingAnalytics(true);
+      try {
+        const bundle = await fetchClassroomAnalytics({
+          classroomId: classroom.id,
+          students: classroom.students,
+          localChildren: children,
+        });
+        setAnalytics(bundle);
+        if (showFeedback) {
+          showToast({
+            message: 'Classroom Insights Refreshed',
+            subMessage:
+              bundle.source === 'cloud'
+                ? 'Synced live from EU Cloud (Paris).'
+                : 'Updated from local student progress.',
+            tone: 'olive',
+          });
+        }
+      } finally {
+        setLoadingAnalytics(false);
+      }
+    },
+    [classroom.id, classroom.students, children],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingAnalytics(true);
+    void fetchClassroomAnalytics({
+      classroomId: classroom.id,
+      students: classroom.students,
+      localChildren: children,
+    })
+      .then((bundle) => {
+        if (!cancelled) setAnalytics(bundle);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingAnalytics(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [classroom.id, classroom.students, children]);
+
+  const analyticsByStudentId = useMemo(
+    () => new Map((analytics?.students ?? []).map((s) => [s.studentId, s])),
+    [analytics],
+  );
+
+  const insightsStudent = useMemo(
+    () => classroom.students.find((s) => s.id === insightsStudentId) ?? null,
+    [classroom.students, insightsStudentId],
+  );
+  const insightsSummary = insightsStudent
+    ? (analyticsByStudentId.get(insightsStudent.id) ?? null)
+    : null;
 
   // Confirm re-locking an already-completed level
   const [confirmRelockLevelId, setConfirmRelockLevelId] = useState<string | null>(null);
@@ -253,7 +329,7 @@ export function TeacherPortalScreen() {
     { id: 'curriculum', label: 'Curriculum', mobileLabel: 'Units', icon: GraduationCap },
   ];
 
-  const isSplitWorkspace = activeTab === 'releases' || activeTab === 'class';
+  const isSplitWorkspace = activeTab === 'releases';
 
   return (
     <div className="h-dvh overflow-hidden bg-aegean-mist text-aegean-navy flex flex-col md:flex-row">
@@ -353,8 +429,19 @@ export function TeacherPortalScreen() {
               </p>
             </div>
 
-            {/* Shadowed Olympus Gold Class Code Bar + Cobalt Share button */}
+            {/* Shadowed Olympus Gold Class Code Bar + Guided Setup Wizard */}
             <div className="flex flex-wrap items-center gap-2.5">
+              {!authUser ? (
+                <MythButton
+                  variant="cobalt"
+                  size="sm"
+                  className="sm:min-h-[44px] sm:px-4"
+                  icon={<Compass className="h-4 w-4" />}
+                  onClick={() => setWizardOpen(true)}
+                >
+                  Guided Setup Wizard
+                </MythButton>
+              ) : null}
               <div className="inline-flex items-center gap-3 rounded-[16px] border-[2.5px] border-olympus-gold-border bg-olympus-gold px-3.5 py-1.5 sm:py-2 text-aegean-navy shadow-[0_4px_0_#B45309]">
                 <span className="text-xs sm:text-[15px] font-black tracking-wide tabular-nums">
                   Class Code: {classroom.classCode}
@@ -382,9 +469,7 @@ export function TeacherPortalScreen() {
               {/* Column A: Odyssey Level Release Schedule */}
               <section
                 aria-labelledby="level-release-heading"
-                className={`${
-                  activeTab === 'class' ? 'order-2 lg:order-1' : 'order-1'
-                } lg:col-span-7`}
+                className="order-1 lg:col-span-7"
               >
                 <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -512,9 +597,7 @@ export function TeacherPortalScreen() {
               {/* Column B: Class Avatars & Laurel Points */}
               <section
                 aria-labelledby="class-avatars-heading"
-                className={`${
-                  activeTab === 'class' ? 'order-1 lg:order-2' : 'order-2'
-                } lg:col-span-5`}
+                className="order-2 lg:col-span-5"
               >
                 <MythCard interactive={false} className="flex flex-col justify-between gap-4 p-5 sm:p-6">
                   <div>
@@ -593,6 +676,196 @@ export function TeacherPortalScreen() {
                   </div>
                 </MythCard>
               </section>
+            </div>
+          ) : null}
+
+          {/* MY CLASS TAB: Live Classroom Analytics + Student Roster */}
+          {activeTab === 'class' ? (
+            <div className="flex flex-col gap-6">
+              {/* Class Learning Insights Panel */}
+              <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-[20px] sm:text-[22px] font-black text-aegean-navy">
+                      Class Learning Insights
+                    </h2>
+                    <p className="text-sm font-bold text-aegean-navy-muted">
+                      Αναλυτικά Τάξης • Live game accuracy, Odyssey islands, and Aesop fables across your class.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <MythBadge tone={analytics?.source === 'cloud' ? 'olive' : 'cobalt'}>
+                      {analytics?.source === 'cloud'
+                        ? 'EU Cloud Live'
+                        : 'Interactive Demo + Live Local Progress'}
+                    </MythBadge>
+                    <MythButton
+                      variant="white"
+                      size="sm"
+                      disabled={loadingAnalytics}
+                      icon={
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${loadingAnalytics ? 'animate-spin' : ''}`}
+                        />
+                      }
+                      onClick={() => void loadAnalytics(true)}
+                    >
+                      Refresh
+                    </MythButton>
+                  </div>
+                </div>
+
+                {/* 4 KPI Stat Cards */}
+                <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+                  <div className="myth-panel-static rounded-[18px] p-4 tabular-nums">
+                    <p className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                      Avg Game Accuracy
+                    </p>
+                    <p className="mt-1.5 text-2xl sm:text-3xl font-black text-aegean-cobalt">
+                      {analytics ? `${analytics.avgAccuracyPct}%` : '—'}
+                    </p>
+                  </div>
+
+                  <div className="myth-panel-static rounded-[18px] p-4 tabular-nums">
+                    <p className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                      Odyssey Levels Done
+                    </p>
+                    <p className="mt-1.5 text-2xl sm:text-3xl font-black text-olive-green">
+                      {analytics ? analytics.totalLevelsCompleted : '—'}
+                    </p>
+                  </div>
+
+                  <div className="myth-panel-static rounded-[18px] p-4 tabular-nums">
+                    <p className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                      Greek Mini-Games Played
+                    </p>
+                    <p className="mt-1.5 text-2xl sm:text-3xl font-black text-aegean-navy">
+                      {analytics ? analytics.totalGamesPlayed : '—'}
+                    </p>
+                  </div>
+
+                  <div className="myth-panel-static rounded-[18px] p-4 tabular-nums">
+                    <p className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                      Aesop Fables Finished
+                    </p>
+                    <p className="mt-1.5 text-2xl sm:text-3xl font-black text-terracotta-deep">
+                      {analytics ? analytics.totalStoriesCompleted : '—'}
+                    </p>
+                  </div>
+                </div>
+              </MythCard>
+
+              {/* Student Roster with Laurel & Insights Actions */}
+              <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[20px] font-black text-aegean-navy">
+                      Students &amp; Progress ({classroom.students.length})
+                    </h2>
+                    <p className="text-sm font-bold text-aegean-navy-muted">
+                      Μαθητές Τάξης • Award positive Laurel Points or open individual learning insights.
+                    </p>
+                  </div>
+                  <MythButton
+                    variant="cobalt"
+                    size="portal"
+                    icon={<MessageSquarePlus className="h-4 w-4" />}
+                    onClick={() => setShowStoryModal(true)}
+                  >
+                    Post Update to Class Story
+                  </MythButton>
+                </div>
+
+                {classroom.students.length === 0 ? (
+                  <div className="rounded-2xl border-2 border-dashed border-aegean-border bg-aegean-mist/50 p-6 text-center">
+                    <p className="text-base font-black text-aegean-navy">
+                      No students linked yet
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                      Share your class code{' '}
+                      <strong className="text-aegean-navy">{classroom.classCode}</strong> with
+                      families so student progress appears here automatically.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {classroom.students.map((student) => {
+                      const summary = analyticsByStudentId.get(student.id);
+                      return (
+                        <div
+                          key={student.id}
+                          className="flex flex-col justify-between gap-3.5 rounded-[20px] border-2 border-aegean-border bg-aegean-mist/45 p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <MythAvatar
+                                name={student.displayName}
+                                wearable={student.wearable}
+                                companion={student.companion}
+                                size="md"
+                                preferCompanionArt={student.displayName !== 'Elena'}
+                              />
+                              <div>
+                                <p className="text-[17px] font-black text-aegean-navy">
+                                  {student.displayName}
+                                </p>
+                                <p className="text-xs font-bold text-aegean-navy-muted">
+                                  {student.statusLabel}
+                                </p>
+                                <p className="mt-0.5 text-xs font-extrabold text-aegean-cobalt">
+                                  {getCompanionLabelEl(student.companion)} •{' '}
+                                  {getCompanionLabel(student.companion)}
+                                </p>
+                              </div>
+                            </div>
+
+                            <MythBadge tone="olive" className="shrink-0 tabular-nums">
+                              <Award className="h-3.5 w-3.5" />
+                              {student.laurelPoints}
+                            </MythBadge>
+                          </div>
+
+                          <div className="rounded-xl border border-aegean-border bg-cycladic-white px-3 py-2 text-xs font-extrabold text-aegean-navy tabular-nums">
+                            {summary ? (
+                              <>
+                                {summary.levelsCompleted} Levels • {summary.avgAccuracyPct}% Acc •{' '}
+                                {summary.storiesCompleted} Stories •{' '}
+                                {summary.souvenirLabels.length} Trophies
+                              </>
+                            ) : (
+                              'Loading student insights...'
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <MythButton
+                              variant="gold"
+                              size="sm"
+                              icon={<Award className="h-4 w-4" />}
+                              onClick={() => {
+                                setAwardStudent(student);
+                                setSelectedSkill('Perseverance');
+                                setAwardNote('');
+                              }}
+                            >
+                              Award Laurel (+1 ★)
+                            </MythButton>
+                            <MythButton
+                              variant="white"
+                              size="sm"
+                              icon={<BarChart3 className="h-4 w-4" />}
+                              onClick={() => setInsightsStudentId(student.id)}
+                            >
+                              Insights
+                            </MythButton>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </MythCard>
             </div>
           ) : null}
 
@@ -1077,6 +1350,167 @@ export function TeacherPortalScreen() {
                 onClick={handleConfirmRelock}
               >
                 Re-lock Level
+              </MythButton>
+            </div>
+          </div>
+        ) : null}
+      </MythModal>
+      <OnboardingWizardModal
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
+        initialRole="teacher"
+      />
+
+      {/* Student Insights Modal */}
+      <MythModal
+        open={Boolean(insightsStudent)}
+        onClose={() => setInsightsStudentId(null)}
+        ariaLabelledBy="student-insights-title"
+        maxWidthClass="max-w-lg"
+      >
+        {insightsStudent ? (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <MythAvatar
+                  name={insightsStudent.displayName}
+                  wearable={insightsStudent.wearable}
+                  companion={insightsStudent.companion}
+                  size="md"
+                  preferCompanionArt={insightsStudent.displayName !== 'Elena'}
+                />
+                <div>
+                  <h2 id="student-insights-title" className="text-xl font-black text-aegean-navy">
+                    {insightsStudent.displayName} • Learning Insights
+                  </h2>
+                  <p className="text-xs font-bold text-aegean-navy-muted">
+                    {insightsStudent.statusLabel} • {getCompanionLabelEl(insightsStudent.companion)}{' '}
+                    • {getWearableLabel(insightsStudent.wearable)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInsightsStudentId(null)}
+                aria-label="Close student insights"
+                className="myth-tactile myth-btn-white flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {insightsSummary ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="myth-panel-static rounded-2xl p-3.5 tabular-nums">
+                    <p className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                      Levels Completed
+                    </p>
+                    <p className="mt-1 text-2xl font-black text-olive-green">
+                      {insightsSummary.levelsCompleted}
+                    </p>
+                  </div>
+                  <div className="myth-panel-static rounded-2xl p-3.5 tabular-nums">
+                    <p className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                      Star Balance
+                    </p>
+                    <p className="mt-1 flex items-center gap-1.5 text-2xl font-black text-aegean-navy">
+                      <Star className="h-5 w-5 fill-olympus-gold text-olympus-gold-dark" />
+                      {insightsSummary.totalStars} ★
+                    </p>
+                  </div>
+                </div>
+
+                {/* Mini-Games & Visual Accuracy Bar */}
+                <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/55 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-black text-aegean-navy tabular-nums">
+                    <span>Mini-Games Played: {insightsSummary.gamesPlayed}</span>
+                    <span className="text-aegean-cobalt">
+                      Best Score: {insightsSummary.bestScore}%
+                    </span>
+                  </div>
+
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-xs font-extrabold text-aegean-navy-muted tabular-nums">
+                      <span>Average Accuracy</span>
+                      <span className="text-aegean-navy">{insightsSummary.avgAccuracyPct}%</span>
+                    </div>
+                    <div className="h-3.5 w-full overflow-hidden rounded-full border-2 border-aegean-border bg-cycladic-white">
+                      <div
+                        className="h-full rounded-full bg-olive-green transition-all"
+                        style={{
+                          width: `${Math.max(0, Math.min(100, insightsSummary.avgAccuracyPct))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="text-xs font-bold text-aegean-navy-muted">
+                    Favorite Greek Mini-Game:{' '}
+                    <span className="font-black text-aegean-navy">
+                      {insightsSummary.favoriteGame}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Aesop Fables & Last Active */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-aegean-border bg-cycladic-white px-4 py-3 text-sm font-bold text-aegean-navy tabular-nums">
+                  <span>
+                    Aesop&apos;s Fables Completed:{' '}
+                    <strong className="font-black text-aegean-cobalt">
+                      {insightsSummary.storiesCompleted}
+                    </strong>
+                  </span>
+                  <span className="text-xs font-extrabold text-aegean-navy-muted">
+                    Last Active: {insightsSummary.lastActiveLabel}
+                  </span>
+                </div>
+
+                {/* Village Souvenirs */}
+                <div className="space-y-2">
+                  <p className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                    Earned Village Souvenirs ({insightsSummary.souvenirLabels.length})
+                  </p>
+                  {insightsSummary.souvenirLabels.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {insightsSummary.souvenirLabels.map((label) => (
+                        <MythBadge key={label} tone="gold">
+                          <Trophy className="h-3.5 w-3.5" />
+                          {label}
+                        </MythBadge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="rounded-2xl border-2 border-dashed border-aegean-border bg-aegean-mist/40 px-4 py-3 text-xs font-bold text-aegean-navy-muted">
+                      No Village Souvenirs earned yet — encourage {insightsStudent.displayName} to
+                      explore the Odyssey Islands!
+                    </p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-sm font-bold text-aegean-navy-muted">
+                Loading analytics for {insightsStudent.displayName}...
+              </p>
+            )}
+
+            <div className="flex flex-wrap justify-end gap-2.5 pt-1">
+              <MythButton variant="white" size="portal" onClick={() => setInsightsStudentId(null)}>
+                Close
+              </MythButton>
+              <MythButton
+                variant="gold"
+                size="portal"
+                icon={<Award className="h-4 w-4" />}
+                onClick={() => {
+                  const target = insightsStudent;
+                  setInsightsStudentId(null);
+                  setAwardStudent(target);
+                  setSelectedSkill('Perseverance');
+                  setAwardNote('');
+                }}
+              >
+                Award Laurel Points (+1 ★)
               </MythButton>
             </div>
           </div>
