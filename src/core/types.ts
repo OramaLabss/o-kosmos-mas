@@ -117,6 +117,15 @@ export interface FableChoice {
   nextNodeKey?: string;
 }
 
+export interface StoryImageHotspot {
+  id: string;
+  wordId: import('./greekAudioCatalog').GreekAudioId;
+  xPct: number; // 0..100 horizontal % on story illustration
+  yPct: number; // 0..100 vertical % on story illustration
+  /** Optional chapter numbers where this hotspot is highlighted as the active reading target */
+  accentChapters?: number[];
+}
+
 export interface StoryNodeChoice {
   id: string;
   label: string;
@@ -128,12 +137,17 @@ export interface StoryNodeChoice {
 export interface StoryChapterNode {
   nodeKey: string;
   nodeType: 'intro' | 'choice_outcome' | 'moral';
-  chapterNumber: number; // 1..4
+  chapterNumber: number; // 1..7
+  totalChapters?: number; // default 7
+  chapterTitleEl?: string;
+  chapterTitleEn?: string;
   sortOrder: number;
   textEl: string;
   textEn: string;
   promptEl?: string;
   promptEn?: string;
+  /** Optional target Greek word the child is gently invited to find & read aloud on this screen */
+  readPromptWordId?: import('./greekAudioCatalog').GreekAudioId;
   audioId: import('./greekAudioCatalog').GreekAudioId;
   wordIds?: import('./greekAudioCatalog').GreekAudioId[];
   choices?: StoryNodeChoice[];
@@ -157,6 +171,7 @@ export interface AesopFable {
   introAudioId: import('./greekAudioCatalog').GreekAudioId;
   moralAudioId: import('./greekAudioCatalog').GreekAudioId;
   featuredWordIds: import('./greekAudioCatalog').GreekAudioId[];
+  hotspots: StoryImageHotspot[];
   choices: [FableChoice, FableChoice];
   startNodeKey: string;
   nodes: Record<string, StoryChapterNode>;

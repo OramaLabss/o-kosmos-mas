@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -22,11 +22,12 @@ import {
   MythButton,
   MythModal,
 } from '../../components/ui/MythPrimitives';
-import { GREEK_AUDIO_CATALOG } from '../../core/greekAudioCatalog';
+import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../../core/greekAudioCatalog';
 import { AESOP_FABLES } from '../../core/levelRelease';
 import type {
   AesopFable,
   StoryChapterNode,
+  StoryImageHotspot,
   StoryNodeChoice,
 } from '../../core/types';
 import {
@@ -44,6 +45,13 @@ import { showToast } from '../../store/useToastStore';
 
 type SleepTimerOption = 'Off' | '10m' | '15m' | '30m';
 
+interface ActiveWordCallout {
+  fableId: string;
+  wordId: GreekAudioId;
+  xPct: number;
+  yPct: number;
+}
+
 const SLEEP_TIMER_ORDER: SleepTimerOption[] = ['Off', '10m', '15m', '30m'];
 const SLEEP_TIMER_SECONDS: Record<SleepTimerOption, number | null> = {
   Off: null,
@@ -51,6 +59,9 @@ const SLEEP_TIMER_SECONDS: Record<SleepTimerOption, number | null> = {
   '15m': 15 * 60,
   '30m': 30 * 60,
 };
+
+const WORD_CALLOUT_DURATION_MS = 4500;
+const AUTO_ADVANCE_DELAY_MS = 1500;
 
 function formatClock(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -64,6 +75,111 @@ function resolveFableNode(fable: AesopFable, nodeKey: string): StoryChapterNode 
   return fable.nodes[nodeKey] ?? fable.nodes[fallbackKey] ?? fable.nodes.intro;
 }
 
+function normalizeGreekForMatch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function findMatchingWordId(
+  token: string,
+  candidateIds: GreekAudioId[],
+): GreekAudioId | null {
+  const normToken = normalizeGreekForMatch(token);
+  if (normToken.length < 3) return null;
+
+  for (const wordId of candidateIds) {
+    const entry = GREEK_AUDIO_CATALOG[wordId];
+    if (!entry) continue;
+    const normWord = normalizeGreekForMatch(entry.el);
+    if (!normWord) continue;
+
+    if (normToken === normWord) {
+      return wordId;
+    }
+
+    const stem = normWord.length > 4 ? normWord.slice(0, -2) : normWord.slice(0, -1);
+    if (
+      stem.length >= 3 &&
+      normToken.startsWith(stem) &&
+      normToken.length <= normWord.length + 4
+    ) {
+      return wordId;
+    }
+  }
+
+  return null;
+}
+
+function renderHighlightedGreekText(
+  text: string,
+  candidateIds: GreekAudioId[],
+  onWordClick: (wordId: GreekAudioId) => void,
+): ReactNode[] {
+  if (!text || candidateIds.length === 0) return [text];
+
+  const parts: ReactNode[] = [];
+  const regex = /\p{L}+/gu;
+  let lastIndex = 0;
+
+  for (const match of text.matchAll(regex)) {
+    const word = match[0];
+    const start = match.index ?? 0;
+
+    if (start > lastIndex) {
+      parts.push(text.slice(lastIndex, start));
+    }
+
+    const matchedWordId = findMatchingWordId(word, candidateIds);
+    if (matchedWordId) {
+      const entry = GREEK_AUDIO_CATALOG[matchedWordId];
+      parts.push(
+        <button
+          key={`${start}-${matchedWordId}`}
+          type="button"
+          onClick={() => onWordClick(matchedWordId)}
+          aria-label={`Listen to ${entry?.el ?? word} (${entry?.en ?? ''})`}
+          className="inline cursor-pointer rounded-xs font-black text-[#FDE68A] underline decoration-olympus-gold/80 decoration-2 underline-offset-2 transition-colors hover:text-olympus-gold focus-visible:outline-2 focus-visible:outline-olympus-gold"
+        >
+          {word}
+        </button>,
+      );
+    } else {
+      parts.push(word);
+    }
+
+    lastIndex = start + word.length;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+
+  return parts;
+}
+
+function getCalloutPositionStyle(xPct: number, yPct: number): {
+  style: React.CSSProperties;
+  alignClass: string;
+} {
+  const placeBelow = yPct < 28;
+  const style: React.CSSProperties = placeBelow
+    ? { top: `calc(${yPct}% + 24px)` }
+    : { bottom: `calc(${100 - yPct}% + 24px)` };
+
+  if (xPct < 25) {
+    style.left = `${Math.max(3, xPct - 6)}%`;
+    return { style, alignClass: '' };
+  }
+  if (xPct > 75) {
+    style.right = `${Math.max(3, 100 - xPct - 6)}%`;
+    return { style, alignClass: '' };
+  }
+  style.left = `${xPct}%`;
+  return { style, alignClass: '-translate-x-1/2' };
+}
+
 export function StoryTimeScreen() {
   const navigate = useNavigate();
   const soundMuted = usePlatformStore((s) => s.soundMuted);
@@ -74,7 +190,12 @@ export function StoryTimeScreen() {
   const [currentNodeKey, setCurrentNodeKey] = useState<string>(
     AESOP_FABLES[0].startNodeKey || 'intro',
   );
+  const [nodeHistory, setNodeHistory] = useState<string[]>([]);
   const [visitedChoices, setVisitedChoices] = useState<string[]>([]);
+  const [discoveredWordsByFable, setDiscoveredWordsByFable] = useState<
+    Record<string, GreekAudioId[]>
+  >({});
+  const [activeCallout, setActiveCallout] = useState<ActiveWordCallout | null>(null);
   const [completedStoriesInSession, setCompletedStoriesInSession] = useState<Set<string>>(
     () => new Set(),
   );
@@ -89,6 +210,7 @@ export function StoryTimeScreen() {
 
   const playbackTokenRef = useRef(0);
   const autoAdvanceTimeoutRef = useRef<number | null>(null);
+  const calloutTimeoutRef = useRef<number | null>(null);
   const sleepExpiredRef = useRef<boolean>(false);
   const completedStoriesRef = useRef<Set<string>>(new Set());
 
@@ -122,12 +244,78 @@ export function StoryTimeScreen() {
     return rawIds.filter((id) => id in GREEK_AUDIO_CATALOG);
   }, [activeFable.featuredWordIds, activeNode.wordIds]);
 
+  const highlightCandidateWordIds = useMemo(() => {
+    const set = new Set<GreekAudioId>();
+    for (const id of activeFable.featuredWordIds) {
+      if (id in GREEK_AUDIO_CATALOG) set.add(id);
+    }
+    for (const hs of activeFable.hotspots ?? []) {
+      if (hs.wordId in GREEK_AUDIO_CATALOG) set.add(hs.wordId);
+    }
+    return Array.from(set);
+  }, [activeFable.featuredWordIds, activeFable.hotspots]);
+
+  const discoveredSetForActiveFable = useMemo(
+    () => new Set<GreekAudioId>(discoveredWordsByFable[activeFable.id] ?? []),
+    [activeFable.id, discoveredWordsByFable],
+  );
+
+  const discoveredHotspotCount = useMemo(() => {
+    const hotspots = activeFable.hotspots ?? [];
+    return hotspots.filter((hs) => discoveredSetForActiveFable.has(hs.wordId)).length;
+  }, [activeFable.hotspots, discoveredSetForActiveFable]);
+
   const clearAutoAdvanceTimer = useCallback(() => {
     if (autoAdvanceTimeoutRef.current !== null) {
       window.clearTimeout(autoAdvanceTimeoutRef.current);
       autoAdvanceTimeoutRef.current = null;
     }
   }, []);
+
+  const dismissWordCallout = useCallback(() => {
+    if (calloutTimeoutRef.current !== null) {
+      window.clearTimeout(calloutTimeoutRef.current);
+      calloutTimeoutRef.current = null;
+    }
+    setActiveCallout(null);
+  }, []);
+
+  const markWordDiscovered = useCallback((fableId: string, wordId: GreekAudioId) => {
+    setDiscoveredWordsByFable((prev) => {
+      const existing = prev[fableId] ?? [];
+      if (existing.includes(wordId)) return prev;
+      return { ...prev, [fableId]: [...existing, wordId] };
+    });
+  }, []);
+
+  const openWordCallout = useCallback(
+    (
+      fable: AesopFable,
+      wordId: GreekAudioId,
+      coords?: { xPct: number; yPct: number },
+    ) => {
+      if (calloutTimeoutRef.current !== null) {
+        window.clearTimeout(calloutTimeoutRef.current);
+        calloutTimeoutRef.current = null;
+      }
+      const hotspot = (fable.hotspots ?? []).find((h) => h.wordId === wordId);
+      const xPct = coords?.xPct ?? hotspot?.xPct ?? 50;
+      const yPct = coords?.yPct ?? hotspot?.yPct ?? 52;
+
+      setActiveCallout({
+        fableId: fable.id,
+        wordId,
+        xPct,
+        yPct,
+      });
+
+      calloutTimeoutRef.current = window.setTimeout(() => {
+        calloutTimeoutRef.current = null;
+        setActiveCallout(null);
+      }, WORD_CALLOUT_DURATION_MS);
+    },
+    [],
+  );
 
   const getSleepFadeVolume = useCallback(() => {
     const rem = sleepRemainingRef.current;
@@ -162,9 +350,9 @@ export function StoryTimeScreen() {
 
       completedStoriesRef.current.add(fable.id);
       setCompletedStoriesInSession(new Set(completedStoriesRef.current));
-      awardStoryCompletion(activeChildId, fable.id, 2);
+      awardStoryCompletion(activeChildId, fable.id, 3);
       showToast({
-        message: 'Μπράβο! +2 ★',
+        message: 'Μπράβο! +3 ★',
         subMessage: 'Ολοκλήρωσες τον μύθο! • Fable completed!',
         tone: 'gold',
       });
@@ -203,13 +391,12 @@ export function StoryTimeScreen() {
         onEnded: () => {
           if (playbackTokenRef.current !== token || sleepExpiredRef.current) return;
 
-          // Chapter 3 (finale) always transitions smoothly into moral when narration ends.
-          // When Auto-Play is ON, all nodes auto-advance after ~1.2s.
+          if (!autoPlayRef.current) {
+            setIsPlaying(false);
+            return;
+          }
+
           if (node.choices && node.choices.length > 0) {
-            if (!autoPlayRef.current) {
-              setIsPlaying(false);
-              return;
-            }
             const calmChoice = node.choices[0];
             autoAdvanceTimeoutRef.current = window.setTimeout(() => {
               autoAdvanceTimeoutRef.current = null;
@@ -221,7 +408,9 @@ export function StoryTimeScreen() {
               ) {
                 return;
               }
+              dismissWordCallout();
               const nextNode = resolveFableNode(fable, calmChoice.nextNodeKey);
+              setNodeHistory((prev) => [...prev, node.nodeKey]);
               setCurrentNodeKey(nextNode.nodeKey);
               setVisitedChoices((prev) => [...prev, calmChoice.id]);
 
@@ -241,37 +430,12 @@ export function StoryTimeScreen() {
               }
 
               startNodeAudioRef.current(fable, nextNode, calmChoice.id);
-            }, 1200);
+            }, AUTO_ADVANCE_DELAY_MS);
             return;
           }
 
           if (node.nextNodeKey) {
             const nextKey = node.nextNodeKey;
-            const delayMs = autoPlayRef.current ? 1200 : 450;
-            autoAdvanceTimeoutRef.current = window.setTimeout(() => {
-              autoAdvanceTimeoutRef.current = null;
-              if (
-                playbackTokenRef.current !== token ||
-                sleepExpiredRef.current ||
-                soundMutedRef.current
-              ) {
-                return;
-              }
-              const nextNode = resolveFableNode(fable, nextKey);
-              setCurrentNodeKey(nextNode.nodeKey);
-              if (nextNode.nodeType === 'moral' || nextNode.nodeKey === 'moral') {
-                markStoryCompletedIfFirstTime(fable, lastChoiceId);
-              }
-              startNodeAudioRef.current(fable, nextNode, lastChoiceId);
-            }, delayMs);
-            return;
-          }
-
-          if (node.nodeType === 'moral' || node.nodeKey === 'moral') {
-            if (!autoPlayRef.current) {
-              setIsPlaying(false);
-              return;
-            }
             autoAdvanceTimeoutRef.current = window.setTimeout(() => {
               autoAdvanceTimeoutRef.current = null;
               if (
@@ -282,6 +446,41 @@ export function StoryTimeScreen() {
               ) {
                 return;
               }
+              dismissWordCallout();
+              const nextNode = resolveFableNode(fable, nextKey);
+              setNodeHistory((prev) => [...prev, node.nodeKey]);
+              setCurrentNodeKey(nextNode.nodeKey);
+              if (nextNode.nodeType === 'moral' || nextNode.nodeKey === 'moral') {
+                markStoryCompletedIfFirstTime(fable, lastChoiceId);
+              } else {
+                const { activeChildId, authUser } = usePlatformStore.getState();
+                void recordCloudStorySession({
+                  childId: activeChildId,
+                  userId: authUser?.userId ?? null,
+                  storyId: fable.id,
+                  lastNodeKey: nextNode.nodeKey,
+                  lastChoice: lastChoiceId ?? null,
+                  completed: false,
+                  sleepTimerMinutes: getSleepTimerMinutes(),
+                });
+              }
+              startNodeAudioRef.current(fable, nextNode, lastChoiceId);
+            }, AUTO_ADVANCE_DELAY_MS);
+            return;
+          }
+
+          if (node.nodeType === 'moral' || node.nodeKey === 'moral') {
+            autoAdvanceTimeoutRef.current = window.setTimeout(() => {
+              autoAdvanceTimeoutRef.current = null;
+              if (
+                playbackTokenRef.current !== token ||
+                !autoPlayRef.current ||
+                sleepExpiredRef.current ||
+                soundMutedRef.current
+              ) {
+                return;
+              }
+              dismissWordCallout();
               const allFables = fablesRef.current.length > 0 ? fablesRef.current : AESOP_FABLES;
               const currentIdx = allFables.findIndex((f) => f.id === fable.id);
               const nextFable = allFables[(currentIdx + 1) % allFables.length];
@@ -290,9 +489,10 @@ export function StoryTimeScreen() {
 
               setSelectedFableId(nextFable.id);
               setCurrentNodeKey(introNode.nodeKey);
+              setNodeHistory([]);
               setVisitedChoices([]);
               startNodeAudioRef.current(nextFable, introNode, null);
-            }, 1200);
+            }, AUTO_ADVANCE_DELAY_MS);
             return;
           }
 
@@ -302,6 +502,7 @@ export function StoryTimeScreen() {
     },
     [
       clearAutoAdvanceTimer,
+      dismissWordCallout,
       getSleepFadeVolume,
       getSleepTimerMinutes,
       markStoryCompletedIfFirstTime,
@@ -313,6 +514,9 @@ export function StoryTimeScreen() {
   useEffect(() => {
     return () => {
       clearAutoAdvanceTimer();
+      if (calloutTimeoutRef.current !== null) {
+        window.clearTimeout(calloutTimeoutRef.current);
+      }
       playbackTokenRef.current += 1;
       stopGreekAudio();
     };
@@ -354,6 +558,7 @@ export function StoryTimeScreen() {
 
   const handleSelectFable = (fable: AesopFable, autoStart = false) => {
     clearAutoAdvanceTimer();
+    dismissWordCallout();
     sleepExpiredRef.current = false;
     playbackTokenRef.current += 1;
     stopGreekAudio();
@@ -363,6 +568,7 @@ export function StoryTimeScreen() {
 
     setSelectedFableId(fable.id);
     setCurrentNodeKey(introNode.nodeKey);
+    setNodeHistory([]);
     setVisitedChoices([]);
     setCurrentTime(0);
     setDuration(0);
@@ -375,9 +581,11 @@ export function StoryTimeScreen() {
   };
 
   const handleChooseBranch = (choice: StoryNodeChoice) => {
+    dismissWordCallout();
     const nextNode = resolveFableNode(activeFable, choice.nextNodeKey);
     const updatedChoices = [...visitedChoices, choice.id];
 
+    setNodeHistory((prev) => [...prev, activeNode.nodeKey]);
     setCurrentNodeKey(nextNode.nodeKey);
     setVisitedChoices(updatedChoices);
 
@@ -399,22 +607,51 @@ export function StoryTimeScreen() {
     startNodeAudio(activeFable, nextNode, choice.id);
   };
 
-  const handleGoToMoral = () => {
+  const handleNextChapter = () => {
+    dismissWordCallout();
     const targetKey = activeNode.nextNodeKey || 'moral';
-    const moralNode = resolveFableNode(activeFable, targetKey);
+    const nextNode = resolveFableNode(activeFable, targetKey);
     const lastChoice = visitedChoices[visitedChoices.length - 1] ?? null;
 
-    setCurrentNodeKey(moralNode.nodeKey);
-    if (moralNode.nodeType === 'moral' || moralNode.nodeKey === 'moral') {
+    setNodeHistory((prev) => [...prev, activeNode.nodeKey]);
+    setCurrentNodeKey(nextNode.nodeKey);
+
+    if (nextNode.nodeType === 'moral' || nextNode.nodeKey === 'moral') {
       markStoryCompletedIfFirstTime(activeFable, lastChoice);
+    } else {
+      const { activeChildId, authUser } = usePlatformStore.getState();
+      void recordCloudStorySession({
+        childId: activeChildId,
+        userId: authUser?.userId ?? null,
+        storyId: activeFable.id,
+        lastNodeKey: nextNode.nodeKey,
+        lastChoice,
+        completed: false,
+        sleepTimerMinutes: getSleepTimerMinutes(),
+      });
     }
-    startNodeAudio(activeFable, moralNode, lastChoice);
+
+    startNodeAudio(activeFable, nextNode, lastChoice);
+  };
+
+  const handlePreviousChapter = () => {
+    if (nodeHistory.length === 0) return;
+    dismissWordCallout();
+    const prevKey = nodeHistory[nodeHistory.length - 1];
+    const prevNode = resolveFableNode(activeFable, prevKey);
+    const lastChoice = visitedChoices[visitedChoices.length - 1] ?? null;
+
+    setNodeHistory((prev) => prev.slice(0, -1));
+    setCurrentNodeKey(prevNode.nodeKey);
+    startNodeAudio(activeFable, prevNode, lastChoice);
   };
 
   const handleReplayIntro = () => {
+    dismissWordCallout();
     const startKey = activeFable.startNodeKey || 'intro';
     const introNode = resolveFableNode(activeFable, startKey);
     setCurrentNodeKey(introNode.nodeKey);
+    setNodeHistory([]);
     setVisitedChoices([]);
     startNodeAudio(activeFable, introNode, null);
   };
@@ -424,6 +661,61 @@ export function StoryTimeScreen() {
     const currentIdx = list.findIndex((f) => f.id === activeFable.id);
     const nextFable = list[(currentIdx + 1) % list.length];
     handleSelectFable(nextFable, true);
+  };
+
+  const handleHotspotClick = (hotspot: StoryImageHotspot) => {
+    clearAutoAdvanceTimer();
+    playbackTokenRef.current += 1;
+    setIsPlaying(false);
+    playGreekAudio(hotspot.wordId);
+    markWordDiscovered(activeFable.id, hotspot.wordId);
+    openWordCallout(activeFable, hotspot.wordId, {
+      xPct: hotspot.xPct,
+      yPct: hotspot.yPct,
+    });
+  };
+
+  const handleWordChipActivated = (wordId: GreekAudioId) => {
+    clearAutoAdvanceTimer();
+    playbackTokenRef.current += 1;
+    setIsPlaying(false);
+    markWordDiscovered(activeFable.id, wordId);
+    const matchingHotspot = (activeFable.hotspots ?? []).find((h) => h.wordId === wordId);
+    if (matchingHotspot) {
+      openWordCallout(activeFable, wordId, {
+        xPct: matchingHotspot.xPct,
+        yPct: matchingHotspot.yPct,
+      });
+    }
+  };
+
+  const handleStoryWordClick = (wordId: GreekAudioId) => {
+    clearAutoAdvanceTimer();
+    playbackTokenRef.current += 1;
+    setIsPlaying(false);
+    playGreekAudio(wordId);
+    markWordDiscovered(activeFable.id, wordId);
+    openWordCallout(activeFable, wordId);
+  };
+
+  const handleReadingPromptClick = (wordId: GreekAudioId) => {
+    clearAutoAdvanceTimer();
+    playbackTokenRef.current += 1;
+    setIsPlaying(false);
+    playGreekAudio(wordId);
+    openWordCallout(activeFable, wordId);
+  };
+
+  const handleReplayCalloutWord = (wordId: GreekAudioId) => {
+    clearAutoAdvanceTimer();
+    playbackTokenRef.current += 1;
+    setIsPlaying(false);
+    playGreekAudio(wordId);
+    openWordCallout(
+      activeFable,
+      wordId,
+      activeCallout ? { xPct: activeCallout.xPct, yPct: activeCallout.yPct } : undefined,
+    );
   };
 
   const handleTogglePlay = () => {
@@ -531,10 +823,28 @@ export function StoryTimeScreen() {
   const progressPercent =
     duration > 0 ? Math.min(100, Math.round((currentTime / duration) * 100)) : 0;
 
-  const chapterNumber = Math.max(1, Math.min(4, activeNode.chapterNumber || 1));
-  const isMoralNode = activeNode.nodeType === 'moral' || chapterNumber === 4;
+  const totalChapters = activeNode.totalChapters || 7;
+  const chapterNumber = Math.max(1, Math.min(totalChapters, activeNode.chapterNumber || 1));
+  const isMoralNode = activeNode.nodeType === 'moral' || chapterNumber === totalChapters;
   const hasChoices = Boolean(activeNode.choices && activeNode.choices.length > 0);
-  const chapterBadgeText = isMoralNode ? 'Δίδαγμα 4/4' : `Κεφ. ${chapterNumber}/4`;
+  const chapterBadgeText = isMoralNode
+    ? `Δίδαγμα ${chapterNumber}/${totalChapters}`
+    : `Κεφ. ${chapterNumber}/${totalChapters}`;
+  const isPenultimateChapter =
+    activeNode.nextNodeKey === 'moral' || chapterNumber === totalChapters - 1;
+
+  const readPromptWordId = activeNode.readPromptWordId;
+  const readPromptEntry = readPromptWordId ? GREEK_AUDIO_CATALOG[readPromptWordId] : undefined;
+  const isReadPromptDiscovered = readPromptWordId
+    ? discoveredSetForActiveFable.has(readPromptWordId)
+    : false;
+
+  const visibleCallout =
+    activeCallout && activeCallout.fableId === activeFable.id ? activeCallout : null;
+  const calloutEntry = visibleCallout ? GREEK_AUDIO_CATALOG[visibleCallout.wordId] : null;
+  const calloutPos = visibleCallout
+    ? getCalloutPositionStyle(visibleCallout.xPct, visibleCallout.yPct)
+    : null;
 
   return (
     <div
@@ -611,7 +921,7 @@ export function StoryTimeScreen() {
       </div>
 
       {/* Pinned Compact Single-Row Top Header */}
-      <header className="relative z-30 shrink-0 border-b-2 border-[#2A4684] bg-[#0D1B3E]/92 px-2.5 py-2 backdrop-blur-xs sm:px-3 md:px-5">
+      <header className="relative z-30 shrink-0 border-b-2 border-[#2A4684] bg-[#0D1B3E]/92 px-2.5 py-1.5 backdrop-blur-xs sm:px-3 sm:py-2 md:px-5">
         <div className="mx-auto flex max-w-[1344px] items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <MythButton
@@ -621,6 +931,7 @@ export function StoryTimeScreen() {
               aria-label="Αρχική • Home"
               onClick={() => {
                 clearAutoAdvanceTimer();
+                dismissWordCallout();
                 playbackTokenRef.current += 1;
                 stopGreekAudio();
                 navigate('/kid/home');
@@ -708,15 +1019,15 @@ export function StoryTimeScreen() {
       </header>
 
       {/* Zero-Scroll Fitted Main Stage (100% fits remaining viewport height!) */}
-      <main className="relative z-10 min-h-0 flex-1 overflow-hidden px-3 py-2 md:px-5 md:py-3">
+      <main className="relative z-10 min-h-0 flex-1 overflow-hidden px-2.5 py-1.5 sm:px-3 sm:py-2 md:px-5 md:py-3">
         <div className="mx-auto flex h-full w-full max-w-[1344px] flex-col gap-3 lg:grid lg:grid-cols-12 lg:gap-4">
           {/* Left / Full Mobile: Single Unified Golden Story Stage Card */}
           <section
             aria-label="Story Stage"
             className="flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] border-[2.5px] border-olympus-gold bg-[#14254E] sm:rounded-[26px] sm:border-[3px] lg:col-span-8"
           >
-            {/* Flexing Hero Artwork — automatically scales cleanly to available height */}
-            <div className="relative min-h-[100px] flex-1 overflow-hidden bg-[#081229] sm:min-h-[120px]">
+            {/* Flexing Hero Artwork with Interactive Discovery Hotspots */}
+            <div className="relative min-h-[140px] flex-1 overflow-hidden bg-[#081229]">
               <img
                 src={activeFable.imageSrc}
                 alt={`${activeFable.titleEl} (${activeFable.title})`}
@@ -731,10 +1042,12 @@ export function StoryTimeScreen() {
                     'linear-gradient(to top, rgba(20,37,78,0.96) 0%, rgba(20,37,78,0.45) 60%, rgba(20,37,78,0) 100%)',
                 }}
               />
-              <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5 sm:p-3.5">
-                <div className="inline-flex min-w-0 items-center gap-2 rounded-full border-2 border-olympus-gold-border bg-[#0D1B3E]/90 px-3 py-1 backdrop-blur-xs">
+
+              {/* Top Overlay: Fable Title & 7-Chapter Progress Stepper */}
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-2 sm:p-3">
+                <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border-2 border-olympus-gold-border bg-[#0D1B3E]/90 px-2.5 py-1 backdrop-blur-xs sm:gap-2 sm:px-3">
                   <Sparkles className="h-3.5 w-3.5 shrink-0 text-olympus-gold" />
-                  <span className="truncate text-[12px] font-black text-[#F8FAFC] sm:text-[13.5px]">
+                  <span className="truncate text-[11.5px] font-black text-[#F8FAFC] sm:text-[13.5px]">
                     {activeFable.titleEl}
                   </span>
                   <span className="hidden truncate text-[11.5px] font-bold text-moonlight-muted sm:inline">
@@ -742,26 +1055,26 @@ export function StoryTimeScreen() {
                   </span>
                 </div>
 
-                {/* Compact 4-Chapter Progress Pill / Stepper */}
+                {/* Compact 7-Chapter Progress Pill / Stepper */}
                 <div
-                  aria-label={`Chapter ${chapterNumber} of 4`}
-                  className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#3B60A8] bg-[#0D1B3E]/92 px-2.5 py-1 backdrop-blur-xs"
+                  aria-label={`Chapter ${chapterNumber} of ${totalChapters}`}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#3B60A8] bg-[#0D1B3E]/92 px-2 py-1 backdrop-blur-xs sm:gap-2 sm:px-2.5"
                 >
-                  <span className="text-[11px] font-black tracking-tight text-olympus-gold sm:text-[11.5px]">
+                  <span className="text-[10.5px] font-black tracking-tight text-olympus-gold sm:text-[11.5px]">
                     {chapterBadgeText}
                   </span>
                   <span className="flex items-center gap-1" aria-hidden="true">
-                    {[1, 2, 3, 4].map((step) => {
+                    {Array.from({ length: totalChapters }, (_, i) => i + 1).map((step) => {
                       const reached = step <= chapterNumber;
                       const current = step === chapterNumber;
                       return (
                         <span
                           key={step}
-                          className={`h-2 w-2 rounded-full transition-all ${
+                          className={`h-1.5 w-1.5 rounded-full transition-all sm:h-2 sm:w-2 ${
                             reached
                               ? `bg-olympus-gold ${
                                   current
-                                    ? 'scale-110 shadow-[0_0_8px_rgba(251,191,36,0.95)]'
+                                    ? 'scale-125 shadow-[0_0_8px_rgba(251,191,36,0.95)]'
                                     : 'opacity-85 shadow-[0_0_4px_rgba(251,191,36,0.55)]'
                                 }`
                               : 'border border-[#3B60A8] bg-[#0A1533]'
@@ -772,24 +1085,159 @@ export function StoryTimeScreen() {
                   </span>
                 </div>
               </div>
+
+              {/* Glowing Clickable Picture Hotspots */}
+              {(activeFable.hotspots ?? []).map((hotspot) => {
+                const entry = GREEK_AUDIO_CATALOG[hotspot.wordId];
+                if (!entry) return null;
+
+                const isDiscovered = discoveredSetForActiveFable.has(hotspot.wordId);
+                const isTargetPrompt =
+                  Boolean(readPromptWordId) &&
+                  hotspot.wordId === readPromptWordId &&
+                  !isDiscovered;
+                const isActiveCallout = visibleCallout?.wordId === hotspot.wordId;
+                const isAccentedChapter = hotspot.accentChapters?.includes(chapterNumber);
+
+                return (
+                  <button
+                    key={hotspot.id}
+                    type="button"
+                    onClick={() => handleHotspotClick(hotspot)}
+                    style={{ left: `${hotspot.xPct}%`, top: `${hotspot.yPct}%` }}
+                    aria-label={`${entry.el} (${entry.en}) — Tap to hear in Greek`}
+                    className={`group absolute z-20 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full focus-visible:outline-4 focus-visible:outline-olympus-gold sm:h-11 sm:w-11`}
+                  >
+                    {/* Pulsing Golden-White Aura */}
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-0 rounded-full ${
+                        isTargetPrompt
+                          ? 'bg-olympus-gold/55 motion-safe:animate-ping'
+                          : isAccentedChapter && !isDiscovered
+                            ? 'bg-olympus-gold/35 motion-safe:animate-ping'
+                            : 'bg-[#FFFBEB]/30 motion-safe:animate-pulse'
+                      }`}
+                    />
+
+                    {/* Extra Bright Golden Star Halo when matching Chapter's readPromptWordId */}
+                    {isTargetPrompt ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-[#FEF08A] bg-olympus-gold/30 shadow-[0_0_20px_rgba(251,191,36,0.95)]"
+                      />
+                    ) : null}
+
+                    {/* Core Interactive Orb */}
+                    <span
+                      className={`relative flex h-7 w-7 items-center justify-center rounded-full border-2 transition-transform group-hover:scale-110 group-active:scale-95 sm:h-8 sm:w-8 ${
+                        isDiscovered
+                          ? 'border-olive-green bg-olympus-gold text-aegean-navy shadow-[0_0_14px_rgba(251,191,36,0.7)]'
+                          : isTargetPrompt
+                            ? 'border-[#FEF08A] bg-olympus-gold text-aegean-navy ring-2 ring-olympus-gold/90 shadow-[0_0_18px_rgba(251,191,36,0.95)]'
+                            : 'border-[#FFFBEB]/90 bg-[#0D1B3E]/80 text-[#FDE68A] ring-2 ring-olympus-gold/80 shadow-[0_0_12px_rgba(251,191,36,0.65)]'
+                      } ${isActiveCallout ? 'scale-110 ring-4 ring-[#FEF08A]' : ''}`}
+                    >
+                      {isDiscovered ? (
+                        <Check className="h-3.5 w-3.5 stroke-[3] sm:h-4 sm:w-4" />
+                      ) : isTargetPrompt ? (
+                        <Sparkles className="h-3.5 w-3.5 fill-current sm:h-4 sm:w-4" />
+                      ) : (
+                        <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {/* Anchored Floating Bilingual Word Callout Bubble */}
+              {visibleCallout && calloutEntry && calloutPos ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  style={calloutPos.style}
+                  className={`myth-toast-enter absolute z-30 w-max max-w-[230px] rounded-2xl border-2 border-olympus-gold bg-[#FFFBEB] px-3 py-2 text-aegean-navy shadow-[0_10px_24px_rgba(4,9,22,0.55)] sm:max-w-[260px] sm:px-3.5 sm:py-2.5 ${calloutPos.alignClass}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-[16px] font-black leading-tight text-aegean-navy sm:text-[18px]">
+                        {calloutEntry.el}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] font-bold text-aegean-navy-muted sm:text-[12px]">
+                        {calloutEntry.phonetic ? (
+                          <span className="italic text-aegean-cobalt">
+                            {calloutEntry.phonetic}
+                          </span>
+                        ) : null}
+                        <span>• {calloutEntry.en}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleReplayCalloutWord(visibleCallout.wordId)}
+                      aria-label={`Replay ${calloutEntry.el}`}
+                      className="myth-tactile flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-olympus-gold-border bg-olympus-gold text-aegean-navy shadow-xs"
+                    >
+                      <Volume2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-olympus-gold/40 pt-1 text-[10px] font-black text-olympus-gold-dark sm:text-[10.5px]">
+                    <span>Διάβασέ το δυνατά! • Say it aloud!</span>
+                    <button
+                      type="button"
+                      onClick={dismissWordCallout}
+                      aria-label="Close word card"
+                      className="rounded-full p-0.5 text-aegean-navy-muted hover:text-aegean-navy"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
-            {/* Compact Chapter Story + Interactive Choice Area (Never overflows vertically!) */}
-            <div className="shrink-0 px-3 py-2 sm:px-5 sm:py-3">
+            {/* Compact Chapter Story + Interactive Choice / Navigation Area */}
+            <div className="shrink-0 px-3 py-2 sm:px-5 sm:py-2.5">
               {hasChoices && activeNode.choices ? (
-                <div className="space-y-1.5 sm:space-y-2.5">
+                <div className="space-y-1.5 sm:space-y-2">
                   <div className="text-center">
-                    <p className="line-clamp-2 text-[15px] font-black leading-snug text-[#F8FAFC] sm:text-[19px]">
-                      {activeNode.textEl}
-                    </p>
-                    <p className="mt-0.5 line-clamp-1 text-[12px] font-bold text-moonlight-muted sm:text-[13.5px]">
-                      {activeNode.textEn}
-                    </p>
+                    {activeNode.chapterTitleEl ? (
+                      <div className="truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px]">
+                        {chapterBadgeText} • {activeNode.chapterTitleEl}
+                      </div>
+                    ) : null}
+                    <div className="mt-0.5 max-h-[108px] overflow-y-auto px-1 sm:max-h-[140px]">
+                      <p className="text-[14.5px] font-bold leading-snug text-[#F8FAFC] sm:text-[17px]">
+                        {renderHighlightedGreekText(
+                          activeNode.textEl,
+                          highlightCandidateWordIds,
+                          handleStoryWordClick,
+                        )}
+                      </p>
+                      <p className="mt-1 text-[11.5px] font-bold leading-snug text-moonlight-muted sm:text-[12.5px]">
+                        {activeNode.textEn}
+                      </p>
+                    </div>
                   </div>
 
                   {activeNode.promptEl || activeNode.promptEn ? (
-                    <div className="rounded-xl border border-[#2A4684] bg-[#0D1B3E] px-3 py-1.5 text-center sm:py-2">
-                      <p className="text-[13px] font-black text-olympus-gold sm:text-[15px]">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#2A4684] bg-[#0D1B3E] px-2.5 py-1 sm:px-3 sm:py-1.5">
+                      {nodeHistory.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={handlePreviousChapter}
+                          aria-label="Πίσω • Back"
+                          className="myth-tactile inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[#3B60A8] bg-[#162E63] px-2 text-[11px] font-black text-[#F8FAFC]"
+                        >
+                          <ArrowLeft className="h-3 w-3" />
+                          <span className="hidden sm:inline">Πίσω</span>
+                        </button>
+                      ) : (
+                        <span className="hidden w-7 sm:inline-block" aria-hidden="true" />
+                      )}
+                      <p className="min-w-0 flex-1 text-center text-[12.5px] font-black text-olympus-gold sm:text-[14px]">
                         {activeNode.promptEl}
                         {activeNode.promptEn ? (
                           <span className="hidden font-bold text-moonlight-muted sm:inline">
@@ -798,6 +1246,7 @@ export function StoryTimeScreen() {
                           </span>
                         ) : null}
                       </p>
+                      <span className="hidden w-7 sm:inline-block" aria-hidden="true" />
                     </div>
                   ) : null}
 
@@ -811,18 +1260,18 @@ export function StoryTimeScreen() {
                           variant={isGold ? 'gold' : 'cobalt'}
                           size="portal"
                           onClick={() => handleChooseBranch(choice)}
-                          className="!min-h-[48px] w-full !px-2.5 !py-1.5 sm:!min-h-[54px] sm:!px-4 sm:!py-2"
+                          className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[50px] sm:!px-4 sm:!py-2"
                         >
                           <span className="flex flex-col items-center text-center leading-tight">
                             <span
-                              className={`text-[13px] font-black sm:text-[15.5px] ${
+                              className={`text-[12.5px] font-black sm:text-[15px] ${
                                 isGold ? 'text-aegean-navy' : 'text-cycladic-white'
                               }`}
                             >
                               {choice.labelEl}
                             </span>
                             <span
-                              className={`mt-0.5 text-[10.5px] font-extrabold sm:text-[12px] ${
+                              className={`mt-0.5 text-[10px] font-extrabold sm:text-[11.5px] ${
                                 isGold ? 'text-aegean-navy/90' : 'text-moonlight-muted'
                               }`}
                             >
@@ -835,15 +1284,21 @@ export function StoryTimeScreen() {
                   </div>
                 </div>
               ) : isMoralNode ? (
-                <div className="space-y-2 sm:space-y-2.5">
-                  <div className="rounded-2xl border-2 border-olympus-gold bg-[#1D356B] px-3.5 py-2.5 text-center shadow-[0_0_24px_rgba(251,191,36,0.18)] sm:px-5 sm:py-3">
-                    <div className="text-[10.5px] font-black uppercase tracking-wider text-olympus-gold sm:text-[11.5px]">
-                      Ηθικό Δίδαγμα • Aesop&apos;s Moral
+                <div className="space-y-1.5 sm:space-y-2">
+                  <div className="rounded-2xl border-2 border-olympus-gold bg-[#1D356B] px-3 py-2 text-center shadow-[0_0_24px_rgba(251,191,36,0.18)] sm:px-5 sm:py-2.5">
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <span className="text-[10.5px] font-black uppercase tracking-wider text-olympus-gold sm:text-[11.5px]">
+                        Ηθικό Δίδαγμα • Aesop&apos;s Moral
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2 py-0.5 text-[10.5px] font-black text-aegean-navy">
+                        ★ Διάβασες {discoveredHotspotCount}/{(activeFable.hotspots ?? []).length}{' '}
+                        λέξεις!
+                      </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[15px] font-black leading-snug text-[#F8FAFC] sm:text-[18.5px]">
+                    <p className="mt-1 max-h-[84px] overflow-y-auto text-[14.5px] font-black leading-snug text-[#F8FAFC] sm:text-[17.5px]">
                       «{activeFable.moralEl}»
                     </p>
-                    <p className="mt-0.5 line-clamp-1 text-[12px] font-bold text-moonlight-muted sm:text-[13.5px]">
+                    <p className="mt-0.5 line-clamp-1 text-[11.5px] font-bold text-moonlight-muted sm:text-[13px]">
                       “{activeFable.moral}”
                     </p>
                   </div>
@@ -854,14 +1309,14 @@ export function StoryTimeScreen() {
                       size="portal"
                       icon={<RotateCcw className="h-4 w-4 text-olympus-gold" />}
                       onClick={handleReplayIntro}
-                      className="!min-h-[46px] w-full !px-2.5 !py-1.5 sm:!min-h-[50px] sm:!px-4"
+                      className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
                     >
                       <span className="flex flex-col items-center text-center leading-tight">
                         <span className="text-[12.5px] font-black text-[#F8FAFC] sm:text-[14.5px]">
                           Ξανά από την αρχή
                         </span>
-                        <span className="text-[10.5px] font-bold text-moonlight-muted sm:text-[11.5px]">
-                          Replay Fable
+                        <span className="text-[10px] font-bold text-moonlight-muted sm:text-[11.5px]">
+                          Replay
                         </span>
                       </span>
                     </MythButton>
@@ -870,14 +1325,14 @@ export function StoryTimeScreen() {
                       variant="gold"
                       size="portal"
                       onClick={handleNextFable}
-                      className="!min-h-[46px] w-full !px-2.5 !py-1.5 sm:!min-h-[50px] sm:!px-4"
+                      className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <span className="flex flex-col items-center text-center leading-tight">
                           <span className="text-[12.5px] font-black text-aegean-navy sm:text-[14.5px]">
                             Επόμενος Μύθος
                           </span>
-                          <span className="text-[10.5px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
+                          <span className="text-[10px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
                             Next Fable
                           </span>
                         </span>
@@ -887,48 +1342,87 @@ export function StoryTimeScreen() {
                   </div>
                 </div>
               ) : (
-                /* Chapter 3 Finale Resolution */
-                <div className="space-y-2 sm:space-y-2.5">
-                  <div className="rounded-2xl border-2 border-[#3B60A8] bg-[#0D1B3E] px-3.5 py-2.5 text-center sm:px-5 sm:py-3">
-                    <p className="line-clamp-3 text-[14.5px] font-black leading-snug text-[#F8FAFC] sm:text-[17.5px]">
-                      {activeNode.textEl}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-[11.5px] font-bold text-moonlight-muted sm:text-[13px]">
-                      {activeNode.textEn}
-                    </p>
+                /* Linear Chapters (Chapters 1, 3, 5, 6) */
+                <div className="space-y-1.5 sm:space-y-2">
+                  <div className="rounded-2xl border-2 border-[#3B60A8] bg-[#0D1B3E] px-3 py-2 text-center sm:px-4 sm:py-2.5">
+                    {activeNode.chapterTitleEl ? (
+                      <div className="truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px]">
+                        {chapterBadgeText} • {activeNode.chapterTitleEl}
+                      </div>
+                    ) : null}
+                    <div className="mt-0.5 max-h-[115px] overflow-y-auto px-0.5 sm:max-h-[145px]">
+                      <p className="text-[14.5px] font-bold leading-snug text-[#F8FAFC] sm:text-[17px]">
+                        {renderHighlightedGreekText(
+                          activeNode.textEl,
+                          highlightCandidateWordIds,
+                          handleStoryWordClick,
+                        )}
+                      </p>
+                      <p className="mt-1 text-[11.5px] font-bold leading-snug text-moonlight-muted sm:text-[12.5px]">
+                        {activeNode.textEn}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                    <MythButton
-                      variant="night"
-                      size="portal"
-                      icon={<RotateCcw className="h-4 w-4 text-olympus-gold" />}
-                      onClick={handleReplayIntro}
-                      className="!min-h-[46px] w-full !px-2.5 !py-1.5 sm:!min-h-[50px] sm:!px-4"
+                  {/* Gentle Child Reading Expectation Pill (Chapters 1, 3, 6) */}
+                  {readPromptWordId && readPromptEntry ? (
+                    <button
+                      type="button"
+                      onClick={() => handleReadingPromptClick(readPromptWordId)}
+                      className={`myth-tactile flex w-full items-center justify-center gap-1.5 rounded-full border px-3 py-1 text-center text-[11px] font-black transition-colors sm:text-[12.5px] ${
+                        isReadPromptDiscovered
+                          ? 'border-olympus-gold bg-[#123D32] text-[#FDE68A]'
+                          : 'border-olympus-gold/75 bg-[#1B3670] text-[#FDE68A] hover:border-olympus-gold'
+                      }`}
                     >
-                      <span className="flex flex-col items-center text-center leading-tight">
-                        <span className="text-[12.5px] font-black text-[#F8FAFC] sm:text-[14.5px]">
-                          Επανάληψη
-                        </span>
-                        <span className="text-[10.5px] font-bold text-moonlight-muted sm:text-[11.5px]">
-                          Replay
-                        </span>
+                      <Volume2 className="h-3.5 w-3.5 shrink-0 text-olympus-gold" />
+                      <span className="truncate">
+                        {isReadPromptDiscovered
+                          ? `✨ Μπράβο! Διάβασες: «${readPromptEntry.el}» (${readPromptEntry.en})`
+                          : `🔍 Βρες & διάβασε στην εικόνα: «${readPromptEntry.el}» • Tap & read aloud!`}
                       </span>
-                    </MythButton>
+                    </button>
+                  ) : null}
+
+                  <div
+                    className={`grid gap-2 sm:gap-3 ${
+                      chapterNumber > 1 && nodeHistory.length > 0
+                        ? 'grid-cols-2'
+                        : 'grid-cols-1'
+                    }`}
+                  >
+                    {chapterNumber > 1 && nodeHistory.length > 0 ? (
+                      <MythButton
+                        variant="night"
+                        size="portal"
+                        icon={<ArrowLeft className="h-4 w-4 text-olympus-gold" />}
+                        onClick={handlePreviousChapter}
+                        className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
+                      >
+                        <span className="flex flex-col items-center text-center leading-tight">
+                          <span className="text-[12.5px] font-black text-[#F8FAFC] sm:text-[14.5px]">
+                            Πίσω
+                          </span>
+                          <span className="text-[10px] font-bold text-moonlight-muted sm:text-[11.5px]">
+                            Back
+                          </span>
+                        </span>
+                      </MythButton>
+                    ) : null}
 
                     <MythButton
                       variant="gold"
                       size="portal"
-                      onClick={handleGoToMoral}
-                      className="!min-h-[46px] w-full !px-2.5 !py-1.5 sm:!min-h-[50px] sm:!px-4"
+                      onClick={handleNextChapter}
+                      className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <span className="flex flex-col items-center text-center leading-tight">
                           <span className="text-[12.5px] font-black text-aegean-navy sm:text-[14.5px]">
-                            Ηθικό Δίδαγμα
+                            {isPenultimateChapter ? 'Ηθικό Δίδαγμα' : 'Συνέχεια'}
                           </span>
-                          <span className="text-[10.5px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
-                            Hear Moral
+                          <span className="text-[10px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
+                            {isPenultimateChapter ? "Aesop's Moral" : 'Next Page'}
                           </span>
                         </span>
                         <ArrowRight className="h-4 w-4 shrink-0 text-aegean-navy" />
@@ -954,14 +1448,24 @@ export function StoryTimeScreen() {
                 Λέξεις:
               </span>
               <div className="flex shrink-0 items-center gap-2">
-                {chapterWords.map((wordId) => (
-                  <GreekWordChip
-                    key={wordId}
-                    audioId={wordId}
-                    dark
-                    className="!px-2.5 !py-1 !text-[12.5px]"
-                  />
-                ))}
+                {chapterWords.map((wordId) => {
+                  const discovered = discoveredSetForActiveFable.has(wordId);
+                  return (
+                    <span
+                      key={wordId}
+                      onClick={() => handleWordChipActivated(wordId)}
+                      className="inline-flex shrink-0"
+                    >
+                      <GreekWordChip
+                        audioId={wordId}
+                        dark
+                        className={`!px-2.5 !py-1 !text-[12.5px] ${
+                          discovered ? '!border-olympus-gold/80' : ''
+                        }`}
+                      />
+                    </span>
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -989,6 +1493,12 @@ export function StoryTimeScreen() {
               {fables.map((fable) => {
                 const isSelected = fable.id === activeFable.id;
                 const isCompleted = completedStoriesInSession.has(fable.id);
+                const fableDiscovered = new Set(discoveredWordsByFable[fable.id] ?? []);
+                const fableDiscoveredCount = (fable.hotspots ?? []).filter((h) =>
+                  fableDiscovered.has(h.wordId),
+                ).length;
+                const fableTotalHotspots = (fable.hotspots ?? []).length;
+
                 return (
                   <button
                     key={fable.id}
@@ -1010,15 +1520,23 @@ export function StoryTimeScreen() {
                       aria-hidden="true"
                       className="absolute inset-0 bg-gradient-to-t from-[#081229]/95 via-[#081229]/55 to-[#081229]/15"
                     />
-                    {isCompleted ? (
-                      <span
-                        aria-label="Completed in this session"
-                        className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2 py-0.5 text-[10.5px] font-black text-aegean-navy shadow-xs"
-                      >
-                        <Check className="h-3 w-3 stroke-[3]" />
-                        <span>★</span>
-                      </span>
-                    ) : null}
+                    <div className="absolute left-2 top-2 flex items-center gap-1.5">
+                      {isCompleted ? (
+                        <span
+                          aria-label="Completed in this session"
+                          className="inline-flex items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2 py-0.5 text-[10.5px] font-black text-aegean-navy shadow-xs"
+                        >
+                          <Check className="h-3 w-3 stroke-[3]" />
+                          <span>★</span>
+                        </span>
+                      ) : null}
+                      {fableTotalHotspots > 0 && fableDiscoveredCount > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#3B60A8] bg-[#0D1B3E]/90 px-2 py-0.5 text-[10.5px] font-black text-[#FDE68A] tabular-nums">
+                          <Sparkles className="h-2.5 w-2.5 text-olympus-gold" />
+                          {fableDiscoveredCount}/{fableTotalHotspots}
+                        </span>
+                      ) : null}
+                    </div>
                     <span className="absolute right-2 top-2 rounded-full border border-[#3B60A8] bg-[#0D1B3E]/90 px-2 py-0.5 text-[11px] font-extrabold text-[#F8FAFC] tabular-nums">
                       {fable.durationLabel}
                     </span>
@@ -1046,13 +1564,13 @@ export function StoryTimeScreen() {
       </main>
 
       {/* Pinned Single-Row Bottom Audio Player Bar (Compact on Mobile & Desktop) */}
-      <footer className="relative z-30 shrink-0 border-t-2 border-[#2A4684] bg-[#0D1B3E]/95 px-3 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2 backdrop-blur-xs md:px-5 md:pb-[calc(10px+env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex w-full max-w-[1344px] items-center gap-2.5 rounded-[18px] border-2 border-[#2A4684] bg-[#14254E] px-3 py-2 sm:gap-4 sm:px-4">
+      <footer className="relative z-30 shrink-0 border-t-2 border-[#2A4684] bg-[#0D1B3E]/95 px-2.5 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xs sm:px-3 sm:pt-2 md:px-5 md:pb-[calc(10px+env(safe-area-inset-bottom))]">
+        <div className="mx-auto flex w-full max-w-[1344px] items-center gap-2.5 rounded-[18px] border-2 border-[#2A4684] bg-[#14254E] px-3 py-1.5 sm:gap-4 sm:px-4 sm:py-2">
           <button
             type="button"
             onClick={handleTogglePlay}
             aria-label={isPlaying ? 'Pause Greek narration' : 'Play Greek narration'}
-            className="myth-tactile myth-btn-gold flex h-11 w-11 shrink-0 items-center justify-center rounded-full sm:h-12 sm:w-12"
+            className="myth-tactile myth-btn-gold flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-12 sm:w-12"
           >
             {isPlaying ? (
               <Pause className="h-5 w-5 fill-current" />
@@ -1071,7 +1589,7 @@ export function StoryTimeScreen() {
               </span>
             </div>
 
-            <div className="relative mt-1.5 flex items-center">
+            <div className="relative mt-1 flex items-center sm:mt-1.5">
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#081229]">
                 <div
                   className="h-full rounded-full bg-olympus-gold transition-[width] duration-150 ease-out"
@@ -1150,6 +1668,12 @@ export function StoryTimeScreen() {
           {fables.map((fable) => {
             const isSelected = fable.id === activeFable.id;
             const isCompleted = completedStoriesInSession.has(fable.id);
+            const fableDiscovered = new Set(discoveredWordsByFable[fable.id] ?? []);
+            const fableDiscoveredCount = (fable.hotspots ?? []).filter((h) =>
+              fableDiscovered.has(h.wordId),
+            ).length;
+            const fableTotalHotspots = (fable.hotspots ?? []).length;
+
             return (
               <button
                 key={fable.id}
@@ -1169,15 +1693,23 @@ export function StoryTimeScreen() {
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-[#081229]/95 via-[#081229]/55 to-[#081229]/15"
                 />
-                {isCompleted ? (
-                  <span
-                    aria-label="Completed in this session"
-                    className="absolute left-2.5 top-2 inline-flex items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2 py-0.5 text-[10.5px] font-black text-aegean-navy shadow-xs"
-                  >
-                    <Check className="h-3 w-3 stroke-[3]" />
-                    <span>★</span>
-                  </span>
-                ) : null}
+                <div className="absolute left-2.5 top-2 flex items-center gap-1.5">
+                  {isCompleted ? (
+                    <span
+                      aria-label="Completed in this session"
+                      className="inline-flex items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2 py-0.5 text-[10.5px] font-black text-aegean-navy shadow-xs"
+                    >
+                      <Check className="h-3 w-3 stroke-[3]" />
+                      <span>★</span>
+                    </span>
+                  ) : null}
+                  {fableTotalHotspots > 0 && fableDiscoveredCount > 0 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#3B60A8] bg-[#0D1B3E]/90 px-2 py-0.5 text-[10.5px] font-black text-[#FDE68A] tabular-nums">
+                      <Sparkles className="h-2.5 w-2.5 text-olympus-gold" />
+                      {fableDiscoveredCount}/{fableTotalHotspots}
+                    </span>
+                  ) : null}
+                </div>
                 <span className="absolute right-2.5 top-2 rounded-full bg-[#0D1B3E]/90 px-2 py-0.5 text-[11px] font-extrabold text-[#F8FAFC] tabular-nums">
                   {fable.durationLabel}
                 </span>

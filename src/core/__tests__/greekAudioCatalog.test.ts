@@ -9,7 +9,7 @@ const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 describe('Greek MP3 Audio & Artwork Asset Integrity (Zero-TTS Contract)', () => {
   it('ensures every entry in GREEK_AUDIO_CATALOG maps to an existing non-empty .mp3 file', () => {
     const entries = Object.values(GREEK_AUDIO_CATALOG);
-    expect(entries.length).toBeGreaterThanOrEqual(63);
+    expect(entries.length).toBeGreaterThanOrEqual(75);
 
     for (const entry of entries) {
       expect(entry.src.endsWith('.mp3')).toBe(true);
@@ -20,8 +20,9 @@ describe('Greek MP3 Audio & Artwork Asset Integrity (Zero-TTS Contract)', () => 
     }
   });
 
-  it('ensures every fable audio ID, multi-chapter node graph, featured word ID, and cover image exists', () => {
+  it('ensures every fable has 7 bedtime chapters, glowing hotspots, reading prompts, and valid MP3s', () => {
     for (const fable of AESOP_FABLES) {
+      expect(fable.durationSeconds).toBeGreaterThanOrEqual(600);
       expect(GREEK_AUDIO_CATALOG[fable.introAudioId]).toBeDefined();
       expect(GREEK_AUDIO_CATALOG[fable.moralAudioId]).toBeDefined();
       for (const c of fable.choices) {
@@ -33,12 +34,27 @@ describe('Greek MP3 Audio & Artwork Asset Integrity (Zero-TTS Contract)', () => 
       const coverPath = path.join(PUBLIC_DIR, fable.imageSrc.replace(/^\//, ''));
       expect(fs.existsSync(coverPath), `Missing cover art: ${coverPath}`).toBe(true);
 
-      // Multi-chapter node graph integrity (intro -> branch -> finale -> moral)
+      // Glowing clickable image hotspots
+      expect(fable.hotspots.length).toBeGreaterThanOrEqual(4);
+      for (const hs of fable.hotspots) {
+        expect(GREEK_AUDIO_CATALOG[hs.wordId], `Invalid hotspot wordId ${hs.wordId}`).toBeDefined();
+        expect(hs.xPct).toBeGreaterThanOrEqual(5);
+        expect(hs.xPct).toBeLessThanOrEqual(95);
+        expect(hs.yPct).toBeGreaterThanOrEqual(5);
+        expect(hs.yPct).toBeLessThanOrEqual(95);
+      }
+
+      // 7-chapter (9-node) bedtime graph integrity
       expect(fable.nodes[fable.startNodeKey]).toBeDefined();
       expect(fable.nodes.moral).toBeDefined();
-      expect(Object.keys(fable.nodes).length).toBeGreaterThanOrEqual(6);
+      expect(Object.keys(fable.nodes).length).toBeGreaterThanOrEqual(9);
+      let readPromptCount = 0;
       for (const node of Object.values(fable.nodes)) {
         expect(GREEK_AUDIO_CATALOG[node.audioId], `Missing audioId ${node.audioId}`).toBeDefined();
+        if (node.readPromptWordId) {
+          readPromptCount += 1;
+          expect(GREEK_AUDIO_CATALOG[node.readPromptWordId]).toBeDefined();
+        }
         if (node.choices) {
           for (const ch of node.choices) {
             expect(fable.nodes[ch.nextNodeKey], `Broken choice target ${ch.nextNodeKey}`).toBeDefined();
@@ -53,6 +69,7 @@ describe('Greek MP3 Audio & Artwork Asset Integrity (Zero-TTS Contract)', () => 
           }
         }
       }
+      expect(readPromptCount).toBeGreaterThanOrEqual(3);
     }
   });
 

@@ -146,10 +146,9 @@ export async function fetchSharedCatalog(
       const sid = story.id as string;
       const storyNodesRows = nodesByStory.get(sid) ?? [];
       const intro = storyNodesRows.find((n) => n.node_key === 'intro');
-      const rawChoices = (intro?.choices as FableChoice[] | undefined) ?? [];
-      if (rawChoices.length < 2) return null;
-
       const localFallback = fallbackFableById.get(sid);
+      const rawChoices = (intro?.choices as FableChoice[] | undefined) ?? [];
+      if (!intro && !localFallback) return null;
       const meta = introAudioMap[sid] ?? {
         intro: 'story_tortoise_intro' as GreekAudioId,
         moral: 'story_tortoise_moral' as GreekAudioId,
@@ -162,15 +161,22 @@ export async function fetchSharedCatalog(
         const key = row.node_key as string;
         const nType = (row.node_type as StoryChapterNode['nodeType']) ?? 'choice_outcome';
         const sortOrder = Number(row.sort_order ?? 1);
-        const chapterNumber =
-          nType === 'intro'
-            ? 1
-            : nType === 'moral'
-              ? 4
-              : key.startsWith('finale')
-                ? 3
-                : 2;
         const fallbackNode = localFallback?.nodes[key];
+        const chapterNumber =
+          fallbackNode?.chapterNumber ??
+          (nType === 'intro'
+            ? 1
+            : key === 'journey'
+              ? 2
+              : key.startsWith('branch')
+                ? 3
+                : key === 'turning_point'
+                  ? 4
+                  : key.startsWith('finale')
+                    ? 5
+                    : key === 'epilogue'
+                      ? 6
+                      : 7);
         const parsedChoices = ((row.choices as StoryNodeChoice[] | undefined) ?? []).filter(
           (c) => Boolean(c && c.nextNodeKey),
         );
@@ -179,11 +185,15 @@ export async function fetchSharedCatalog(
           nodeKey: key,
           nodeType: nType,
           chapterNumber,
+          totalChapters: fallbackNode?.totalChapters ?? 7,
+          chapterTitleEl: fallbackNode?.chapterTitleEl,
+          chapterTitleEn: fallbackNode?.chapterTitleEn,
           sortOrder,
           textEl: (row.text_el as string) ?? fallbackNode?.textEl ?? '',
           textEn: (row.text_en as string) ?? fallbackNode?.textEn ?? '',
           promptEl: (row.prompt_el as string | null) ?? fallbackNode?.promptEl,
           promptEn: (row.prompt_en as string | null) ?? fallbackNode?.promptEn,
+          readPromptWordId: fallbackNode?.readPromptWordId,
           audioId: resolveAudioIdFromUrl(
             row.audio_url_el as string | null,
             fallbackNode?.audioId ?? (nType === 'moral' ? meta.moral : meta.intro),
@@ -191,14 +201,20 @@ export async function fetchSharedCatalog(
           wordIds: fallbackNode?.wordIds,
           choices: parsedChoices.length > 0 ? parsedChoices : fallbackNode?.choices,
           nextNodeKey:
-            key.startsWith('finale')
-              ? 'moral'
-              : fallbackNode?.nextNodeKey,
+            key === 'intro'
+              ? 'journey'
+              : key.startsWith('branch')
+                ? 'turning_point'
+                : key.startsWith('finale')
+                  ? 'epilogue'
+                  : key === 'epilogue'
+                    ? 'moral'
+                    : fallbackNode?.nextNodeKey,
         };
       }
 
       const nodes =
-        Object.keys(assembledNodes).length >= 4
+        Object.keys(assembledNodes).length >= 9
           ? assembledNodes
           : (localFallback?.nodes ?? assembledNodes);
 
@@ -209,17 +225,21 @@ export async function fetchSharedCatalog(
         imageSrc: story.cover_image_url as string,
         durationLabel: `${Math.max(1, Math.round(secs / 60))}m`,
         durationSeconds: secs,
-        sceneCaption: (intro?.text_en as string) ?? '',
-        sceneCaptionEl: (intro?.text_el as string) ?? '',
+        sceneCaption: (intro?.text_en as string) ?? localFallback?.sceneCaption ?? '',
+        sceneCaptionEl: (intro?.text_el as string) ?? localFallback?.sceneCaptionEl ?? '',
         moral: story.moral_en as string,
         moralEl: story.moral_el as string,
         paletteAccent: meta.accent,
-        promptQuestion: (intro?.prompt_en as string) ?? '',
-        promptQuestionEl: (intro?.prompt_el as string) ?? '',
+        promptQuestion: (intro?.prompt_en as string) ?? localFallback?.promptQuestion ?? '',
+        promptQuestionEl: (intro?.prompt_el as string) ?? localFallback?.promptQuestionEl ?? '',
         introAudioId: meta.intro,
         moralAudioId: meta.moral,
         featuredWordIds: ((story.featured_word_ids as string[] | null) ?? []) as GreekAudioId[],
-        choices: [rawChoices[0], rawChoices[1]] as [FableChoice, FableChoice],
+        hotspots: localFallback?.hotspots ?? [],
+        choices:
+          rawChoices.length >= 2
+            ? ([rawChoices[0], rawChoices[1]] as [FableChoice, FableChoice])
+            : (localFallback?.choices as [FableChoice, FableChoice]),
         startNodeKey: 'intro',
         nodes,
       };

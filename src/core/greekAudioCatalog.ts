@@ -50,30 +50,42 @@ export type GreekAudioId =
   | 'word_stafylia'
   | 'word_myrmigki'
   | 'word_tzitzikas'
-  // Interactive Aesop's Fables
+  // Interactive Aesop's Fables (7-chapter bedtime narration)
   | 'story_tortoise_intro'
+  | 'story_tortoise_journey'
   | 'story_tortoise_choice_a'
   | 'story_tortoise_choice_b'
+  | 'story_tortoise_turning_point'
   | 'story_tortoise_finale_a'
   | 'story_tortoise_finale_b'
+  | 'story_tortoise_epilogue'
   | 'story_tortoise_moral'
   | 'story_lion_intro'
+  | 'story_lion_journey'
   | 'story_lion_choice_a'
   | 'story_lion_choice_b'
+  | 'story_lion_turning_point'
   | 'story_lion_finale_a'
   | 'story_lion_finale_b'
+  | 'story_lion_epilogue'
   | 'story_lion_moral'
   | 'story_fox_intro'
+  | 'story_fox_journey'
   | 'story_fox_choice_a'
   | 'story_fox_choice_b'
+  | 'story_fox_turning_point'
   | 'story_fox_finale_a'
   | 'story_fox_finale_b'
+  | 'story_fox_epilogue'
   | 'story_fox_moral'
   | 'story_ant_intro'
+  | 'story_ant_journey'
   | 'story_ant_choice_a'
   | 'story_ant_choice_b'
+  | 'story_ant_turning_point'
   | 'story_ant_finale_a'
   | 'story_ant_finale_b'
+  | 'story_ant_epilogue'
   | 'story_ant_moral';
 
 export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
@@ -420,40 +432,61 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
     sfx: 'pop',
   },
 
-  // Aesop's Fables Stories
+  // Aesop's Fables Stories (7-chapter bedtime narration)
   story_tortoise_intro: {
     id: 'story_tortoise_intro',
     src: '/audio/el/stories/tortoise_intro.mp3',
-    el: 'Αργά και σταθερά, η μικρή χελώνα έφτασε στο ήσυχο μονοπάτι με τις ελιές...',
-    en: 'Slow and steady, little Tortoise reached the quiet olive path under the moon...',
+    el: 'Καθώς το χρυσό ηλιοβασίλεμα του Αιγαίου έσβηνε απαλά, το φεγγάρι ανέτειλε πάνω από τον ασημένιο ελαιώνα.',
+    en: 'As the golden Aegean sunset faded softly, the moon rose above the silver olive grove.',
+    category: 'story',
+  },
+  story_tortoise_journey: {
+    id: 'story_tortoise_journey',
+    src: '/audio/el/stories/tortoise_journey.mp3',
+    el: 'Ο γρήγορος λαγός έτρεξε μπροστά, μα κάτω από τη δροσερή ιτιά ξάπλωσε για έναν σύντομο ύπνο.',
+    en: 'Speedy Hare dashed ahead, yet curled up for a quick nap beneath the cool willow tree.',
     category: 'story',
   },
   story_tortoise_choice_a: {
     id: 'story_tortoise_choice_a',
     src: '/audio/el/stories/tortoise_choice_a.mp3',
-    el: 'Βήμα το βήμα, η χελώνα ακολούθησε τα χρυσά φαναράκια και έφτασε στο λιμάνι με ένα ζεστό χαμόγελο.',
-    en: 'Step by calm step, Tortoise followed the golden lanterns past the sleeping Hare and reached the harbor smiling.',
+    el: 'Βήμα το βήμα, η χελώνα ακολούθησε τα χρυσά φαναράκια και πέρασε απαλά δίπλα από τον λαγό που κοιμόταν.',
+    en: 'Step by calm step, Tortoise followed the golden lanterns softly past the sleeping Hare.',
     category: 'story',
   },
   story_tortoise_choice_b: {
     id: 'story_tortoise_choice_b',
     src: '/audio/el/stories/tortoise_choice_b.mp3',
-    el: 'Η χελώνα πήρε μια βαθιά ανάσα κάτω από την ασημένια ελιά και άκουσε τα τριζόνια της νύχτας.',
-    en: 'Tortoise took a deep breath beneath the silver olive tree and listened to the gentle night crickets.',
+    el: 'Η χελώνα πήρε τρεις ήρεμες ανάσες κάτω από την ασημένια ελιά και άκουσε τα τριζόνια της νύχτας.',
+    en: 'Tortoise paused for three calm breaths beneath the silver olive tree and listened to the night crickets.',
+    category: 'story',
+  },
+  story_tortoise_turning_point: {
+    id: 'story_tortoise_turning_point',
+    src: '/audio/el/stories/tortoise_turning_point.mp3',
+    el: 'Ο λαγός ξύπνησε ξαφνιασμένος, είδε τη χελώνα κοντά στο λιμάνι και έτρεξε όσο πιο γρήγορα μπορούσε.',
+    en: 'Hare woke in surprise, saw Tortoise nearing the harbor, and sprinted as fast as he could.',
     category: 'story',
   },
   story_tortoise_finale_a: {
     id: 'story_tortoise_finale_a',
     src: '/audio/el/stories/tortoise_finale_a.mp3',
     el: 'Στο φωτεινό λιμάνι, όλα τα ζώα χειροκρότησαν τη χελώνα! Κι εκείνη μοιράστηκε δροσερό νερό με τον λαγό.',
-    en: 'At the lantern-lit harbor, everyone cheered for Tortoise! When Hare woke up, Tortoise shared cool water and a warm smile.',
+    en: 'At the lantern-lit harbor, everyone cheered for Tortoise! She shared cool water and a warm smile with Hare.',
     category: 'story',
   },
   story_tortoise_finale_b: {
     id: 'story_tortoise_finale_b',
     src: '/audio/el/stories/tortoise_finale_b.mp3',
     el: 'Η χελώνα έφτασε στον τερματισμό με ήρεμη καρδιά, και μαζί με τον λαγό κοίταξαν τα αστέρια του Αιγαίου.',
-    en: 'Tortoise reached the finish with a peaceful heart, and together with Hare watched the Aegean stars like true friends.',
+    en: 'Tortoise reached the finish with a peaceful heart, and together with Hare watched the Aegean stars.',
+    category: 'story',
+  },
+  story_tortoise_epilogue: {
+    id: 'story_tortoise_epilogue',
+    src: '/audio/el/stories/tortoise_epilogue.mp3',
+    el: 'Το χρυσό φεγγάρι έστειλε μια απαλή αχτίδα πάνω σε όλο το Μυθικό Χωριό, ψιθυρίζοντας όνειρα γλυκά.',
+    en: 'The golden moon cast a soft silvery glow across Mythiko Chorio, whispering sweet dreams.',
     category: 'story',
   },
   story_tortoise_moral: {
@@ -467,36 +500,57 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
   story_lion_intro: {
     id: 'story_lion_intro',
     src: '/audio/el/stories/lion_intro.mp3',
-    el: 'Ένα μικρό ποντίκι άκουσε έναν απαλό στεναγμό στο ήσυχο λιβάδι του Αιγαίου...',
-    en: 'Little Mouse heard a soft sigh echoing across the quiet Aegean meadow...',
+    el: 'Ένα μεγάλο χρυσό λιοντάρι ξεκουραζόταν κάτω από την ελιά και χαμογέλασε καλόκαρδα στο μικρό ποντίκι.',
+    en: 'A big golden Lion rested beneath an olive tree and smiled kindly at little Mouse.',
+    category: 'story',
+  },
+  story_lion_journey: {
+    id: 'story_lion_journey',
+    src: '/audio/el/stories/lion_journey.mp3',
+    el: 'Το ποντίκι άκουσε έναν απαλό στεναγμό στο λιβάδι και βρήκε το λιοντάρι μπλεγμένο σε ένα παλιό δίχτυ.',
+    en: 'Mouse heard a soft sigh in the meadow and found kind Lion tangled in an old fishing net.',
     category: 'story',
   },
   story_lion_choice_a: {
     id: 'story_lion_choice_a',
     src: '/audio/el/stories/lion_choice_a.mp3',
-    el: 'Με υπομονή, το μικρό ποντίκι έκοψε έναν έναν τους κόμπους μέχρι να ελευθερωθεί το λιοντάρι.',
-    en: 'With patient tiny nibbles, Mouse freed one knot after another until Lion stood free beneath the stars.',
+    el: 'Με υπομονή, το μικρό ποντίκι έκοψε έναν έναν τους κόμπους από το σχοινί κάτω από τα αστέρια.',
+    en: 'With gentle patience, little Mouse nibbled one knot after another beneath the stars.',
     category: 'story',
   },
   story_lion_choice_b: {
     id: 'story_lion_choice_b',
     src: '/audio/el/stories/lion_choice_b.mp3',
     el: 'Το ποντίκι ψιθύρισε γλυκά για να ηρεμήσει το λιοντάρι, κι έτσι έλυσαν μαζί το σχοινί.',
-    en: 'Mouse whispered calmly so Lion stayed still, and together they untied the rope with kindness.',
+    en: 'Mouse whispered calmly so Lion stayed still, and together they loosened the rope.',
+    category: 'story',
+  },
+  story_lion_turning_point: {
+    id: 'story_lion_turning_point',
+    src: '/audio/el/stories/lion_turning_point.mp3',
+    el: 'Έμενε μόνο ένας τελευταίος κόμπος — και με μια γενναία προσπάθεια, το δίχτυ άνοιξε διάπλατα!',
+    en: 'Only one final knot remained—and with one brave nibble, the net fell wide open!',
     category: 'story',
   },
   story_lion_finale_a: {
     id: 'story_lion_finale_a',
     src: '/audio/el/stories/lion_finale_a.mp3',
-    el: 'Το τελευταίο σχοινί άνοιξε! Το λιοντάρι ευχαρίστησε το ποντίκι και περπάτησαν μαζί ως το φεγγαρόλουστο χωριό.',
-    en: 'The final knot loosened! Lion gently thanked little Mouse and they walked together toward the moonlit village.',
+    el: 'Το λιοντάρι ευχαρίστησε το ποντίκι και περπάτησαν μαζί ως την πλατεία του φεγγαρόλουστου χωριού.',
+    en: 'Lion gently thanked little Mouse and they walked together toward the moonlit village square.',
     category: 'story',
   },
   story_lion_finale_b: {
     id: 'story_lion_finale_b',
     src: '/audio/el/stories/lion_finale_b.mp3',
     el: 'Το λιοντάρι σήκωσε το μικρό ποντίκι στον ώμο του για να δει όλη τη θάλασσα από ψηλά, σαν αχώριστοι φίλοι.',
-    en: 'Lion lifted little Mouse onto his shoulder to gaze over the sparkling Aegean Sea, becoming lifelong friends.',
+    en: 'Lion lifted little Mouse onto his shoulder to gaze over the sparkling Aegean Sea as lifelong friends.',
+    category: 'story',
+  },
+  story_lion_epilogue: {
+    id: 'story_lion_epilogue',
+    src: '/audio/el/stories/lion_epilogue.mp3',
+    el: 'Κάτω από το λαμπερό φεγγάρι και τα ήσυχα αστέρια, το λιοντάρι και το ποντίκι αποκοιμήθηκαν ήρεμα.',
+    en: 'Beneath the glowing moon and quiet stars, Lion and little Mouse drifted peacefully to sleep.',
     category: 'story',
   },
   story_lion_moral: {
@@ -510,15 +564,22 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
   story_fox_intro: {
     id: 'story_fox_intro',
     src: '/audio/el/stories/fox_intro.mp3',
-    el: 'Γλυκά μωβ σταφύλια έλαμπαν ψηλά σε μια κυκλαδίτικη κληματαριά...',
-    en: 'Sweet purple grapes shimmered high on a Cycladic garden trellis...',
+    el: 'Σε μια ήσυχη κυκλαδίτικη αυλή, γλυκά μωβ σταφύλια έλαμπαν ψηλά σε μια ξύλινη κληματαριά.',
+    en: 'In a quiet Cycladic courtyard, sweet purple grapes shimmered high on a wooden trellis.',
+    category: 'story',
+  },
+  story_fox_journey: {
+    id: 'story_fox_journey',
+    src: '/audio/el/stories/fox_journey.mp3',
+    el: 'Η αλεπού δοκίμασε τρία άλματα, μα τότε άκουσε ένα φιλικό χου-χου από τη σοφή κουκουβάγια.',
+    en: 'Fox tried three nimble hops, then heard a friendly hoo-hoo from Athena’s wise Owl.',
     category: 'story',
   },
   story_fox_choice_a: {
     id: 'story_fox_choice_a',
     src: '/audio/el/stories/fox_choice_a.mp3',
-    el: 'Η σοφή κουκουβάγια τής θύμισε πως αύριο θα ωριμάσουν τα χαμηλά τσαμπιά, κι η αλεπού χαμογέλασε.',
-    en: 'Athena’s wise Owl reminded Fox the lower vine would ripen tomorrow, so Fox smiled and found sweet figs nearby.',
+    el: 'Η σοφή κουκουβάγια τής θύμισε πως κάθε κήπος κρύβει όμορφα δώρα για όποιον έχει υπομονή.',
+    en: 'Wise Owl reminded Fox that every garden holds lovely gifts for those with patience.',
     category: 'story',
   },
   story_fox_choice_b: {
@@ -528,18 +589,32 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
     en: 'Instead of grumbling, Fox calmly explored the Cycladic stone garden wall.',
     category: 'story',
   },
+  story_fox_turning_point: {
+    id: 'story_fox_turning_point',
+    src: '/audio/el/stories/fox_turning_point.mp3',
+    el: 'Το βραδινό αεράκι έφερε ένα γλυκό άρωμα από την παλιά ελιά και το μαλακό τριφύλλι.',
+    en: 'The evening breeze carried a sweet fragrance from the old olive tree and soft clover.',
+    category: 'story',
+  },
   story_fox_finale_a: {
     id: 'story_fox_finale_a',
     src: '/audio/el/stories/fox_finale_a.mp3',
     el: 'Δίπλα στην παλιά ελιά, η αλεπού βρήκε ώριμα σύκα και τα μοιράστηκε με τη σοφή κουκουβάγια.',
-    en: 'Beside the ancient olive tree, Fox discovered sweet figs and shared them with Athena’s wise Owl under the moonlight.',
+    en: 'Beside the ancient olive tree, Fox discovered sweet figs and shared them with wise Owl.',
     category: 'story',
   },
   story_fox_finale_b: {
     id: 'story_fox_finale_b',
     src: '/audio/el/stories/fox_finale_b.mp3',
     el: 'Πάνω στο μαλακό τριφύλλι περίμενε ένα γλυκό τσαμπί σταφύλια! Η αλεπού χαμογέλασε χαρούμενη.',
-    en: 'Resting in soft clover waited a sweet bunch of ripe grapes! Fox smiled warmly for staying curious and patient.',
+    en: 'Resting in soft clover waited a sweet bunch of ripe grapes! Fox smiled warmly.',
+    category: 'story',
+  },
+  story_fox_epilogue: {
+    id: 'story_fox_epilogue',
+    src: '/audio/el/stories/fox_epilogue.mp3',
+    el: 'Η αλεπού τυλίχτηκε με τη ζεστή της ουρά, κι η κουκουβάγια φύλαγε ήσυχα την κυκλαδίτικη αυλή.',
+    en: 'Fox curled up in her warm tail while wise Owl watched gently over the Cycladic courtyard.',
     category: 'story',
   },
   story_fox_moral: {
@@ -553,36 +628,57 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
   story_ant_intro: {
     id: 'story_ant_intro',
     src: '/audio/el/stories/ant_intro.mp3',
-    el: 'Κάτω από το μισοφέγγαρο, ο τζίτζικας κούρδισε τη μικρή του λύρα δίπλα στο μυρμήγκι...',
-    en: 'Under a crescent moon, Grasshopper tuned his little wooden lyre beside helpful Ant...',
+    el: 'Κάτω από το φωτεινό μισοφέγγαρο, το εργατικό μυρμήγκι μάζευε σπόρους δίπλα στον μουσικό τζίτζικα.',
+    en: 'Beneath the crescent moon, hardworking Ant gathered grain beside musical Grasshopper.',
+    category: 'story',
+  },
+  story_ant_journey: {
+    id: 'story_ant_journey',
+    src: '/audio/el/stories/ant_journey.mp3',
+    el: 'Το μυρμήγκι είχε μόνο δύο καρπούς ελιάς ακόμα για το κελάρι, κι ο τζίτζικας σκέφτηκε πώς να βοηθήσει.',
+    en: 'Ant had just two olives left for the pantry, and Grasshopper wondered how to help.',
     category: 'story',
   },
   story_ant_choice_a: {
     id: 'story_ant_choice_a',
     src: '/audio/el/stories/ant_choice_a.mp3',
-    el: 'Ο τζίτζικας βοήθησε να μεταφέρουν δύο ελιές, και μετά το μυρμήγκι χειροκρότησε το νανούρισμά του.',
-    en: 'Grasshopper helped carry two olives to the cozy pantry, and Ant clapped along to his gentle lullaby.',
+    el: 'Ο τζίτζικας βοήθησε το μυρμήγκι να μεταφέρουν δύο καρπούς ελιάς στη ζεστή αποθήκη τους.',
+    en: 'Grasshopper helped Ant carry two olives into their cozy pantry.',
     category: 'story',
   },
   story_ant_choice_b: {
     id: 'story_ant_choice_b',
     src: '/audio/el/stories/ant_choice_b.mp3',
-    el: 'Ο τζίτζικας υποσχέθηκε να βοηθήσει νωρίς το πρωί και κάθισε δίπλα στο μυρμήγκι με τη λύρα του.',
-    en: 'Grasshopper promised to help at sunrise and sat softly beside Ant with his little wooden lyre.',
+    el: 'Ο τζίτζικας υποσχέθηκε να βοηθήσει νωρίς το πρωί και συνόδευσε το μυρμήγκι με απαλή λύρα.',
+    en: 'Grasshopper promised to help at sunrise and accompanied Ant with his soft wooden lyre.',
+    category: 'story',
+  },
+  story_ant_turning_point: {
+    id: 'story_ant_turning_point',
+    src: '/audio/el/stories/ant_turning_point.mp3',
+    el: 'Το μυρμήγκι άναψε το φαναράκι της πόρτας και κάλεσε τον φίλο του στη ζεστή αγκαλιά του σπιτιού.',
+    en: 'Ant lit the doorway lantern and welcomed his friend into the warm shelter of home.',
     category: 'story',
   },
   story_ant_finale_a: {
     id: 'story_ant_finale_a',
     src: '/audio/el/stories/ant_finale_a.mp3',
-    el: 'Μετά τη δουλειά, το μυρμήγκι έστρωσε ένα ζεστό τραπέζι και χειροκρότησε το πιο γλυκό νανούρισμα της λύρας!',
-    en: 'After helping out, Ant set a cozy lantern table and clapped along to the sweetest lullaby on the lyre!',
+    el: 'Το μυρμήγκι έστρωσε ένα ζεστό τραπέζι και χειροκρότησε το πιο γλυκό νανούρισμα της λύρας!',
+    en: 'Ant set a cozy table and clapped softly to the sweetest lullaby on the lyre!',
     category: 'story',
   },
   story_ant_finale_b: {
     id: 'story_ant_finale_b',
     src: '/audio/el/stories/ant_finale_b.mp3',
-    el: 'Η απαλή μελωδία ταξίδεψε σε όλο το λιβάδι του Αιγαίου, κι οι δύο φίλοι αποκοιμήθηκαν ήρεμοι.',
-    en: 'The gentle Aegean melody drifted across the meadow, and both friends drifted peacefully to sleep awaiting sunrise.',
+    el: 'Η απαλή μελωδία ταξίδεψε σε όλο το λιβάδι του Αιγαίου, γεμίζοντας τη νύχτα με ειρήνη.',
+    en: 'The gentle Aegean melody drifted across the entire meadow, filling the night with peace.',
+    category: 'story',
+  },
+  story_ant_epilogue: {
+    id: 'story_ant_epilogue',
+    src: '/audio/el/stories/ant_epilogue.mp3',
+    el: 'Το μυρμήγκι και ο τζίτζικας τυλίχτηκαν στις κουβερτούλες τους κάτω από τα λαμπερά αστέρια.',
+    en: 'Ant and Grasshopper tucked under their soft blankets beneath the bright night stars.',
     category: 'story',
   },
   story_ant_moral: {
