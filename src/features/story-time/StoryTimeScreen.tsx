@@ -943,14 +943,14 @@ export function StoryTimeScreen() {
               </span>
             </MythButton>
 
-            <div className="min-w-0">
+            <div className="hidden min-w-0 sm:block">
               <BilingualLabel
                 el="Ώρα Παραμυθιού"
                 en="Story Time • Aesop's Fables"
                 primary="el"
                 dark
-                primaryClassName="truncate text-[14.5px] sm:text-[19px] tracking-tight"
-                secondaryClassName="truncate text-[10.5px] sm:text-[11px]"
+                primaryClassName="truncate text-[16px] sm:text-[19px] tracking-tight"
+                secondaryClassName="truncate text-[11px]"
               />
             </div>
 
@@ -1026,8 +1026,8 @@ export function StoryTimeScreen() {
             aria-label="Story Stage"
             className="flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] border-[2.5px] border-olympus-gold bg-[#14254E] sm:rounded-[26px] sm:border-[3px] lg:col-span-8"
           >
-            {/* Flexing Hero Artwork with Interactive Discovery Hotspots */}
-            <div className="relative min-h-[140px] flex-1 overflow-hidden bg-[#081229]">
+            {/* Hero Artwork: exact 16:9 on mobile/tablet so hotspots stay pixel-aligned; flex-1 on desktop */}
+            <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-[#081229] lg:aspect-auto lg:min-h-[160px] lg:flex-1">
               <img
                 src={activeFable.imageSrc}
                 alt={`${activeFable.titleEl} (${activeFable.title})`}
@@ -1199,17 +1199,17 @@ export function StoryTimeScreen() {
             </div>
 
             {/* Compact Chapter Story + Interactive Choice / Navigation Area */}
-            <div className="shrink-0 px-3 py-2 sm:px-5 sm:py-2.5">
+            <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden px-3 py-2 sm:px-5 sm:py-2.5 lg:flex-none lg:shrink-0">
               {hasChoices && activeNode.choices ? (
-                <div className="space-y-1.5 sm:space-y-2">
-                  <div className="text-center">
+                <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 sm:gap-2 lg:flex-none">
+                  <div className="flex min-h-0 flex-1 flex-col text-center lg:flex-none">
                     {activeNode.chapterTitleEl ? (
-                      <div className="truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px]">
+                      <div className="shrink-0 truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px]">
                         {chapterBadgeText} • {activeNode.chapterTitleEl}
                       </div>
                     ) : null}
-                    <div className="mt-0.5 max-h-[108px] overflow-y-auto px-1 sm:max-h-[140px]">
-                      <p className="text-[14.5px] font-bold leading-snug text-[#F8FAFC] sm:text-[17px]">
+                    <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1.5 lg:max-h-[175px] lg:flex-none">
+                      <p className="text-[14px] font-bold leading-snug text-[#F8FAFC] sm:text-[16.5px]">
                         {renderHighlightedGreekText(
                           activeNode.textEl,
                           highlightCandidateWordIds,
@@ -1343,15 +1343,15 @@ export function StoryTimeScreen() {
                 </div>
               ) : (
                 /* Linear Chapters (Chapters 1, 3, 5, 6) */
-                <div className="space-y-1.5 sm:space-y-2">
-                  <div className="rounded-2xl border-2 border-[#3B60A8] bg-[#0D1B3E] px-3 py-2 text-center sm:px-4 sm:py-2.5">
+                <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 sm:gap-2 lg:flex-none">
+                  <div className="flex min-h-0 flex-1 flex-col rounded-2xl border-2 border-[#3B60A8] bg-[#0D1B3E] px-3 py-2 text-center sm:px-4 sm:py-2.5 lg:flex-none">
                     {activeNode.chapterTitleEl ? (
-                      <div className="truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px]">
+                      <div className="shrink-0 truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px]">
                         {chapterBadgeText} • {activeNode.chapterTitleEl}
                       </div>
                     ) : null}
-                    <div className="mt-0.5 max-h-[115px] overflow-y-auto px-0.5 sm:max-h-[145px]">
-                      <p className="text-[14.5px] font-bold leading-snug text-[#F8FAFC] sm:text-[17px]">
+                    <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-0.5 pb-1.5 lg:max-h-[175px] lg:flex-none">
+                      <p className="text-[14px] font-bold leading-snug text-[#F8FAFC] sm:text-[16.5px]">
                         {renderHighlightedGreekText(
                           activeNode.textEl,
                           highlightCandidateWordIds,
