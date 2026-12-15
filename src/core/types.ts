@@ -148,6 +148,10 @@ export interface StoryChapterNode {
   promptEn?: string;
   /** Optional target Greek word the child is gently invited to find & read aloud on this screen */
   readPromptWordId?: import('./greekAudioCatalog').GreekAudioId;
+  /** Optional scene-specific 16:9 storybook illustration (falls back to fable.imageSrc) */
+  imageSrc?: string;
+  /** Optional scene-specific glowing clickable hotspots aligned to this chapter's illustration */
+  hotspots?: StoryImageHotspot[];
   audioId: import('./greekAudioCatalog').GreekAudioId;
   wordIds?: import('./greekAudioCatalog').GreekAudioId[];
   choices?: StoryNodeChoice[];

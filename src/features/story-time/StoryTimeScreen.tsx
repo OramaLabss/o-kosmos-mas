@@ -239,6 +239,50 @@ export function StoryTimeScreen() {
     [activeFable, currentNodeKey],
   );
 
+  const activeImageSrc = activeNode.imageSrc || activeFable.imageSrc;
+  const activeHotspots = useMemo(
+    () =>
+      activeNode.hotspots && activeNode.hotspots.length > 0
+        ? activeNode.hotspots
+        : (activeFable.hotspots ?? []),
+    [activeFable.hotspots, activeNode.hotspots],
+  );
+
+  // Smooth picture-book scene crossfade + preloading of all chapters for the active fable
+  const [prevImageSrc, setPrevImageSrc] = useState<string | null>(null);
+  const [fadeInActive, setFadeInActive] = useState<boolean>(true);
+  const lastImageRef = useRef<string>(activeImageSrc);
+
+  useEffect(() => {
+    if (lastImageRef.current !== activeImageSrc) {
+      setPrevImageSrc(lastImageRef.current);
+      lastImageRef.current = activeImageSrc;
+      setFadeInActive(false);
+      const raf = window.requestAnimationFrame(() => {
+        setFadeInActive(true);
+      });
+      const clearTimer = window.setTimeout(() => {
+        setPrevImageSrc(null);
+      }, 550);
+      return () => {
+        window.cancelAnimationFrame(raf);
+        window.clearTimeout(clearTimer);
+      };
+    }
+    return undefined;
+  }, [activeImageSrc]);
+
+  useEffect(() => {
+    const urls = new Set<string>([activeFable.imageSrc]);
+    for (const node of Object.values(activeFable.nodes ?? {})) {
+      if (node.imageSrc) urls.add(node.imageSrc);
+    }
+    for (const url of urls) {
+      const img = new Image();
+      img.src = url;
+    }
+  }, [activeFable]);
+
   const chapterWords = useMemo(() => {
     const rawIds = activeNode.wordIds ?? activeFable.featuredWordIds;
     return rawIds.filter((id) => id in GREEK_AUDIO_CATALOG);
@@ -249,21 +293,30 @@ export function StoryTimeScreen() {
     for (const id of activeFable.featuredWordIds) {
       if (id in GREEK_AUDIO_CATALOG) set.add(id);
     }
-    for (const hs of activeFable.hotspots ?? []) {
+    for (const hs of activeHotspots) {
       if (hs.wordId in GREEK_AUDIO_CATALOG) set.add(hs.wordId);
     }
     return Array.from(set);
-  }, [activeFable.featuredWordIds, activeFable.hotspots]);
+  }, [activeFable.featuredWordIds, activeHotspots]);
 
   const discoveredSetForActiveFable = useMemo(
     () => new Set<GreekAudioId>(discoveredWordsByFable[activeFable.id] ?? []),
     [activeFable.id, discoveredWordsByFable],
   );
 
-  const discoveredHotspotCount = useMemo(() => {
-    const hotspots = activeFable.hotspots ?? [];
-    return hotspots.filter((hs) => discoveredSetForActiveFable.has(hs.wordId)).length;
-  }, [activeFable.hotspots, discoveredSetForActiveFable]);
+  const uniqueFableHotspotWords = useMemo(() => {
+    const set = new Set<GreekAudioId>();
+    for (const hs of activeFable.hotspots ?? []) set.add(hs.wordId);
+    for (const node of Object.values(activeFable.nodes ?? {})) {
+      for (const hs of node.hotspots ?? []) set.add(hs.wordId);
+    }
+    return Array.from(set);
+  }, [activeFable]);
+
+  const discoveredHotspotCount = useMemo(
+    () => uniqueFableHotspotWords.filter((wid) => discoveredSetForActiveFable.has(wid)).length,
+    [uniqueFableHotspotWords, discoveredSetForActiveFable],
+  );
 
   const clearAutoAdvanceTimer = useCallback(() => {
     if (autoAdvanceTimeoutRef.current !== null) {
@@ -298,7 +351,9 @@ export function StoryTimeScreen() {
         window.clearTimeout(calloutTimeoutRef.current);
         calloutTimeoutRef.current = null;
       }
-      const hotspot = (fable.hotspots ?? []).find((h) => h.wordId === wordId);
+      const hotspot =
+        activeHotspots.find((h) => h.wordId === wordId) ??
+        (fable.hotspots ?? []).find((h) => h.wordId === wordId);
       const xPct = coords?.xPct ?? hotspot?.xPct ?? 50;
       const yPct = coords?.yPct ?? hotspot?.yPct ?? 52;
 
@@ -314,7 +369,7 @@ export function StoryTimeScreen() {
         setActiveCallout(null);
       }, WORD_CALLOUT_DURATION_MS);
     },
-    [],
+    [activeHotspots],
   );
 
   const getSleepFadeVolume = useCallback(() => {
@@ -1028,10 +1083,22 @@ export function StoryTimeScreen() {
           >
             {/* Hero Artwork: exact 16:9 on mobile/tablet so hotspots stay pixel-aligned; flex-1 on desktop */}
             <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-[#081229] lg:aspect-auto lg:min-h-[160px] lg:flex-1">
+              {prevImageSrc ? (
+                <img
+                  src={prevImageSrc}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                  draggable={false}
+                />
+              ) : null}
               <img
-                src={activeFable.imageSrc}
+                key={activeImageSrc}
+                src={activeImageSrc}
                 alt={`${activeFable.titleEl} (${activeFable.title})`}
-                className="h-full w-full object-cover"
+                className={`relative h-full w-full object-cover transition-opacity duration-500 ease-out ${
+                  fadeInActive ? 'opacity-100' : 'opacity-0'
+                }`}
                 draggable={false}
               />
               <div
@@ -1086,8 +1153,8 @@ export function StoryTimeScreen() {
                 </div>
               </div>
 
-              {/* Glowing Clickable Picture Hotspots */}
-              {(activeFable.hotspots ?? []).map((hotspot) => {
+              {/* Glowing Clickable Picture Hotspots (aligned to the current chapter's scene) */}
+              {activeHotspots.map((hotspot) => {
                 const entry = GREEK_AUDIO_CATALOG[hotspot.wordId];
                 if (!entry) return null;
 
@@ -1291,7 +1358,7 @@ export function StoryTimeScreen() {
                         Ηθικό Δίδαγμα • Aesop&apos;s Moral
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2 py-0.5 text-[10.5px] font-black text-aegean-navy">
-                        ★ Διάβασες {discoveredHotspotCount}/{(activeFable.hotspots ?? []).length}{' '}
+                        ★ Διάβασες {discoveredHotspotCount}/{uniqueFableHotspotWords.length}{' '}
                         λέξεις!
                       </span>
                     </div>

@@ -194,6 +194,8 @@ export async function fetchSharedCatalog(
           promptEl: (row.prompt_el as string | null) ?? fallbackNode?.promptEl,
           promptEn: (row.prompt_en as string | null) ?? fallbackNode?.promptEn,
           readPromptWordId: fallbackNode?.readPromptWordId,
+          imageSrc: fallbackNode?.imageSrc,
+          hotspots: fallbackNode?.hotspots,
           audioId: resolveAudioIdFromUrl(
             row.audio_url_el as string | null,
             fallbackNode?.audioId ?? (nType === 'moral' ? meta.moral : meta.intro),
