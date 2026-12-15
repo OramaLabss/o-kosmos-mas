@@ -1,4 +1,4 @@
-const SOUND_MUTED_STORAGE_KEY = 'family_world_sound_muted_v1';
+const SOUND_MUTED_STORAGE_KEY = 'mythiko_chorio_sound_muted_v1';
 
 let sharedAudioCtx: AudioContext | null = null;
 let userInteracted = false;
