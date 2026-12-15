@@ -145,10 +145,10 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
   if (!round) return null;
 
   return (
-    <MythCard className="p-4 sm:p-6">
+    <MythCard className="p-3 sm:p-5">
       {/* Progress Dots + Live Streak + Hint Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
           <div className="flex items-center gap-1.5" aria-label={`Round ${roundIndex + 1} of ${rounds.length}`}>
             {rounds.map((r, idx) => {
               const isDone = idx < roundIndex || (idx === roundIndex && roundSolved);
@@ -156,18 +156,18 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
               return (
                 <span
                   key={r.target.id + idx}
-                  className={`h-3.5 rounded-full transition-all ${
+                  className={`h-3 rounded-full transition-all sm:h-3.5 ${
                     isCurrent
-                      ? 'w-7 bg-aegean-cobalt'
+                      ? 'w-6 bg-aegean-cobalt sm:w-7'
                       : isDone
-                        ? 'w-3.5 bg-olympus-gold border border-olympus-gold-border'
-                        : 'w-3.5 bg-aegean-border'
+                        ? 'w-3 border border-olympus-gold-border bg-olympus-gold sm:w-3.5'
+                        : 'w-3 bg-aegean-border sm:w-3.5'
                   }`}
                 />
               );
             })}
           </div>
-          <span className="text-[13.5px] font-black text-aegean-navy tabular-nums">
+          <span className="text-[13px] font-black text-aegean-navy tabular-nums sm:text-[13.5px]">
             {roundIndex + 1} / {rounds.length}
           </span>
         </div>
@@ -175,13 +175,14 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
         <div className="flex items-center gap-2">
           <MythBadge tone={streak > 0 ? 'gold' : 'cobalt'} className="tabular-nums">
             <Flame className="h-3.5 w-3.5 stroke-[2.6]" aria-hidden="true" />
-            Σερί • Streak: {streak}
+            Σερί • {streak}
           </MythBadge>
           <MythButton
             variant="white"
             size="sm"
             disabled={roundSolved}
             onClick={handleRevealHint}
+            className="min-h-[44px]"
             icon={<HelpCircle className="h-4 w-4 stroke-[2.6]" />}
           >
             Βοήθεια • Hint
@@ -189,94 +190,97 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
         </div>
       </div>
 
-      {/* Main Prompt + Big Cobalt Listen Button */}
-      <div className="mt-4 flex flex-col gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-[20px] font-black leading-tight text-aegean-navy sm:text-[24px]">
-            Ακούω &amp; Βρίσκω • Listen &amp; Match
-          </h2>
-          <p className="mt-0.5 text-[14px] font-bold text-aegean-navy-muted">
-            Tap the blue button, listen to the Greek word, and pick the matching picture!
-          </p>
+      {/* Fold-Aware 2-Pane Game Stage: Left = Prompt & Speaker, Right = 3 Illustrated Cards */}
+      <div className="myth-game-split mt-3">
+        {/* Main Prompt + Big Cobalt Listen Button */}
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist p-3.5 sm:p-4">
+          <div>
+            <h2 className="text-[18px] font-black leading-tight text-aegean-navy sm:text-[22px]">
+              Ακούω &amp; Βρίσκω • Listen &amp; Match
+            </h2>
+            <p className="mt-1 text-[13px] font-bold leading-snug text-aegean-navy-muted sm:text-[14px]">
+              Tap the blue button, listen to the Greek word, and pick the matching picture!
+            </p>
+          </div>
+          <MythButton
+            variant="cobalt"
+            size="kid"
+            audioId={round.target.id}
+            icon={<Volume2 className="h-5 w-5 stroke-[2.6] sm:h-6 sm:w-6" />}
+            className="min-h-[48px] w-full shrink-0 sm:min-h-[54px]"
+          >
+            Άκουσε τη λέξη • Listen
+          </MythButton>
         </div>
-        <MythButton
-          variant="cobalt"
-          size="kid"
-          audioId={round.target.id}
-          icon={<Volume2 className="h-6 w-6 stroke-[2.6]" />}
-          className="shrink-0"
-        >
-          Άκουσε τη λέξη • Listen
-        </MythButton>
-      </div>
 
-      {/* 3 Big Clickable Illustrated Choice Cards */}
-      <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4">
-        {round.choices.map((choice) => {
-          const isTarget = choice.id === round.target.id;
-          const isWinner = roundSolved && isTarget;
-          const isTriedWrong = !roundSolved && wrongTappedIds.includes(choice.id);
-          const isDisabled = (roundSolved && !isTarget) || isTriedWrong;
+        {/* 3 Clickable Illustrated Choice Cards */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
+          {round.choices.map((choice) => {
+            const isTarget = choice.id === round.target.id;
+            const isWinner = roundSolved && isTarget;
+            const isTriedWrong = !roundSolved && wrongTappedIds.includes(choice.id);
+            const isDisabled = (roundSolved && !isTarget) || isTriedWrong;
 
-          return (
-            <button
-              key={choice.id}
-              type="button"
-              disabled={isDisabled}
-              onClick={() => handleChoiceTap(choice)}
-              aria-label={
-                roundSolved
-                  ? `${choice.wordEl} (${choice.wordEn})`
-                  : 'Choice picture card'
-              }
-              className={`flex min-h-[210px] flex-col items-center justify-between gap-2.5 rounded-[22px] border-[2.5px] p-4 text-center ${
-                isWinner
-                  ? 'myth-tactile border-olympus-gold-border bg-olympus-gold text-aegean-navy shadow-[0_5px_0_#B45309]'
-                  : isDisabled
-                    ? 'myth-locked-flat opacity-60'
-                    : 'myth-tactile myth-card-clickable'
-              }`}
-            >
-              <img
-                src={choice.imageUrl ?? '/images/mythiko/temple_crest.png'}
-                alt={roundSolved ? choice.wordEn : 'Greek vocabulary illustration'}
-                className="h-32 w-full max-w-[200px] rounded-2xl border-2 border-aegean-border bg-olympus-cream object-cover"
-                draggable={false}
-              />
+            return (
+              <button
+                key={choice.id}
+                type="button"
+                disabled={isDisabled}
+                onClick={() => handleChoiceTap(choice)}
+                aria-label={
+                  roundSolved
+                    ? `${choice.wordEl} (${choice.wordEn})`
+                    : 'Choice picture card'
+                }
+                className={`flex min-h-[96px] flex-row items-center gap-3 rounded-[20px] border-[2.5px] p-2.5 text-left sm:min-h-[180px] sm:flex-col sm:justify-between sm:gap-2 sm:p-3 sm:text-center [@media(max-height:500px)]:min-h-[148px] [@media(max-height:500px)]:p-2 ${
+                  isWinner
+                    ? 'myth-tactile border-olympus-gold-border bg-olympus-gold text-aegean-navy shadow-[0_5px_0_#B45309]'
+                    : isDisabled
+                      ? 'myth-locked-flat opacity-60'
+                      : 'myth-tactile myth-card-clickable'
+                }`}
+              >
+                <img
+                  src={choice.imageUrl ?? '/images/mythiko/temple_crest.png'}
+                  alt={roundSolved ? choice.wordEn : 'Greek vocabulary illustration'}
+                  className="h-20 w-24 shrink-0 rounded-xl border-2 border-aegean-border bg-olympus-cream object-cover sm:h-28 sm:w-full sm:max-w-[180px] sm:rounded-2xl [@media(max-height:500px)]:h-20"
+                  draggable={false}
+                />
 
-              {/* Reserved Fixed-Height Label Area (0px layout shift on reveal) */}
-              <div className="flex min-h-[60px] w-full flex-col items-center justify-center">
-                {roundSolved ? (
-                  <>
-                    <span className="text-[19px] font-black leading-tight text-aegean-navy">
-                      {choice.wordEl}
+                {/* Reserved Fixed-Height Label Area (0px layout shift on reveal) */}
+                <div className="flex h-[56px] min-w-0 flex-1 flex-col items-start justify-center sm:w-full sm:flex-none sm:items-center [@media(max-height:500px)]:h-[48px]">
+                  {roundSolved ? (
+                    <>
+                      <span className="w-full truncate text-[16px] font-black leading-tight text-aegean-navy sm:text-[17px]">
+                        {choice.wordEl}
+                      </span>
+                      <span className="line-clamp-2 w-full text-[12px] font-extrabold leading-tight text-aegean-navy-muted sm:text-[12.5px]">
+                        {choice.wordEn}
+                        {isTarget && choice.phonetic ? ` • ${choice.phonetic}` : ''}
+                      </span>
+                    </>
+                  ) : isTriedWrong ? (
+                    <span className="text-[12px] font-extrabold leading-tight text-locked-text sm:text-[12.5px]">
+                      Δοκίμασε άλλο • Try another
                     </span>
-                    <span className="text-[13px] font-extrabold text-aegean-navy-muted">
-                      {choice.wordEn}
-                      {isTarget && choice.phonetic ? ` • ${choice.phonetic}` : ''}
+                  ) : (
+                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-aegean-border bg-aegean-mist px-2.5 py-1 text-[12px] font-extrabold text-aegean-cobalt sm:text-[12.5px]">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      Πάτα με • Tap
                     </span>
-                  </>
-                ) : isTriedWrong ? (
-                  <span className="text-[13px] font-extrabold text-locked-text">
-                    Δοκίμασε άλλο • Try another
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-aegean-border bg-aegean-mist px-3 py-1 text-[13px] font-extrabold text-aegean-cobalt">
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    Πάτα με • Tap
-                  </span>
-                )}
-              </div>
-            </button>
-          );
-        })}
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Reserved Fixed-Height Feedback Strip (0px layout shift) */}
       <div
         role="status"
         aria-live="polite"
-        className={`mt-4 flex min-h-[52px] flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 px-4 py-1.5 transition-colors sm:flex-nowrap ${
+        className={`mt-3 flex min-h-[52px] flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-3.5 py-1.5 transition-colors sm:flex-nowrap sm:px-4 [@media(max-height:500px)]:mt-2.5 [@media(max-height:500px)]:min-h-[46px] ${
           roundSolved
             ? 'border-olive-green bg-olive-tint'
             : hintRevealed || roundHadWrongTap
@@ -286,7 +290,7 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
       >
         {roundSolved ? (
           <>
-            <div className="flex min-w-0 flex-1 items-center gap-2 text-[14.5px] font-black text-aegean-navy">
+            <div className="flex min-w-0 flex-1 items-center gap-2 text-[13.5px] font-black text-aegean-navy sm:text-[14.5px]">
               <CheckCircle2 className="h-5 w-5 shrink-0 stroke-[2.6] text-olive-green" aria-hidden="true" />
               <span className="truncate">
                 Μπράβο! «{round.target.wordEl}» = {round.target.wordEn}
@@ -296,7 +300,7 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
             <MythButton
               variant="olive"
               size="sm"
-              className="shrink-0"
+              className="min-h-[44px] shrink-0"
               icon={<ArrowRight className="h-4 w-4 stroke-[2.6]" />}
               onClick={handleNextOrFinish}
             >
@@ -304,7 +308,7 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
             </MythButton>
           </>
         ) : hintRevealed ? (
-          <div className="flex min-w-0 items-center gap-2.5 text-[14px] font-extrabold text-aegean-navy">
+          <div className="flex min-w-0 items-center gap-2.5 text-[13.5px] font-extrabold text-aegean-navy sm:text-[14px]">
             <img
               src="/images/mythiko/owl.png"
               alt="Athena Owl"
@@ -316,7 +320,7 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
             </span>
           </div>
         ) : roundHadWrongTap ? (
-          <div className="flex min-w-0 items-center gap-2.5 text-[14px] font-extrabold text-aegean-navy">
+          <div className="flex min-w-0 items-center gap-2.5 text-[13.5px] font-extrabold text-aegean-navy sm:text-[14px]">
             <img
               src="/images/mythiko/owl.png"
               alt="Athena Owl"
@@ -326,7 +330,7 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
             <span>Καλή προσπάθεια! Πάτα «Άκουσε τη λέξη» και δοκίμασε ξανά.</span>
           </div>
         ) : (
-          <div className="flex min-w-0 items-center gap-2 text-[13.5px] font-bold text-aegean-navy-muted">
+          <div className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-aegean-navy-muted sm:text-[13.5px]">
             <Volume2 className="h-4 w-4 shrink-0 text-aegean-cobalt" aria-hidden="true" />
             <span>Διάλεξε την εικόνα που ταιριάζει • Pick the picture that matches the Greek word!</span>
           </div>

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -7,10 +15,12 @@ import {
   Clock,
   EyeOff,
   Library,
+  Maximize2,
   Moon,
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Volume2,
   VolumeX,
@@ -24,6 +34,13 @@ import {
 } from '../../components/ui/MythPrimitives';
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../../core/greekAudioCatalog';
 import { AESOP_FABLES } from '../../core/levelRelease';
+import {
+  getWordStartFraction,
+  resolveActiveStoryWord,
+  tokenizeStoryText,
+  type StoryTextToken,
+} from '../../core/storyReadAlong';
+import { STORY_WORD_TIMINGS } from '../../core/storyWordTimings';
 import type {
   AesopFable,
   StoryChapterNode,
@@ -32,6 +49,7 @@ import type {
 } from '../../core/types';
 import {
   getActiveAudioId,
+  getGreekAudioPlaybackPosition,
   pauseGreekAudio,
   playGreekAudio,
   resumeGreekAudio,
@@ -112,51 +130,89 @@ function findMatchingWordId(
   return null;
 }
 
-function renderHighlightedGreekText(
-  text: string,
-  candidateIds: GreekAudioId[],
-  onWordClick: (wordId: GreekAudioId) => void,
-): ReactNode[] {
-  if (!text || candidateIds.length === 0) return [text];
+function renderHighlightedGreekText(params: {
+  tokens: readonly StoryTextToken[];
+  candidateIds: GreekAudioId[];
+  activeWordIndex: number;
+  spokenThroughIndex: number;
+  inPromptOrOutro: boolean;
+  activeWordRef: MutableRefObject<HTMLButtonElement | null>;
+  onVocabWordClick: (wordId: GreekAudioId) => void;
+  onSeekToWord: (wordIndex: number) => void;
+}): ReactNode[] {
+  const {
+    tokens,
+    candidateIds,
+    activeWordIndex,
+    spokenThroughIndex,
+    inPromptOrOutro,
+    activeWordRef,
+    onVocabWordClick,
+    onSeekToWord,
+  } = params;
 
-  const parts: ReactNode[] = [];
-  const regex = /\p{L}+/gu;
-  let lastIndex = 0;
+  if (tokens.length === 0) return [];
 
-  for (const match of text.matchAll(regex)) {
-    const word = match[0];
-    const start = match.index ?? 0;
+  const isReadAlongActive =
+    activeWordIndex >= 0 || spokenThroughIndex >= 0 || inPromptOrOutro;
 
-    if (start > lastIndex) {
-      parts.push(text.slice(lastIndex, start));
+  return tokens.map((tok, idx) => {
+    if (!tok.isWord) {
+      return tok.raw;
     }
 
-    const matchedWordId = findMatchingWordId(word, candidateIds);
+    const isActiveWord = tok.wordIndex === activeWordIndex;
+    const isUpcomingWord =
+      isReadAlongActive &&
+      !isActiveWord &&
+      (activeWordIndex >= 0
+        ? tok.wordIndex > activeWordIndex
+        : tok.wordIndex > spokenThroughIndex);
+
+    const matchedWordId =
+      candidateIds.length > 0 ? findMatchingWordId(tok.raw, candidateIds) : null;
+
     if (matchedWordId) {
       const entry = GREEK_AUDIO_CATALOG[matchedWordId];
-      parts.push(
+      return (
         <button
-          key={`${start}-${matchedWordId}`}
+          key={`${idx}-${tok.wordIndex}-${matchedWordId}`}
+          ref={isActiveWord ? activeWordRef : undefined}
           type="button"
-          onClick={() => onWordClick(matchedWordId)}
-          aria-label={`Listen to ${entry?.el ?? word} (${entry?.en ?? ''})`}
-          className="inline cursor-pointer rounded-xs font-black text-[#FDE68A] underline decoration-olympus-gold/80 decoration-2 underline-offset-2 transition-colors hover:text-olympus-gold focus-visible:outline-2 focus-visible:outline-olympus-gold"
+          onClick={() => onVocabWordClick(matchedWordId)}
+          aria-label={`Listen to ${entry?.el ?? tok.raw} (${entry?.en ?? ''})`}
+          className={`inline cursor-pointer underline decoration-2 underline-offset-4 transition-colors duration-75 focus-visible:outline-2 focus-visible:outline-olympus-gold ${
+            isActiveWord
+              ? '-mx-0.5 rounded-md bg-olympus-gold px-1 font-black text-aegean-navy decoration-aegean-navy/70 shadow-[0_0_14px_rgba(251,191,36,0.75)]'
+              : isUpcomingWord
+                ? 'rounded-xs font-black text-[#CBD5E1] decoration-olympus-gold/85 hover:text-olympus-gold'
+                : 'rounded-xs font-black text-[#FDE68A] decoration-olympus-gold/85 hover:text-olympus-gold'
+          }`}
         >
-          {word}
-        </button>,
+          {tok.raw}
+        </button>
       );
-    } else {
-      parts.push(word);
     }
 
-    lastIndex = start + word.length;
-  }
-
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex));
-  }
-
-  return parts;
+    return (
+      <button
+        key={`${idx}-${tok.wordIndex}`}
+        ref={isActiveWord ? activeWordRef : undefined}
+        type="button"
+        onClick={() => onSeekToWord(tok.wordIndex)}
+        aria-label={`Jump narration to "${tok.raw}"`}
+        className={`inline cursor-pointer transition-colors duration-75 focus-visible:outline-2 focus-visible:outline-olympus-gold ${
+          isActiveWord
+            ? '-mx-0.5 rounded-md bg-olympus-gold px-1 font-black text-aegean-navy shadow-[0_0_14px_rgba(251,191,36,0.75)]'
+            : isUpcomingWord
+              ? 'rounded-xs text-[#CBD5E1] hover:text-[#F8FAFC]'
+              : 'rounded-xs text-[#F8FAFC] hover:text-olympus-gold/90'
+        }`}
+      >
+        {tok.raw}
+      </button>
+    );
+  });
 }
 
 function getCalloutPositionStyle(xPct: number, yPct: number): {
@@ -207,12 +263,23 @@ export function StoryTimeScreen() {
   const [sleepRemainingSeconds, setSleepRemainingSeconds] = useState<number | null>(null);
   const [screenDimmed, setScreenDimmed] = useState<boolean>(false);
   const [fableDrawerOpen, setFableDrawerOpen] = useState<boolean>(false);
+  const [navHidden, setNavHidden] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.innerWidth < 1024 ||
+      window.innerHeight < 560 ||
+      Boolean(window.matchMedia?.('(horizontal-viewport-segments: 2)')?.matches)
+    );
+  });
+  const [liveAudioTime, setLiveAudioTime] = useState<number>(0);
 
   const playbackTokenRef = useRef(0);
   const autoAdvanceTimeoutRef = useRef<number | null>(null);
   const calloutTimeoutRef = useRef<number | null>(null);
   const sleepExpiredRef = useRef<boolean>(false);
   const completedStoriesRef = useRef<Set<string>>(new Set());
+  const pendingSeekWordIndexRef = useRef<number | null>(null);
+  const activeWordRef = useRef<HTMLButtonElement | null>(null);
 
   const soundMutedRef = useRef(soundMuted);
   soundMutedRef.current = soundMuted;
@@ -416,19 +483,32 @@ export function StoryTimeScreen() {
   );
 
   const startNodeAudioRef = useRef<
-    (fable: AesopFable, node: StoryChapterNode, lastChoiceId?: string | null) => void
+    (
+      fable: AesopFable,
+      node: StoryChapterNode,
+      lastChoiceId?: string | null,
+      seekWordIndex?: number,
+    ) => void
   >(() => {});
 
   const startNodeAudio = useCallback(
-    (fable: AesopFable, node: StoryChapterNode, lastChoiceId?: string | null) => {
+    (
+      fable: AesopFable,
+      node: StoryChapterNode,
+      lastChoiceId?: string | null,
+      seekWordIndex?: number,
+    ) => {
       clearAutoAdvanceTimer();
       const token = ++playbackTokenRef.current;
       sleepExpiredRef.current = false;
+      pendingSeekWordIndexRef.current = seekWordIndex ?? null;
 
       setCurrentTime(0);
+      setLiveAudioTime(0);
       setDuration(0);
 
       if (soundMutedRef.current) {
+        pendingSeekWordIndexRef.current = null;
         stopGreekAudio();
         setIsPlaying(false);
         return;
@@ -436,10 +516,35 @@ export function StoryTimeScreen() {
 
       setIsPlaying(true);
 
+      const isMoral = node.nodeType === 'moral' || node.nodeKey === 'moral';
+      const nodeTextEl = isMoral ? fable.moralEl : node.textEl;
+      const nodeTokens = tokenizeStoryText(nodeTextEl);
+      const nodeTimings = STORY_WORD_TIMINGS[node.audioId];
+
       playGreekAudio(node.audioId, {
         volume: getSleepFadeVolume(),
         onTimeUpdate: (time, dur) => {
           if (playbackTokenRef.current !== token) return;
+
+          if (dur > 0 && pendingSeekWordIndexRef.current !== null) {
+            const targetIdx = pendingSeekWordIndexRef.current;
+            pendingSeekWordIndexRef.current = null;
+            const frac = getWordStartFraction({
+              tokens: nodeTokens,
+              wordIndex: targetIdx,
+              duration: dur,
+              timings: nodeTimings,
+            });
+            if (frac !== null) {
+              const seekSec = frac * dur;
+              seekGreekAudio(frac);
+              setCurrentTime(seekSec);
+              setLiveAudioTime(seekSec);
+              setDuration(dur);
+              return;
+            }
+          }
+
           setCurrentTime(time);
           setDuration(dur);
         },
@@ -611,10 +716,46 @@ export function StoryTimeScreen() {
     return () => window.clearInterval(id);
   }, [clearAutoAdvanceTimer, sleepRemainingSeconds]);
 
+  useEffect(() => {
+    setLiveAudioTime(0);
+  }, [activeFable.id, activeNode.nodeKey]);
+
+  useEffect(() => {
+    if (!isPlaying) return undefined;
+    let rafId = 0;
+
+    const tick = () => {
+      const pos = getGreekAudioPlaybackPosition();
+      if (pos && pos.id === activeNode.audioId) {
+        setLiveAudioTime(pos.currentTime);
+        if (pos.duration > 0) {
+          setDuration((prev) =>
+            Math.abs(prev - pos.duration) > 0.05 ? pos.duration : prev,
+          );
+        }
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [isPlaying, activeNode.audioId]);
+
+  const handleBackHome = useCallback(() => {
+    clearAutoAdvanceTimer();
+    dismissWordCallout();
+    playbackTokenRef.current += 1;
+    stopGreekAudio();
+    navigate('/kid/home');
+  }, [clearAutoAdvanceTimer, dismissWordCallout, navigate]);
+
   const handleSelectFable = (fable: AesopFable, autoStart = false) => {
     clearAutoAdvanceTimer();
     dismissWordCallout();
     sleepExpiredRef.current = false;
+    pendingSeekWordIndexRef.current = null;
     playbackTokenRef.current += 1;
     stopGreekAudio();
 
@@ -626,6 +767,7 @@ export function StoryTimeScreen() {
     setNodeHistory([]);
     setVisitedChoices([]);
     setCurrentTime(0);
+    setLiveAudioTime(0);
     setDuration(0);
     setIsPlaying(false);
     setFableDrawerOpen(false);
@@ -842,6 +984,7 @@ export function StoryTimeScreen() {
     if (duration <= 0 || getActiveAudioId() !== activeNode.audioId) return;
     const clamped = Math.max(0, Math.min(duration, nextSeconds));
     setCurrentTime(clamped);
+    setLiveAudioTime(clamped);
     seekGreekAudio(clamped / duration);
   };
 
@@ -875,9 +1018,6 @@ export function StoryTimeScreen() {
     toggleSoundMuted();
   };
 
-  const progressPercent =
-    duration > 0 ? Math.min(100, Math.round((currentTime / duration) * 100)) : 0;
-
   const totalChapters = activeNode.totalChapters || 7;
   const chapterNumber = Math.max(1, Math.min(totalChapters, activeNode.chapterNumber || 1));
   const isMoralNode = activeNode.nodeType === 'moral' || chapterNumber === totalChapters;
@@ -887,6 +1027,78 @@ export function StoryTimeScreen() {
     : `Κεφ. ${chapterNumber}/${totalChapters}`;
   const isPenultimateChapter =
     activeNode.nextNodeKey === 'moral' || chapterNumber === totalChapters - 1;
+
+  const activeBodyTextEl = isMoralNode ? activeFable.moralEl : activeNode.textEl;
+  const storyTokens = useMemo(
+    () => tokenizeStoryText(activeBodyTextEl),
+    [activeBodyTextEl],
+  );
+  const isNarrationActive =
+    isPlaying || (liveAudioTime > 0.01 && getActiveAudioId() === activeNode.audioId);
+  const wordResolution = useMemo(
+    () =>
+      resolveActiveStoryWord({
+        tokens: storyTokens,
+        currentTime: liveAudioTime,
+        duration,
+        timings: STORY_WORD_TIMINGS[activeNode.audioId],
+        isActive: isNarrationActive,
+      }),
+    [storyTokens, liveAudioTime, duration, activeNode.audioId, isNarrationActive],
+  );
+  const { activeWordIndex, spokenThroughIndex, inPromptOrOutro } = wordResolution;
+
+  useEffect(() => {
+    if (activeWordIndex >= 0 && activeWordRef.current) {
+      activeWordRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [activeWordIndex]);
+
+  const handleSeekToWord = useCallback(
+    (wordIndex: number) => {
+      if (soundMutedRef.current) return;
+      clearAutoAdvanceTimer();
+      sleepExpiredRef.current = false;
+
+      if (getActiveAudioId() === activeNode.audioId && duration > 0) {
+        const frac = getWordStartFraction({
+          tokens: storyTokens,
+          wordIndex,
+          duration,
+          timings: STORY_WORD_TIMINGS[activeNode.audioId],
+        });
+        if (frac !== null) {
+          const targetSeconds = frac * duration;
+          setCurrentTime(targetSeconds);
+          setLiveAudioTime(targetSeconds);
+          seekGreekAudio(frac);
+          if (!isPlaying && resumeGreekAudio()) {
+            setGreekAudioVolume(getSleepFadeVolume());
+            setIsPlaying(true);
+          }
+          return;
+        }
+      }
+
+      const lastChoice = visitedChoices[visitedChoices.length - 1] ?? null;
+      startNodeAudio(activeFable, activeNode, lastChoice, wordIndex);
+    },
+    [
+      activeFable,
+      activeNode,
+      clearAutoAdvanceTimer,
+      duration,
+      getSleepFadeVolume,
+      isPlaying,
+      startNodeAudio,
+      storyTokens,
+      visitedChoices,
+    ],
+  );
+
+  const displayTime = isPlaying ? liveAudioTime : currentTime;
+  const progressPercent =
+    duration > 0 ? Math.min(100, (displayTime / duration) * 100) : 0;
 
   const readPromptWordId = activeNode.readPromptWordId;
   const readPromptEntry = readPromptWordId ? GREEK_AUDIO_CATALOG[readPromptWordId] : undefined;
@@ -975,114 +1187,196 @@ export function StoryTimeScreen() {
         </svg>
       </div>
 
-      {/* Pinned Compact Single-Row Top Header */}
-      <header className="relative z-30 shrink-0 border-b-2 border-[#2A4684] bg-[#0D1B3E]/92 px-2.5 py-1.5 backdrop-blur-xs sm:px-3 sm:py-2 md:px-5">
-        <div className="mx-auto flex max-w-[1344px] items-center justify-between gap-1.5 sm:gap-2">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <MythButton
-              variant="night"
-              size="sm"
-              icon={<ArrowLeft className="h-4 w-4" />}
-              aria-label="Αρχική • Home"
-              onClick={() => {
-                clearAutoAdvanceTimer();
-                dismissWordCallout();
-                playbackTokenRef.current += 1;
-                stopGreekAudio();
-                navigate('/kid/home');
-              }}
-              className="!min-h-[38px] !px-2.5 sm:!min-h-[44px] sm:!px-4"
+      {/* Immersive Floating Corner Pills (navHidden === true) */}
+      {navHidden ? (
+        <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+8px)] z-40 flex items-center justify-between px-3 sm:px-4">
+          <button
+            type="button"
+            onClick={handleBackHome}
+            aria-label="Αρχική • Home"
+            className="myth-tactile pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[#3B60A8] bg-[#0D1B3E]/80 text-[#F8FAFC] shadow-lg backdrop-blur-md hover:border-olympus-gold"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+
+          <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-[#3B60A8]/80 bg-[#0D1B3E]/70 p-1 shadow-lg backdrop-blur-md">
+            <button
+              type="button"
+              onClick={handleTogglePlay}
+              aria-label={isPlaying ? 'Pause Greek narration' : 'Play Greek narration'}
+              className={`myth-tactile relative flex h-9 w-9 items-center justify-center rounded-full bg-olympus-gold text-aegean-navy shadow-sm ${
+                isPlaying ? 'ring-2 ring-olympus-gold/70 ring-offset-2 ring-offset-[#0D1B3E]' : ''
+              }`}
             >
-              <span className="hidden text-[13.5px] font-black sm:inline sm:text-[14.5px]">
-                Αρχική
-              </span>
-            </MythButton>
+              {isPlaying && duration > 0 ? (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 36 36"
+                  className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"
+                >
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="16"
+                    fill="none"
+                    stroke="rgba(11,37,69,0.22)"
+                    strokeWidth="2.5"
+                  />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="16"
+                    fill="none"
+                    stroke="#0B2545"
+                    strokeWidth="2.5"
+                    strokeDasharray={100.53}
+                    strokeDashoffset={100.53 * (1 - progressPercent / 100)}
+                    strokeLinecap="round"
+                  />
+                </svg>
+              ) : null}
+              {isPlaying ? (
+                <Pause className="relative z-10 h-4 w-4 fill-current" />
+              ) : (
+                <Play className="relative z-10 ml-0.5 h-4 w-4 fill-current" />
+              )}
+            </button>
 
-            <div className="hidden min-w-0 sm:block">
-              <BilingualLabel
-                el="Ώρα Παραμυθιού"
-                en="Story Time • Aesop's Fables"
-                primary="el"
-                dark
-                primaryClassName="truncate text-[16px] sm:text-[19px] tracking-tight"
-                secondaryClassName="truncate text-[11px]"
-              />
-            </div>
-
-            <span className="hidden items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-2.5 py-0.5 text-[11px] font-black tracking-wide text-aegean-navy xl:inline-flex">
-              ΜΥΘΟΙ ΑΙΣΩΠΟΥ • AESOP&apos;S FABLES
-            </span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Mobile & Tablet Fable Switcher Trigger (< lg) */}
-            <MythButton
-              variant="gold"
-              size="sm"
-              icon={<Library className="h-4 w-4" />}
-              onClick={() => setFableDrawerOpen(true)}
-              className="!min-h-[38px] !px-2.5 sm:!min-h-[40px] sm:!px-3 lg:hidden"
+            <button
+              type="button"
+              onClick={() => setNavHidden(false)}
+              aria-label="Show navigation and story controls"
+              className="myth-tactile inline-flex h-9 items-center gap-1.5 rounded-full border border-[#3B60A8] bg-[#0D1B3E]/80 px-2.5 text-[11.5px] font-black text-[#F8FAFC] backdrop-blur-md hover:border-olympus-gold"
             >
-              <span className="text-[12px] font-black sm:hidden">Μύθοι</span>
-              <span className="hidden text-[13px] font-black sm:inline">
-                Μύθοι ({fables.length})
-              </span>
-            </MythButton>
-
-            {/* Bedtime Auto-Play Toggle */}
-            <MythButton
-              variant={autoPlay ? 'gold' : 'night'}
-              size="sm"
-              icon={
-                <Sparkles
-                  className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
-                    autoPlay ? 'text-aegean-navy' : 'text-olympus-gold'
-                  }`}
-                />
-              }
-              onClick={handleToggleAutoPlay}
-              aria-pressed={autoPlay}
-              aria-label={`Bedtime Auto-Play: ${autoPlay ? 'ON' : 'OFF'}`}
-              className="!min-h-[38px] !px-2.5 sm:!min-h-[44px] sm:!px-3.5"
-            >
-              <span
-                className={`text-[12px] font-black sm:text-[13px] ${
-                  autoPlay ? 'text-aegean-navy' : 'text-[#F8FAFC]'
-                }`}
-              >
-                Αυτόματο
-                <span className="hidden md:inline"> • Auto</span>
-              </span>
-            </MythButton>
-
-            <MythButton
-              variant="night"
-              size="sm"
-              icon={<Clock className="h-3.5 w-3.5 text-olympus-gold sm:h-4 sm:w-4" />}
-              onClick={handleCycleSleepTimer}
-              aria-label={`Sleep Timer: ${sleepTimerOption}`}
-              className="!min-h-[38px] !px-2.5 tabular-nums sm:!min-h-[44px] sm:!px-3.5"
-            >
-              <span className="text-[12px] font-black sm:text-[13px]">
-                {sleepRemainingSeconds !== null
-                  ? formatClock(sleepRemainingSeconds)
-                  : sleepTimerOption}
-              </span>
-            </MythButton>
+              <SlidersHorizontal className="h-3.5 w-3.5 text-olympus-gold" />
+              <span className="hidden sm:inline">Μενού</span>
+            </button>
           </div>
         </div>
-      </header>
+      ) : (
+        /* Pinned Compact Single-Row Top Header */
+        <header className="relative z-30 shrink-0 border-b-2 border-[#2A4684] bg-[#0D1B3E]/92 px-2.5 py-1.5 backdrop-blur-xs sm:px-3 sm:py-2 md:px-5">
+          <div className="mx-auto flex max-w-[1344px] items-center justify-between gap-1 sm:gap-2">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <MythButton
+                variant="night"
+                size="sm"
+                icon={<ArrowLeft className="h-4 w-4" />}
+                aria-label="Αρχική • Home"
+                onClick={handleBackHome}
+                className="!min-h-[36px] !px-2 sm:!min-h-[42px] sm:!px-3.5"
+              >
+                <span className="hidden text-[13.5px] font-black sm:inline sm:text-[14.5px]">
+                  Αρχική
+                </span>
+              </MythButton>
+
+              <div className="hidden min-w-0 sm:block">
+                <BilingualLabel
+                  el="Ώρα Παραμυθιού"
+                  en="Story Time • Aesop's Fables"
+                  primary="el"
+                  dark
+                  primaryClassName="truncate text-[16px] sm:text-[19px] tracking-tight"
+                  secondaryClassName="truncate text-[11px]"
+                />
+              </div>
+
+              <span className="hidden items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-2.5 py-0.5 text-[11px] font-black tracking-wide text-aegean-navy xl:inline-flex">
+                ΜΥΘΟΙ ΑΙΣΩΠΟΥ • AESOP&apos;S FABLES
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              {/* Mobile & Tablet Fable Switcher Trigger (< xl) */}
+              <MythButton
+                variant="gold"
+                size="sm"
+                icon={<Library className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
+                onClick={() => setFableDrawerOpen(true)}
+                className="!min-h-[36px] !px-2 sm:!min-h-[40px] sm:!px-3 xl:hidden"
+              >
+                <span className="text-[11.5px] font-black sm:hidden">Μύθοι</span>
+                <span className="hidden text-[13px] font-black sm:inline">
+                  Μύθοι ({fables.length})
+                </span>
+              </MythButton>
+
+              {/* Bedtime Auto-Play Toggle */}
+              <MythButton
+                variant={autoPlay ? 'gold' : 'night'}
+                size="sm"
+                icon={
+                  <Sparkles
+                    className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
+                      autoPlay ? 'text-aegean-navy' : 'text-olympus-gold'
+                    }`}
+                  />
+                }
+                onClick={handleToggleAutoPlay}
+                aria-pressed={autoPlay}
+                aria-label={`Bedtime Auto-Play: ${autoPlay ? 'ON' : 'OFF'}`}
+                className="!min-h-[36px] !px-2 sm:!min-h-[42px] sm:!px-3"
+              >
+                <span
+                  className={`text-[11.5px] font-black sm:text-[13px] ${
+                    autoPlay ? 'text-aegean-navy' : 'text-[#F8FAFC]'
+                  }`}
+                >
+                  Αυτόματο
+                  <span className="hidden md:inline"> • Auto</span>
+                </span>
+              </MythButton>
+
+              <MythButton
+                variant="night"
+                size="sm"
+                icon={<Clock className="h-3.5 w-3.5 text-olympus-gold sm:h-4 sm:w-4" />}
+                onClick={handleCycleSleepTimer}
+                aria-label={`Sleep Timer: ${sleepTimerOption}`}
+                className="!min-h-[36px] !px-2 tabular-nums sm:!min-h-[42px] sm:!px-3"
+              >
+                <span className="text-[11.5px] font-black sm:text-[13px]">
+                  {sleepRemainingSeconds !== null
+                    ? formatClock(sleepRemainingSeconds)
+                    : sleepTimerOption}
+                </span>
+              </MythButton>
+
+              <MythButton
+                variant="night"
+                size="sm"
+                icon={<Maximize2 className="h-3.5 w-3.5 text-olympus-gold sm:h-4 sm:w-4" />}
+                onClick={() => setNavHidden(true)}
+                aria-label="Εστίαση • Hide Nav"
+                className="!min-h-[36px] !px-2 sm:!min-h-[42px] sm:!px-3"
+              >
+                <span className="hidden text-[12px] font-black sm:inline sm:text-[13px]">
+                  Εστίαση
+                  <span className="hidden lg:inline"> • Hide Nav</span>
+                </span>
+              </MythButton>
+            </div>
+          </div>
+        </header>
+      )}
 
       {/* Zero-Scroll Fitted Main Stage (100% fits remaining viewport height!) */}
-      <main className="relative z-10 min-h-0 flex-1 overflow-hidden px-2.5 py-1.5 sm:px-3 sm:py-2 md:px-5 md:py-3">
-        <div className="mx-auto flex h-full w-full max-w-[1344px] flex-col gap-3 lg:grid lg:grid-cols-12 lg:gap-4">
-          {/* Left / Full Mobile: Single Unified Golden Story Stage Card */}
+      <main
+        className={`relative z-10 min-h-0 flex-1 overflow-hidden ${
+          navHidden
+            ? 'px-1.5 py-1.5 sm:px-2.5 sm:py-2'
+            : 'px-2.5 py-1.5 sm:px-3 sm:py-2 md:px-5 md:py-3'
+        }`}
+      >
+        <div className="mx-auto flex h-full w-full max-w-[1344px] flex-col gap-3 xl:grid xl:grid-cols-12 xl:gap-4">
+          {/* Fold-Aware Book-Spread Story Stage Card */}
           <section
             aria-label="Story Stage"
-            className="flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] border-[2.5px] border-olympus-gold bg-[#14254E] sm:rounded-[26px] sm:border-[3px] lg:col-span-8"
+            className="myth-book-spread min-h-0 flex-1 overflow-hidden rounded-[22px] border-[2.5px] border-olympus-gold bg-[#14254E] sm:rounded-[26px] sm:border-[3px] min-[700px]:max-lg:p-2 [@media(orientation:landscape)_and_(max-height:540px)]:p-2 [@media(horizontal-viewport-segments:2)]:p-2 xl:col-span-8"
           >
-            {/* Hero Artwork: exact 16:9 on mobile/tablet so hotspots stay pixel-aligned; flex-1 on desktop */}
-            <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-[#081229] lg:aspect-auto lg:min-h-[160px] lg:flex-1">
+            {/* Left / Top Book Pane: Hero Artwork + Glowing Hotspots + Progress Hairline */}
+            <div className="myth-book-media bg-[#081229]">
               {prevImageSrc ? (
                 <img
                   src={prevImageSrc}
@@ -1110,8 +1404,12 @@ export function StoryTimeScreen() {
                 }}
               />
 
-              {/* Top Overlay: Fable Title & 7-Chapter Progress Stepper */}
-              <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-2 sm:p-3">
+              {/* Overlay Badges: Fable Title & 7-Chapter Progress Stepper (bottom corners in Focus Mode to avoid floating pills) */}
+              <div
+                className={`pointer-events-none absolute inset-x-0 z-10 flex items-center justify-between gap-2 ${
+                  navHidden ? 'bottom-2 px-2 sm:px-3' : 'top-0 p-2 sm:p-3'
+                }`}
+              >
                 <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border-2 border-olympus-gold-border bg-[#0D1B3E]/90 px-2.5 py-1 backdrop-blur-xs sm:gap-2 sm:px-3">
                   <Sparkles className="h-3.5 w-3.5 shrink-0 text-olympus-gold" />
                   <span className="truncate text-[11.5px] font-black text-[#F8FAFC] sm:text-[13.5px]">
@@ -1263,284 +1561,344 @@ export function StoryTimeScreen() {
                   </div>
                 </div>
               ) : null}
+
+              {/* Sleek 3px Golden Audio Progress Hairline when Bottom Bar is Hidden */}
+              {navHidden ? (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[3px] bg-[#081229]/80"
+                >
+                  <div
+                    className="h-full bg-olympus-gold shadow-[0_0_8px_rgba(251,191,36,0.85)] transition-[width] duration-75 ease-out"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+              ) : null}
             </div>
 
-            {/* Compact Chapter Story + Interactive Choice / Navigation Area */}
-            <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden px-3 py-2 sm:px-5 sm:py-2.5 lg:flex-none lg:shrink-0">
-              {hasChoices && activeNode.choices ? (
-                <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 sm:gap-2 lg:flex-none">
-                  <div className="flex min-h-0 flex-1 flex-col text-center lg:flex-none">
-                    {activeNode.chapterTitleEl ? (
-                      <div className="shrink-0 truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px]">
-                        {chapterBadgeText} • {activeNode.chapterTitleEl}
-                      </div>
-                    ) : null}
-                    <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1.5 lg:max-h-[175px] lg:flex-none">
-                      <p className="text-[14px] font-bold leading-snug text-[#F8FAFC] sm:text-[16.5px]">
-                        {renderHighlightedGreekText(
-                          activeNode.textEl,
-                          highlightCandidateWordIds,
-                          handleStoryWordClick,
-                        )}
-                      </p>
-                      <p className="mt-1 text-[11.5px] font-bold leading-snug text-moonlight-muted sm:text-[12.5px]">
-                        {activeNode.textEn}
-                      </p>
-                    </div>
-                  </div>
-
-                  {activeNode.promptEl || activeNode.promptEn ? (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#2A4684] bg-[#0D1B3E] px-2.5 py-1 sm:px-3 sm:py-1.5">
-                      {nodeHistory.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={handlePreviousChapter}
-                          aria-label="Πίσω • Back"
-                          className="myth-tactile inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[#3B60A8] bg-[#162E63] px-2 text-[11px] font-black text-[#F8FAFC]"
+            {/* Right / Bottom Book Pane: Chapter Story + Read-Along Text + Choices + Word Strip */}
+            <div className="myth-book-content">
+              <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden px-3 py-2 sm:px-5 sm:py-2.5">
+                {hasChoices && activeNode.choices ? (
+                  <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 sm:gap-2">
+                    <div className="flex min-h-0 flex-1 flex-col text-center">
+                      {activeNode.chapterTitleEl ? (
+                        <div
+                          className={`shrink-0 truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px] ${
+                            navHidden
+                              ? 'min-[700px]:max-lg:pr-24 [@media(horizontal-viewport-segments:2)]:pr-24'
+                              : ''
+                          }`}
                         >
-                          <ArrowLeft className="h-3 w-3" />
-                          <span className="hidden sm:inline">Πίσω</span>
-                        </button>
-                      ) : (
+                          {chapterBadgeText} • {activeNode.chapterTitleEl}
+                        </div>
+                      ) : null}
+                      <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1.5 lg:max-h-[175px]">
+                        <p className="text-[14px] font-bold leading-snug text-[#F8FAFC] sm:text-[16.5px]">
+                          {renderHighlightedGreekText({
+                            tokens: storyTokens,
+                            candidateIds: highlightCandidateWordIds,
+                            activeWordIndex,
+                            spokenThroughIndex,
+                            inPromptOrOutro,
+                            activeWordRef,
+                            onVocabWordClick: handleStoryWordClick,
+                            onSeekToWord: handleSeekToWord,
+                          })}
+                        </p>
+                        <p className="mt-1 text-[11.5px] font-bold leading-snug text-moonlight-muted sm:text-[12.5px]">
+                          {activeNode.textEn}
+                        </p>
+                      </div>
+                    </div>
+
+                    {activeNode.promptEl || activeNode.promptEn ? (
+                      <div
+                        className={`flex shrink-0 items-center justify-between gap-2 rounded-xl border border-[#2A4684] bg-[#0D1B3E] px-2.5 py-1 transition-all sm:px-3 sm:py-1.5 ${
+                          inPromptOrOutro
+                            ? 'ring-2 ring-olympus-gold shadow-[0_0_16px_rgba(251,191,36,0.45)]'
+                            : ''
+                        }`}
+                      >
+                        {nodeHistory.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={handlePreviousChapter}
+                            aria-label="Πίσω • Back"
+                            className="myth-tactile inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[#3B60A8] bg-[#162E63] px-2 text-[11px] font-black text-[#F8FAFC]"
+                          >
+                            <ArrowLeft className="h-3 w-3" />
+                            <span className="hidden sm:inline">Πίσω</span>
+                          </button>
+                        ) : (
+                          <span className="hidden w-7 sm:inline-block" aria-hidden="true" />
+                        )}
+                        <p className="min-w-0 flex-1 text-center text-[12.5px] font-black text-olympus-gold sm:text-[14px]">
+                          {activeNode.promptEl}
+                          {activeNode.promptEn ? (
+                            <span className="hidden font-bold text-moonlight-muted sm:inline">
+                              {' '}
+                              — {activeNode.promptEn}
+                            </span>
+                          ) : null}
+                        </p>
                         <span className="hidden w-7 sm:inline-block" aria-hidden="true" />
-                      )}
-                      <p className="min-w-0 flex-1 text-center text-[12.5px] font-black text-olympus-gold sm:text-[14px]">
-                        {activeNode.promptEl}
-                        {activeNode.promptEn ? (
-                          <span className="hidden font-bold text-moonlight-muted sm:inline">
-                            {' '}
-                            — {activeNode.promptEn}
-                          </span>
-                        ) : null}
-                      </p>
-                      <span className="hidden w-7 sm:inline-block" aria-hidden="true" />
-                    </div>
-                  ) : null}
-
-                  {/* Side-by-Side 2 Branching Choice Buttons */}
-                  <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                    {activeNode.choices.map((choice) => {
-                      const isGold = choice.tone === 'gold';
-                      return (
-                        <MythButton
-                          key={choice.id}
-                          variant={isGold ? 'gold' : 'cobalt'}
-                          size="portal"
-                          onClick={() => handleChooseBranch(choice)}
-                          className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[50px] sm:!px-4 sm:!py-2"
-                        >
-                          <span className="flex flex-col items-center text-center leading-tight">
-                            <span
-                              className={`text-[12.5px] font-black sm:text-[15px] ${
-                                isGold ? 'text-aegean-navy' : 'text-cycladic-white'
-                              }`}
-                            >
-                              {choice.labelEl}
-                            </span>
-                            <span
-                              className={`mt-0.5 text-[10px] font-extrabold sm:text-[11.5px] ${
-                                isGold ? 'text-aegean-navy/90' : 'text-moonlight-muted'
-                              }`}
-                            >
-                              {choice.label}
-                            </span>
-                          </span>
-                        </MythButton>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : isMoralNode ? (
-                <div className="space-y-1.5 sm:space-y-2">
-                  <div className="rounded-2xl border-2 border-olympus-gold bg-[#1D356B] px-3 py-2 text-center shadow-[0_0_24px_rgba(251,191,36,0.18)] sm:px-5 sm:py-2.5">
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      <span className="text-[10.5px] font-black uppercase tracking-wider text-olympus-gold sm:text-[11.5px]">
-                        Ηθικό Δίδαγμα • Aesop&apos;s Moral
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2 py-0.5 text-[10.5px] font-black text-aegean-navy">
-                        ★ Διάβασες {discoveredHotspotCount}/{uniqueFableHotspotWords.length}{' '}
-                        λέξεις!
-                      </span>
-                    </div>
-                    <p className="mt-1 max-h-[84px] overflow-y-auto text-[14.5px] font-black leading-snug text-[#F8FAFC] sm:text-[17.5px]">
-                      «{activeFable.moralEl}»
-                    </p>
-                    <p className="mt-0.5 line-clamp-1 text-[11.5px] font-bold text-moonlight-muted sm:text-[13px]">
-                      “{activeFable.moral}”
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                    <MythButton
-                      variant="night"
-                      size="portal"
-                      icon={<RotateCcw className="h-4 w-4 text-olympus-gold" />}
-                      onClick={handleReplayIntro}
-                      className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
-                    >
-                      <span className="flex flex-col items-center text-center leading-tight">
-                        <span className="text-[12.5px] font-black text-[#F8FAFC] sm:text-[14.5px]">
-                          Ξανά από την αρχή
-                        </span>
-                        <span className="text-[10px] font-bold text-moonlight-muted sm:text-[11.5px]">
-                          Replay
-                        </span>
-                      </span>
-                    </MythButton>
-
-                    <MythButton
-                      variant="gold"
-                      size="portal"
-                      onClick={handleNextFable}
-                      className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="flex flex-col items-center text-center leading-tight">
-                          <span className="text-[12.5px] font-black text-aegean-navy sm:text-[14.5px]">
-                            Επόμενος Μύθος
-                          </span>
-                          <span className="text-[10px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
-                            Next Fable
-                          </span>
-                        </span>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-aegean-navy" />
-                      </span>
-                    </MythButton>
-                  </div>
-                </div>
-              ) : (
-                /* Linear Chapters (Chapters 1, 3, 5, 6) */
-                <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 sm:gap-2 lg:flex-none">
-                  <div className="flex min-h-0 flex-1 flex-col rounded-2xl border-2 border-[#3B60A8] bg-[#0D1B3E] px-3 py-2 text-center sm:px-4 sm:py-2.5 lg:flex-none">
-                    {activeNode.chapterTitleEl ? (
-                      <div className="shrink-0 truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px]">
-                        {chapterBadgeText} • {activeNode.chapterTitleEl}
                       </div>
                     ) : null}
-                    <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-0.5 pb-1.5 lg:max-h-[175px] lg:flex-none">
-                      <p className="text-[14px] font-bold leading-snug text-[#F8FAFC] sm:text-[16.5px]">
-                        {renderHighlightedGreekText(
-                          activeNode.textEl,
-                          highlightCandidateWordIds,
-                          handleStoryWordClick,
-                        )}
-                      </p>
-                      <p className="mt-1 text-[11.5px] font-bold leading-snug text-moonlight-muted sm:text-[12.5px]">
-                        {activeNode.textEn}
-                      </p>
+
+                    {/* Side-by-Side 2 Branching Choice Buttons */}
+                    <div className="grid shrink-0 grid-cols-2 gap-2 sm:gap-3">
+                      {activeNode.choices.map((choice) => {
+                        const isGold = choice.tone === 'gold';
+                        return (
+                          <MythButton
+                            key={choice.id}
+                            variant={isGold ? 'gold' : 'cobalt'}
+                            size="portal"
+                            onClick={() => handleChooseBranch(choice)}
+                            className="!min-h-[42px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4 sm:!py-2"
+                          >
+                            <span className="flex flex-col items-center text-center leading-tight">
+                              <span
+                                className={`text-[12.5px] font-black sm:text-[15px] ${
+                                  isGold ? 'text-aegean-navy' : 'text-cycladic-white'
+                                }`}
+                              >
+                                {choice.labelEl}
+                              </span>
+                              <span
+                                className={`mt-0.5 text-[10px] font-extrabold sm:text-[11.5px] ${
+                                  isGold ? 'text-aegean-navy/90' : 'text-moonlight-muted'
+                                }`}
+                              >
+                                {choice.label}
+                              </span>
+                            </span>
+                          </MythButton>
+                        );
+                      })}
                     </div>
                   </div>
+                ) : isMoralNode ? (
+                  <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 sm:gap-2">
+                    <div className="flex min-h-0 flex-1 flex-col justify-center rounded-2xl border-2 border-olympus-gold bg-[#1D356B] px-3 py-2 text-center shadow-[0_0_24px_rgba(251,191,36,0.18)] sm:px-5 sm:py-2.5">
+                      <div
+                        className={`flex shrink-0 flex-wrap items-center justify-center gap-2 ${
+                          navHidden
+                            ? 'min-[700px]:max-lg:pr-24 [@media(horizontal-viewport-segments:2)]:pr-24'
+                            : ''
+                        }`}
+                      >
+                        <span className="text-[10.5px] font-black uppercase tracking-wider text-olympus-gold sm:text-[11.5px]">
+                          Ηθικό Δίδαγμα • Aesop&apos;s Moral
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2 py-0.5 text-[10.5px] font-black text-aegean-navy">
+                          ★ Διάβασες {discoveredHotspotCount}/{uniqueFableHotspotWords.length}{' '}
+                          λέξεις!
+                        </span>
+                      </div>
+                      <p className="mt-1 min-h-0 flex-1 overflow-y-auto px-1 text-[14.5px] font-black leading-snug text-[#F8FAFC] sm:text-[17.5px] lg:max-h-[110px]">
+                        «
+                        {renderHighlightedGreekText({
+                          tokens: storyTokens,
+                          candidateIds: highlightCandidateWordIds,
+                          activeWordIndex,
+                          spokenThroughIndex,
+                          inPromptOrOutro,
+                          activeWordRef,
+                          onVocabWordClick: handleStoryWordClick,
+                          onSeekToWord: handleSeekToWord,
+                        })}
+                        »
+                      </p>
+                      <p className="mt-0.5 shrink-0 line-clamp-1 text-[11.5px] font-bold text-moonlight-muted sm:text-[13px]">
+                        “{activeFable.moral}”
+                      </p>
+                    </div>
 
-                  {/* Gentle Child Reading Expectation Pill (Chapters 1, 3, 6) */}
-                  {readPromptWordId && readPromptEntry ? (
-                    <button
-                      type="button"
-                      onClick={() => handleReadingPromptClick(readPromptWordId)}
-                      className={`myth-tactile flex w-full items-center justify-center gap-1.5 rounded-full border px-3 py-1 text-center text-[11px] font-black transition-colors sm:text-[12.5px] ${
-                        isReadPromptDiscovered
-                          ? 'border-olympus-gold bg-[#123D32] text-[#FDE68A]'
-                          : 'border-olympus-gold/75 bg-[#1B3670] text-[#FDE68A] hover:border-olympus-gold'
-                      }`}
-                    >
-                      <Volume2 className="h-3.5 w-3.5 shrink-0 text-olympus-gold" />
-                      <span className="truncate">
-                        {isReadPromptDiscovered
-                          ? `✨ Μπράβο! Διάβασες: «${readPromptEntry.el}» (${readPromptEntry.en})`
-                          : `🔍 Βρες & διάβασε στην εικόνα: «${readPromptEntry.el}» • Tap & read aloud!`}
-                      </span>
-                    </button>
-                  ) : null}
-
-                  <div
-                    className={`grid gap-2 sm:gap-3 ${
-                      chapterNumber > 1 && nodeHistory.length > 0
-                        ? 'grid-cols-2'
-                        : 'grid-cols-1'
-                    }`}
-                  >
-                    {chapterNumber > 1 && nodeHistory.length > 0 ? (
+                    <div className="grid shrink-0 grid-cols-2 gap-2 sm:gap-3">
                       <MythButton
                         variant="night"
                         size="portal"
-                        icon={<ArrowLeft className="h-4 w-4 text-olympus-gold" />}
-                        onClick={handlePreviousChapter}
-                        className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
+                        icon={<RotateCcw className="h-4 w-4 text-olympus-gold" />}
+                        onClick={handleReplayIntro}
+                        className="!min-h-[42px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
                       >
                         <span className="flex flex-col items-center text-center leading-tight">
                           <span className="text-[12.5px] font-black text-[#F8FAFC] sm:text-[14.5px]">
-                            Πίσω
+                            Ξανά από την αρχή
                           </span>
                           <span className="text-[10px] font-bold text-moonlight-muted sm:text-[11.5px]">
-                            Back
+                            Replay
                           </span>
                         </span>
                       </MythButton>
+
+                      <MythButton
+                        variant="gold"
+                        size="portal"
+                        onClick={handleNextFable}
+                        className="!min-h-[42px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="flex flex-col items-center text-center leading-tight">
+                            <span className="text-[12.5px] font-black text-aegean-navy sm:text-[14.5px]">
+                              Επόμενος Μύθος
+                            </span>
+                            <span className="text-[10px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
+                              Next Fable
+                            </span>
+                          </span>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-aegean-navy" />
+                        </span>
+                      </MythButton>
+                    </div>
+                  </div>
+                ) : (
+                  /* Linear Chapters (Chapters 1, 3, 5, 6) */
+                  <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 sm:gap-2">
+                    <div className="flex min-h-0 flex-1 flex-col rounded-2xl border-2 border-[#3B60A8] bg-[#0D1B3E] px-3 py-2 text-center sm:px-4 sm:py-2.5">
+                      {activeNode.chapterTitleEl ? (
+                        <div
+                          className={`shrink-0 truncate text-[11px] font-black tracking-wide text-olympus-gold sm:text-[12px] ${
+                            navHidden
+                              ? 'min-[700px]:max-lg:pr-24 [@media(horizontal-viewport-segments:2)]:pr-24'
+                              : ''
+                          }`}
+                        >
+                          {chapterBadgeText} • {activeNode.chapterTitleEl}
+                        </div>
+                      ) : null}
+                      <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-0.5 pb-1.5 lg:max-h-[175px]">
+                        <p className="text-[14px] font-bold leading-snug text-[#F8FAFC] sm:text-[16.5px]">
+                          {renderHighlightedGreekText({
+                            tokens: storyTokens,
+                            candidateIds: highlightCandidateWordIds,
+                            activeWordIndex,
+                            spokenThroughIndex,
+                            inPromptOrOutro,
+                            activeWordRef,
+                            onVocabWordClick: handleStoryWordClick,
+                            onSeekToWord: handleSeekToWord,
+                          })}
+                        </p>
+                        <p className="mt-1 text-[11.5px] font-bold leading-snug text-moonlight-muted sm:text-[12.5px]">
+                          {activeNode.textEn}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Gentle Child Reading Expectation Pill (Chapters 1, 3, 6) */}
+                    {readPromptWordId && readPromptEntry ? (
+                      <button
+                        type="button"
+                        onClick={() => handleReadingPromptClick(readPromptWordId)}
+                        className={`myth-tactile flex shrink-0 w-full items-center justify-center gap-1.5 rounded-full border px-3 py-1 text-center text-[11px] font-black transition-colors sm:text-[12.5px] ${
+                          isReadPromptDiscovered
+                            ? 'border-olympus-gold bg-[#123D32] text-[#FDE68A]'
+                            : 'border-olympus-gold/75 bg-[#1B3670] text-[#FDE68A] hover:border-olympus-gold'
+                        }`}
+                      >
+                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-olympus-gold" />
+                        <span className="truncate">
+                          {isReadPromptDiscovered
+                            ? `✨ Μπράβο! Διάβασες: «${readPromptEntry.el}» (${readPromptEntry.en})`
+                            : `🔍 Βρες & διάβασε στην εικόνα: «${readPromptEntry.el}» • Tap & read aloud!`}
+                        </span>
+                      </button>
                     ) : null}
 
-                    <MythButton
-                      variant="gold"
-                      size="portal"
-                      onClick={handleNextChapter}
-                      className="!min-h-[44px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
+                    <div
+                      className={`grid shrink-0 gap-2 sm:gap-3 ${
+                        chapterNumber > 1 && nodeHistory.length > 0
+                          ? 'grid-cols-2'
+                          : 'grid-cols-1'
+                      }`}
                     >
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="flex flex-col items-center text-center leading-tight">
-                          <span className="text-[12.5px] font-black text-aegean-navy sm:text-[14.5px]">
-                            {isPenultimateChapter ? 'Ηθικό Δίδαγμα' : 'Συνέχεια'}
+                      {chapterNumber > 1 && nodeHistory.length > 0 ? (
+                        <MythButton
+                          variant="night"
+                          size="portal"
+                          icon={<ArrowLeft className="h-4 w-4 text-olympus-gold" />}
+                          onClick={handlePreviousChapter}
+                          className="!min-h-[42px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
+                        >
+                          <span className="flex flex-col items-center text-center leading-tight">
+                            <span className="text-[12.5px] font-black text-[#F8FAFC] sm:text-[14.5px]">
+                              Πίσω
+                            </span>
+                            <span className="text-[10px] font-bold text-moonlight-muted sm:text-[11.5px]">
+                              Back
+                            </span>
                           </span>
-                          <span className="text-[10px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
-                            {isPenultimateChapter ? "Aesop's Moral" : 'Next Page'}
-                          </span>
-                        </span>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-aegean-navy" />
-                      </span>
-                    </MythButton>
-                  </div>
-                </div>
-              )}
-            </div>
+                        </MythButton>
+                      ) : null}
 
-            {/* Compact Single-Row Tappable Chapter Words Strip (Horizontal Scroll on Tiny Screens, Zero Vertical Growth) */}
-            <div
-              className="flex shrink-0 items-center gap-2 overflow-x-auto border-t-2 border-[#2A4684] bg-[#0F1E42] px-3 py-1.5 sm:px-4 sm:py-2"
-              onClickCapture={() => {
-                clearAutoAdvanceTimer();
-                if (isPlaying) {
-                  playbackTokenRef.current += 1;
-                  setIsPlaying(false);
-                }
-              }}
-            >
-              <span className="shrink-0 text-[11.5px] font-black uppercase tracking-wide text-olympus-gold">
-                Λέξεις:
-              </span>
-              <div className="flex shrink-0 items-center gap-2">
-                {chapterWords.map((wordId) => {
-                  const discovered = discoveredSetForActiveFable.has(wordId);
-                  return (
-                    <span
-                      key={wordId}
-                      onClick={() => handleWordChipActivated(wordId)}
-                      className="inline-flex shrink-0"
-                    >
-                      <GreekWordChip
-                        audioId={wordId}
-                        dark
-                        className={`!px-2.5 !py-1 !text-[12.5px] ${
-                          discovered ? '!border-olympus-gold/80' : ''
-                        }`}
-                      />
-                    </span>
-                  );
-                })}
+                      <MythButton
+                        variant="gold"
+                        size="portal"
+                        onClick={handleNextChapter}
+                        className="!min-h-[42px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="flex flex-col items-center text-center leading-tight">
+                            <span className="text-[12.5px] font-black text-aegean-navy sm:text-[14.5px]">
+                              {isPenultimateChapter ? 'Ηθικό Δίδαγμα' : 'Συνέχεια'}
+                            </span>
+                            <span className="text-[10px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
+                              {isPenultimateChapter ? "Aesop's Moral" : 'Next Page'}
+                            </span>
+                          </span>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-aegean-navy" />
+                        </span>
+                      </MythButton>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Compact Single-Row Tappable Chapter Words Strip (Horizontal Scroll on Tiny Screens, Zero Vertical Growth) */}
+              <div
+                className="flex shrink-0 items-center gap-2 overflow-x-auto border-t-2 border-[#2A4684] bg-[#0F1E42] px-3 py-1.5 sm:px-4 sm:py-2"
+                onClickCapture={() => {
+                  clearAutoAdvanceTimer();
+                  if (isPlaying) {
+                    playbackTokenRef.current += 1;
+                    setIsPlaying(false);
+                  }
+                }}
+              >
+                <span className="shrink-0 text-[11.5px] font-black uppercase tracking-wide text-olympus-gold">
+                  Λέξεις:
+                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  {chapterWords.map((wordId) => {
+                    const discovered = discoveredSetForActiveFable.has(wordId);
+                    return (
+                      <span
+                        key={wordId}
+                        onClick={() => handleWordChipActivated(wordId)}
+                        className="inline-flex shrink-0"
+                      >
+                        <GreekWordChip
+                          audioId={wordId}
+                          dark
+                          className={`!px-2.5 !py-1 !text-[12.5px] ${
+                            discovered ? '!border-olympus-gold/80' : ''
+                          }`}
+                        />
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </section>
 
-          {/* Desktop Right Shelf (lg+ only, exact 4-row auto-fit — ZERO scrollbars!) */}
+          {/* Desktop Right Shelf (xl+ only, exact 4-row auto-fit — ZERO scrollbars!) */}
           <aside
             aria-label="More Aesop's Fables"
-            className="hidden h-full min-h-0 flex-col rounded-[26px] border-2 border-[#2A4684] bg-[#14254E] p-3.5 lg:col-span-4 lg:flex"
+            className="hidden h-full min-h-0 flex-col rounded-[26px] border-2 border-[#2A4684] bg-[#14254E] p-3.5 xl:col-span-4 xl:flex"
           >
             <div className="mb-2.5 flex shrink-0 items-center justify-between gap-2">
               <BilingualLabel
@@ -1631,78 +1989,80 @@ export function StoryTimeScreen() {
       </main>
 
       {/* Pinned Single-Row Bottom Audio Player Bar (Compact on Mobile & Desktop) */}
-      <footer className="relative z-30 shrink-0 border-t-2 border-[#2A4684] bg-[#0D1B3E]/95 px-2.5 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xs sm:px-3 sm:pt-2 md:px-5 md:pb-[calc(10px+env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex w-full max-w-[1344px] items-center gap-2.5 rounded-[18px] border-2 border-[#2A4684] bg-[#14254E] px-3 py-1.5 sm:gap-4 sm:px-4 sm:py-2">
-          <button
-            type="button"
-            onClick={handleTogglePlay}
-            aria-label={isPlaying ? 'Pause Greek narration' : 'Play Greek narration'}
-            className="myth-tactile myth-btn-gold flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-12 sm:w-12"
-          >
-            {isPlaying ? (
-              <Pause className="h-5 w-5 fill-current" />
-            ) : (
-              <Play className="ml-0.5 h-5 w-5 fill-current" />
-            )}
-          </button>
+      {!navHidden ? (
+        <footer className="relative z-30 shrink-0 border-t-2 border-[#2A4684] bg-[#0D1B3E]/95 px-2.5 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xs sm:px-3 sm:pt-2 md:px-5 md:pb-[calc(10px+env(safe-area-inset-bottom))]">
+          <div className="mx-auto flex w-full max-w-[1344px] items-center gap-2.5 rounded-[18px] border-2 border-[#2A4684] bg-[#14254E] px-3 py-1.5 sm:gap-4 sm:px-4 sm:py-2">
+            <button
+              type="button"
+              onClick={handleTogglePlay}
+              aria-label={isPlaying ? 'Pause Greek narration' : 'Play Greek narration'}
+              className="myth-tactile myth-btn-gold flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-12 sm:w-12"
+            >
+              {isPlaying ? (
+                <Pause className="h-5 w-5 fill-current" />
+              ) : (
+                <Play className="ml-0.5 h-5 w-5 fill-current" />
+              )}
+            </button>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2 text-[11.5px] font-extrabold text-moonlight-muted sm:text-[12.5px]">
-              <span className="truncate text-[#F8FAFC]">
-                Αφήγηση • {chapterBadgeText}
-              </span>
-              <span className="shrink-0 tabular-nums">
-                {formatClock(currentTime)} / {formatClock(duration)}
-              </span>
-            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2 text-[11.5px] font-extrabold text-moonlight-muted sm:text-[12.5px]">
+                <span className="truncate text-[#F8FAFC]">
+                  Αφήγηση • {chapterBadgeText}
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  {formatClock(displayTime)} / {formatClock(duration)}
+                </span>
+              </div>
 
-            <div className="relative mt-1 flex items-center sm:mt-1.5">
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#081229]">
-                <div
-                  className="h-full rounded-full bg-olympus-gold transition-[width] duration-150 ease-out"
-                  style={{ width: `${progressPercent}%` }}
+              <div className="relative mt-1 flex items-center sm:mt-1.5">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#081229]">
+                  <div
+                    className="h-full rounded-full bg-olympus-gold transition-[width] duration-75 ease-out"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={duration > 0 ? duration : 1}
+                  step={0.1}
+                  value={Math.min(displayTime, duration > 0 ? duration : 1)}
+                  onChange={(e) => handleSeek(Number(e.target.value))}
+                  disabled={duration <= 0}
+                  aria-label="Story playback progress"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
                 />
               </div>
-              <input
-                type="range"
-                min={0}
-                max={duration > 0 ? duration : 1}
-                step={0.1}
-                value={Math.min(currentTime, duration > 0 ? duration : 1)}
-                onChange={(e) => handleSeek(Number(e.target.value))}
-                disabled={duration <= 0}
-                aria-label="Story playback progress"
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
-              />
             </div>
+
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              aria-label={soundMuted ? 'Unmute Greek narration' : 'Mute Greek narration'}
+              className="myth-tactile myth-btn-night flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11"
+            >
+              {soundMuted ? (
+                <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" />
+              ) : (
+                <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" />
+              )}
+            </button>
+
+            <MythButton
+              variant="cobalt"
+              size="sm"
+              icon={<EyeOff className="h-4 w-4" />}
+              onClick={() => setScreenDimmed(true)}
+              aria-label="Screen Dim"
+              className="!min-h-[40px] shrink-0 !px-3 sm:!min-h-[44px] sm:!px-4"
+            >
+              <span className="hidden text-[13.5px] font-black sm:inline">Χαμηλό Φως • Dim</span>
+              <span className="text-[12.5px] font-black sm:hidden">Dim</span>
+            </MythButton>
           </div>
-
-          <button
-            type="button"
-            onClick={handleToggleMute}
-            aria-label={soundMuted ? 'Unmute Greek narration' : 'Mute Greek narration'}
-            className="myth-tactile myth-btn-night flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11"
-          >
-            {soundMuted ? (
-              <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" />
-            ) : (
-              <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" />
-            )}
-          </button>
-
-          <MythButton
-            variant="cobalt"
-            size="sm"
-            icon={<EyeOff className="h-4 w-4" />}
-            onClick={() => setScreenDimmed(true)}
-            aria-label="Screen Dim"
-            className="!min-h-[40px] shrink-0 !px-3 sm:!min-h-[44px] sm:!px-4"
-          >
-            <span className="hidden text-[13.5px] font-black sm:inline">Χαμηλό Φως • Dim</span>
-            <span className="text-[12.5px] font-black sm:hidden">Dim</span>
-          </MythButton>
-        </div>
-      </footer>
+        </footer>
+      ) : null}
 
       {/* Mobile & Tablet Fable Switcher Modal (Consistent Backdrop Blur) */}
       <MythModal

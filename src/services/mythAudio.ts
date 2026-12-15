@@ -115,6 +115,24 @@ export function getActiveAudioId(): GreekAudioId | null {
   return currentClipId;
 }
 
+/**
+ * Returns live high-precision audio playback position for 60fps word-by-word read-along tracking.
+ */
+export function getGreekAudioPlaybackPosition(): {
+  id: GreekAudioId;
+  currentTime: number;
+  duration: number;
+  paused: boolean;
+} | null {
+  if (!currentAudio || !currentClipId) return null;
+  return {
+    id: currentClipId,
+    currentTime: currentAudio.currentTime || 0,
+    duration: Number.isFinite(currentAudio.duration) ? currentAudio.duration : 0,
+    paused: currentAudio.paused,
+  };
+}
+
 export function playGreekAudio(
   id: GreekAudioId,
   options: PlayGreekAudioOptions = {},
