@@ -9,7 +9,7 @@ const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 describe('Greek MP3 Audio & Artwork Asset Integrity (Zero-TTS Contract)', () => {
   it('ensures every entry in GREEK_AUDIO_CATALOG maps to an existing non-empty .mp3 file', () => {
     const entries = Object.values(GREEK_AUDIO_CATALOG);
-    expect(entries.length).toBeGreaterThanOrEqual(50);
+    expect(entries.length).toBeGreaterThanOrEqual(63);
 
     for (const entry of entries) {
       expect(entry.src.endsWith('.mp3')).toBe(true);
@@ -20,7 +20,7 @@ describe('Greek MP3 Audio & Artwork Asset Integrity (Zero-TTS Contract)', () => 
     }
   });
 
-  it('ensures every fable audio ID, featured word ID, and cover image exists', () => {
+  it('ensures every fable audio ID, multi-chapter node graph, featured word ID, and cover image exists', () => {
     for (const fable of AESOP_FABLES) {
       expect(GREEK_AUDIO_CATALOG[fable.introAudioId]).toBeDefined();
       expect(GREEK_AUDIO_CATALOG[fable.moralAudioId]).toBeDefined();
@@ -32,6 +32,27 @@ describe('Greek MP3 Audio & Artwork Asset Integrity (Zero-TTS Contract)', () => 
       }
       const coverPath = path.join(PUBLIC_DIR, fable.imageSrc.replace(/^\//, ''));
       expect(fs.existsSync(coverPath), `Missing cover art: ${coverPath}`).toBe(true);
+
+      // Multi-chapter node graph integrity (intro -> branch -> finale -> moral)
+      expect(fable.nodes[fable.startNodeKey]).toBeDefined();
+      expect(fable.nodes.moral).toBeDefined();
+      expect(Object.keys(fable.nodes).length).toBeGreaterThanOrEqual(6);
+      for (const node of Object.values(fable.nodes)) {
+        expect(GREEK_AUDIO_CATALOG[node.audioId], `Missing audioId ${node.audioId}`).toBeDefined();
+        if (node.choices) {
+          for (const ch of node.choices) {
+            expect(fable.nodes[ch.nextNodeKey], `Broken choice target ${ch.nextNodeKey}`).toBeDefined();
+          }
+        }
+        if (node.nextNodeKey) {
+          expect(fable.nodes[node.nextNodeKey], `Broken nextNodeKey ${node.nextNodeKey}`).toBeDefined();
+        }
+        if (node.wordIds) {
+          for (const wid of node.wordIds) {
+            expect(GREEK_AUDIO_CATALOG[wid], `Missing node wordId ${wid}`).toBeDefined();
+          }
+        }
+      }
     }
   });
 

@@ -103,4 +103,43 @@ describe('usePlatformStore — Family, School Sync & Controlled Level Release', 
     usePlatformStore.getState().lockParentGate();
     expect(usePlatformStore.getState().parentGateUnlocked).toBe(false);
   });
+
+  it('records mini-game stars, unlocks souvenirs, and completes linked Odyssey levels', () => {
+    const before = usePlatformStore.getState().children.find((c) => c.id === 'child-nikos')!;
+    const beforeStars = before.starBalance;
+
+    usePlatformStore.getState().recordMiniGameResult('child-nikos', {
+      gameType: 'letter_builder',
+      levelId: 'level-3',
+      starsEarned: 3,
+      score: 95,
+      accuracy: 0.95,
+      timeSpentSecs: 42,
+      hintsUsed: 0,
+      attempts: 5,
+      souvenir: {
+        type: 'olympus_scroll',
+        labelEl: 'Πάπυρος Σοφίας',
+        labelEn: 'Scroll of Wisdom',
+      },
+    });
+
+    const after = usePlatformStore.getState().children.find((c) => c.id === 'child-nikos')!;
+    expect(after.starBalance).toBeGreaterThanOrEqual(beforeStars + 3);
+    expect(after.unlockedGifts).toContain('Scroll of Wisdom');
+    expect(after.completedLevelIds).toContain('level-3');
+  });
+
+  it('awards story completion stars when a child reaches Aesop moral', () => {
+    const beforeStars = usePlatformStore
+      .getState()
+      .children.find((c) => c.id === 'child-elena')!.starBalance;
+
+    usePlatformStore.getState().awardStoryCompletion('child-elena', 'tortoise-and-hare', 2);
+
+    const afterStars = usePlatformStore
+      .getState()
+      .children.find((c) => c.id === 'child-elena')!.starBalance;
+    expect(afterStars).toBe(beforeStars + 2);
+  });
 });

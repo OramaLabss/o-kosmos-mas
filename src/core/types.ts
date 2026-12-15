@@ -114,6 +114,30 @@ export interface FableChoice {
   outcomeText: string;
   outcomeTextEl: string;
   audioId: import('./greekAudioCatalog').GreekAudioId;
+  nextNodeKey?: string;
+}
+
+export interface StoryNodeChoice {
+  id: string;
+  label: string;
+  labelEl: string;
+  tone: 'gold' | 'cobalt';
+  nextNodeKey: string;
+}
+
+export interface StoryChapterNode {
+  nodeKey: string;
+  nodeType: 'intro' | 'choice_outcome' | 'moral';
+  chapterNumber: number; // 1..4
+  sortOrder: number;
+  textEl: string;
+  textEn: string;
+  promptEl?: string;
+  promptEn?: string;
+  audioId: import('./greekAudioCatalog').GreekAudioId;
+  wordIds?: import('./greekAudioCatalog').GreekAudioId[];
+  choices?: StoryNodeChoice[];
+  nextNodeKey?: string;
 }
 
 export interface AesopFable {
@@ -134,4 +158,35 @@ export interface AesopFable {
   moralAudioId: import('./greekAudioCatalog').GreekAudioId;
   featuredWordIds: import('./greekAudioCatalog').GreekAudioId[];
   choices: [FableChoice, FableChoice];
+  startNodeKey: string;
+  nodes: Record<string, StoryChapterNode>;
+}
+
+export interface VocabularyWord {
+  id: import('./greekAudioCatalog').GreekAudioId;
+  wordEl: string;
+  wordEn: string;
+  phonetic?: string;
+  category: 'ui' | 'word' | 'nature' | 'mythology' | 'home' | 'animals';
+  audioUrlEl: string;
+  imageUrl?: string | null;
+}
+
+export type MiniGameType = 'listen_match' | 'letter_builder' | 'agora_memory';
+
+export interface MiniGameResult {
+  gameType: MiniGameType;
+  levelId?: string;
+  islandId?: string;
+  starsEarned: number; // 1..3
+  score: number; // 0..100
+  accuracy: number; // 0..1
+  timeSpentSecs: number;
+  hintsUsed: number;
+  attempts: number;
+  souvenir?: {
+    type: string;
+    labelEl: string;
+    labelEn: string;
+  };
 }

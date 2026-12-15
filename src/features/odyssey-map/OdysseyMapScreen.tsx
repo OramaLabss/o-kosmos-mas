@@ -5,6 +5,7 @@ import {
   Calendar,
   Check,
   Compass,
+  Gamepad2,
   Gift,
   Lock,
   Play,
@@ -1351,6 +1352,32 @@ export function OdysseyMapScreen() {
                       </MythButton>
                     );
                   })}
+                </div>
+
+                {/* Launch Full 5-Round Greek Mini-Game for this Island Level */}
+                <div className="mt-4 border-t-2 border-aegean-border/60 pt-3">
+                  <MythButton
+                    variant="gold"
+                    size="portal"
+                    icon={<Gamepad2 className="h-5 w-5" />}
+                    onClick={() => {
+                      const gameByIndex = ['listen_match', 'letter_builder', 'agora_memory'] as const;
+                      const pickedGame =
+                        gameByIndex[(challengeLevel.levelIndex - 1) % gameByIndex.length];
+                      stopGreekAudio();
+                      setChallengeLevel(null);
+                      navigate(`/kid/games?game=${pickedGame}&level=${challengeLevel.id}`);
+                    }}
+                    className="w-full justify-center"
+                  >
+                    <BilingualLabel
+                      el="Παίξε Ολόκληρο Μίνι-Παιχνίδι"
+                      en="Play Full Greek Mini-Game Quest"
+                      primary="el"
+                      primaryClassName="text-[14.5px]"
+                      secondaryClassName="text-[11.5px] !text-aegean-navy/90"
+                    />
+                  </MythButton>
                 </div>
               </div>
             ) : (

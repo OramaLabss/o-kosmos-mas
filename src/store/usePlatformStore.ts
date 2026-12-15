@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { AESOP_FABLES, CURRICULUM_LEVELS } from '../core/levelRelease';
+import { DEFAULT_VOCABULARY_WORDS } from '../core/miniGamesEngine';
 import type {
   AesopFable,
   ChildProfile,
@@ -10,8 +11,10 @@ import type {
   GreekWearable,
   LaurelPointEvent,
   LaurelSkill,
+  MiniGameResult,
   MythicCompanion,
   ReleaseStatus,
+  VocabularyWord,
 } from '../core/types';
 import {
   createCloudChildProfile,
@@ -21,6 +24,7 @@ import {
   isUuid,
   linkCloudChildByClassCode,
   persistCloudLevelCompletion,
+  persistCloudMiniGameScore,
   postCloudClassStory,
   recordCloudLaurelAward,
   unlinkCloudChildFromClass,
@@ -232,6 +236,7 @@ export interface PlatformStoreState extends PersistedPlatformState {
   cloudSyncing: boolean;
   cloudLevels: CurriculumLevel[];
   cloudFables: AesopFable[];
+  cloudVocabularyWords: VocabularyWord[];
   cloudWordCount: number;
   hydratePublicCatalog: () => Promise<void>;
   setAuthSession: (user: AuthSessionSummary | null) => Promise<void>;
@@ -252,6 +257,8 @@ export interface PlatformStoreState extends PersistedPlatformState {
   linkChildToClassCode: (childId: string, rawCode: string) => { ok: boolean; error?: string };
   unlinkChildFromClass: (childId: string) => void;
   completeLevel: (childId: string, levelId: string, stars?: number) => void;
+  recordMiniGameResult: (childId: string, result: MiniGameResult) => void;
+  awardStoryCompletion: (childId: string, storyId: string, stars?: number) => void;
   setClassReleaseStatus: (levelId: string, status: ReleaseStatus, releaseAt?: string | null) => void;
   awardLaurelPoints: (studentId: string, skillName: LaurelSkill, points?: number, note?: string) => void;
   postClassStory: (message: string) => void;
@@ -286,7 +293,8 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
   cloudSyncing: false,
   cloudLevels: CURRICULUM_LEVELS,
   cloudFables: AESOP_FABLES,
-  cloudWordCount: 24,
+  cloudVocabularyWords: DEFAULT_VOCABULARY_WORDS,
+  cloudWordCount: DEFAULT_VOCABULARY_WORDS.length,
 
   hydratePublicCatalog: async () => {
     const bundle = await fetchSharedCatalog('ages_4_7');
@@ -295,7 +303,10 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
       cloudCatalogReady: true,
       cloudLevels: bundle.levels.length > 0 ? bundle.levels : CURRICULUM_LEVELS,
       cloudFables: bundle.fables.length > 0 ? bundle.fables : AESOP_FABLES,
-      cloudWordCount: bundle.wordCount > 0 ? bundle.wordCount : 24,
+      cloudVocabularyWords:
+        bundle.vocabularyWords.length > 0 ? bundle.vocabularyWords : DEFAULT_VOCABULARY_WORDS,
+      cloudWordCount:
+        bundle.wordCount > 0 ? bundle.wordCount : DEFAULT_VOCABULARY_WORDS.length,
     });
   },
 
@@ -508,6 +519,74 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
               labelEn: level.rewardGiftLabel,
             }
           : undefined,
+      });
+    }
+  },
+
+  recordMiniGameResult: (childId, result) => {
+    let updatedBalance = 0;
+    const starsToAdd = Math.max(1, Math.min(3, Math.round(result.starsEarned)));
+
+    set((state) => ({
+      children: state.children.map((c) => {
+        if (c.id !== childId) return c;
+        updatedBalance = c.starBalance + starsToAdd;
+        const nextGifts =
+          result.souvenir && !c.unlockedGifts.includes(result.souvenir.labelEn)
+            ? [...c.unlockedGifts, result.souvenir.labelEn]
+            : c.unlockedGifts;
+        return {
+          ...c,
+          starBalance: updatedBalance,
+          unlockedGifts: nextGifts,
+        };
+      }),
+    }));
+    persistState(snapshotPersisted(get()));
+
+    if (result.levelId) {
+      get().completeLevel(childId, result.levelId, starsToAdd);
+    }
+
+    if (get().authUser && isUuid(childId)) {
+      void persistCloudMiniGameScore({
+        childId,
+        result,
+        newStarBalance: updatedBalance,
+      });
+    }
+  },
+
+  awardStoryCompletion: (childId, storyId, stars = 2) => {
+    let updatedBalance = 0;
+    const safeStars = Math.max(1, Math.min(3, Math.round(stars)));
+    set((state) => ({
+      children: state.children.map((c) => {
+        if (c.id !== childId) return c;
+        updatedBalance = c.starBalance + safeStars;
+        return {
+          ...c,
+          starBalance: updatedBalance,
+        };
+      }),
+    }));
+    persistState(snapshotPersisted(get()));
+
+    if (get().authUser && isUuid(childId)) {
+      void persistCloudMiniGameScore({
+        childId,
+        result: {
+          gameType: 'listen_match',
+          islandId: 'story_time',
+          levelId: `story_${storyId}`,
+          starsEarned: safeStars,
+          score: 100,
+          accuracy: 1,
+          timeSpentSecs: 60,
+          hintsUsed: 0,
+          attempts: 1,
+        },
+        newStarBalance: updatedBalance,
       });
     }
   },

@@ -1,6 +1,8 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { CURRICULUM_LEVELS } from '../core/levelRelease';
+import { AESOP_FABLES, CURRICULUM_LEVELS } from '../core/levelRelease';
+import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../core/greekAudioCatalog';
+import { WORD_IMAGE_MAP } from '../core/miniGamesEngine';
 import type {
   AesopFable,
   ChildProfile,
@@ -14,10 +16,13 @@ import type {
   GreekWearable,
   LaurelPointEvent,
   LaurelSkill,
+  MiniGameResult,
   MythicCompanion,
   ReleaseStatus,
+  StoryChapterNode,
+  StoryNodeChoice,
+  VocabularyWord,
 } from '../core/types';
-import type { GreekAudioId } from '../core/greekAudioCatalog';
 
 /**
  * Mythiko Chorio EU Supabase Service (eu-west-3 Paris)
@@ -36,7 +41,20 @@ export function isUuid(val: string | null | undefined): val is string {
 export interface CloudCatalogBundle {
   levels: CurriculumLevel[];
   fables: AesopFable[];
+  vocabularyWords: VocabularyWord[];
   wordCount: number;
+}
+
+const AUDIO_URL_TO_ID = new Map<string, GreekAudioId>(
+  Object.values(GREEK_AUDIO_CATALOG).map((entry) => [entry.src, entry.id]),
+);
+
+function resolveAudioIdFromUrl(
+  url: string | null | undefined,
+  fallback: GreekAudioId,
+): GreekAudioId {
+  if (!url) return fallback;
+  return AUDIO_URL_TO_ID.get(url) ?? fallback;
 }
 
 export async function fetchSharedCatalog(
@@ -62,13 +80,14 @@ export async function fetchSharedCatalog(
       .order('created_at', { ascending: true }),
     supabase
       .from('story_nodes')
-      .select('story_id, node_key, text_el, text_en, prompt_el, prompt_en, choices')
-      .eq('node_key', 'intro'),
+      .select('story_id, node_key, node_type, sort_order, text_el, text_en, prompt_el, prompt_en, audio_url_el, choices')
+      .order('sort_order', { ascending: true }),
     supabase
       .from('vocabulary_words')
-      .select('id', { count: 'exact', head: true })
+      .select('id, word_el, word_en, phonetic, category, audio_url_el, image_url')
       .eq('is_published', true)
-      .eq('audience_tier', audienceTier),
+      .eq('audience_tier', audienceTier)
+      .order('id', { ascending: true }),
   ]);
 
   if (levelsRes.error || storiesRes.error || nodesRes.error) {
@@ -89,10 +108,15 @@ export async function fetchSharedCatalog(
     rewardGiftLabelEl: (row.reward_gift_label_el as string | null) ?? undefined,
   }));
 
-  const introByStory = new Map<string, Record<string, unknown>>();
+  const nodesByStory = new Map<string, Record<string, unknown>[]>();
   for (const node of nodesRes.data ?? []) {
-    introByStory.set(node.story_id as string, node as Record<string, unknown>);
+    const sid = node.story_id as string;
+    const list = nodesByStory.get(sid) ?? [];
+    list.push(node as Record<string, unknown>);
+    nodesByStory.set(sid, list);
   }
+
+  const fallbackFableById = new Map(AESOP_FABLES.map((f) => [f.id, f]));
 
   const introAudioMap: Record<string, { intro: GreekAudioId; moral: GreekAudioId; accent: string }> = {
     'tortoise-and-hare': {
@@ -119,17 +143,67 @@ export async function fetchSharedCatalog(
 
   const fables: AesopFable[] = (storiesRes.data ?? [])
     .map((story) => {
-      const intro = introByStory.get(story.id as string);
+      const sid = story.id as string;
+      const storyNodesRows = nodesByStory.get(sid) ?? [];
+      const intro = storyNodesRows.find((n) => n.node_key === 'intro');
       const rawChoices = (intro?.choices as FableChoice[] | undefined) ?? [];
       if (rawChoices.length < 2) return null;
-      const meta = introAudioMap[story.id as string] ?? {
+
+      const localFallback = fallbackFableById.get(sid);
+      const meta = introAudioMap[sid] ?? {
         intro: 'story_tortoise_intro' as GreekAudioId,
         moral: 'story_tortoise_moral' as GreekAudioId,
         accent: '#FBBF24',
       };
       const secs = Number(story.duration_seconds ?? 270);
+
+      const assembledNodes: Record<string, StoryChapterNode> = {};
+      for (const row of storyNodesRows) {
+        const key = row.node_key as string;
+        const nType = (row.node_type as StoryChapterNode['nodeType']) ?? 'choice_outcome';
+        const sortOrder = Number(row.sort_order ?? 1);
+        const chapterNumber =
+          nType === 'intro'
+            ? 1
+            : nType === 'moral'
+              ? 4
+              : key.startsWith('finale')
+                ? 3
+                : 2;
+        const fallbackNode = localFallback?.nodes[key];
+        const parsedChoices = ((row.choices as StoryNodeChoice[] | undefined) ?? []).filter(
+          (c) => Boolean(c && c.nextNodeKey),
+        );
+
+        assembledNodes[key] = {
+          nodeKey: key,
+          nodeType: nType,
+          chapterNumber,
+          sortOrder,
+          textEl: (row.text_el as string) ?? fallbackNode?.textEl ?? '',
+          textEn: (row.text_en as string) ?? fallbackNode?.textEn ?? '',
+          promptEl: (row.prompt_el as string | null) ?? fallbackNode?.promptEl,
+          promptEn: (row.prompt_en as string | null) ?? fallbackNode?.promptEn,
+          audioId: resolveAudioIdFromUrl(
+            row.audio_url_el as string | null,
+            fallbackNode?.audioId ?? (nType === 'moral' ? meta.moral : meta.intro),
+          ),
+          wordIds: fallbackNode?.wordIds,
+          choices: parsedChoices.length > 0 ? parsedChoices : fallbackNode?.choices,
+          nextNodeKey:
+            key.startsWith('finale')
+              ? 'moral'
+              : fallbackNode?.nextNodeKey,
+        };
+      }
+
+      const nodes =
+        Object.keys(assembledNodes).length >= 4
+          ? assembledNodes
+          : (localFallback?.nodes ?? assembledNodes);
+
       return {
-        id: story.id as string,
+        id: sid,
         title: story.title_en as string,
         titleEl: story.title_el as string,
         imageSrc: story.cover_image_url as string,
@@ -146,14 +220,32 @@ export async function fetchSharedCatalog(
         moralAudioId: meta.moral,
         featuredWordIds: ((story.featured_word_ids as string[] | null) ?? []) as GreekAudioId[],
         choices: [rawChoices[0], rawChoices[1]] as [FableChoice, FableChoice],
+        startNodeKey: 'intro',
+        nodes,
       };
     })
     .filter((f): f is AesopFable => f !== null);
 
+  const vocabularyWords: VocabularyWord[] = (wordsRes.data ?? [])
+    .filter((w) => typeof w.id === 'string' && w.id in GREEK_AUDIO_CATALOG)
+    .map((w) => {
+      const id = w.id as GreekAudioId;
+      return {
+        id,
+        wordEl: w.word_el as string,
+        wordEn: w.word_en as string,
+        phonetic: (w.phonetic as string | null) ?? undefined,
+        category: ((w.category as VocabularyWord['category']) ?? 'word'),
+        audioUrlEl: w.audio_url_el as string,
+        imageUrl: (w.image_url as string | null) ?? WORD_IMAGE_MAP[id] ?? null,
+      };
+    });
+
   return {
     levels,
     fables,
-    wordCount: wordsRes.count ?? 0,
+    vocabularyWords,
+    wordCount: vocabularyWords.length,
   };
 }
 
@@ -513,10 +605,71 @@ export async function persistCloudLevelCompletion(params: {
   return true;
 }
 
+export async function persistCloudMiniGameScore(params: {
+  childId: string;
+  result: MiniGameResult;
+  newStarBalance: number;
+}): Promise<boolean> {
+  if (!supabase || !isUuid(params.childId)) return false;
+
+  const nowIso = new Date().toISOString();
+  const { result } = params;
+  const islandId = result.islandId ?? 'agora_games';
+  const levelId = result.levelId ?? `mini_${result.gameType}`;
+
+  const ops: PromiseLike<unknown>[] = [
+    supabase.from('game_scores').insert({
+      child_id: params.childId,
+      game_type: result.gameType,
+      island_id: islandId,
+      level_id: levelId,
+      score: Math.max(0, Math.min(100, Math.round(result.score))),
+      accuracy: Math.max(0, Math.min(1, result.accuracy)),
+      time_spent_secs: Math.max(0, Math.round(result.timeSpentSecs)),
+      hints_used: Math.max(0, Math.round(result.hintsUsed)),
+      attempts: Math.max(1, Math.round(result.attempts)),
+      device_type:
+        typeof window !== 'undefined' && window.innerWidth < 768
+          ? 'phone'
+          : typeof window !== 'undefined' && window.innerWidth < 1024
+            ? 'tablet'
+            : 'desktop',
+      details: { starsEarned: result.starsEarned },
+      completed_at: nowIso,
+    }),
+    supabase
+      .from('child_profiles')
+      .update({
+        star_balance: params.newStarBalance,
+        last_active: nowIso,
+      })
+      .eq('id', params.childId),
+  ];
+
+  if (result.souvenir) {
+    ops.push(
+      supabase.from('child_souvenirs').upsert(
+        {
+          child_id: params.childId,
+          island_id: islandId,
+          souvenir_type: result.souvenir.type,
+          label_el: result.souvenir.labelEl,
+          label_en: result.souvenir.labelEn,
+        },
+        { onConflict: 'child_id,island_id,souvenir_type' },
+      ),
+    );
+  }
+
+  await Promise.all(ops);
+  return true;
+}
+
 export async function recordCloudStorySession(params: {
   childId?: string | null;
   userId?: string | null;
   storyId: string;
+  lastNodeKey?: string;
   lastChoice?: string | null;
   completed?: boolean;
   sleepTimerMinutes?: number | null;
@@ -530,7 +683,7 @@ export async function recordCloudStorySession(params: {
     child_id: validChild,
     user_id: validChild ? null : validUser,
     story_id: params.storyId,
-    last_node_key: params.completed ? 'moral' : 'choice_outcome',
+    last_node_key: params.lastNodeKey ?? (params.completed ? 'moral' : 'choice_outcome'),
     last_choice: params.lastChoice ?? null,
     completed: Boolean(params.completed),
     sleep_timer_minutes: params.sleepTimerMinutes ?? null,

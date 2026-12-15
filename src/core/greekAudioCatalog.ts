@@ -21,6 +21,10 @@ export type GreekAudioId =
   | 'ui_bravo'
   | 'ui_prospathise_xana'
   | 'ui_kleidomeno_daskala'
+  | 'ui_akouo_vrisko'
+  | 'ui_ftiaxe_lexi'
+  | 'ui_mnimi_agoras'
+  | 'ui_telos_paichnidiou'
   // Tappable Greek Vocabulary Words
   | 'word_delfini'
   | 'word_koukouvagia'
@@ -50,18 +54,26 @@ export type GreekAudioId =
   | 'story_tortoise_intro'
   | 'story_tortoise_choice_a'
   | 'story_tortoise_choice_b'
+  | 'story_tortoise_finale_a'
+  | 'story_tortoise_finale_b'
   | 'story_tortoise_moral'
   | 'story_lion_intro'
   | 'story_lion_choice_a'
   | 'story_lion_choice_b'
+  | 'story_lion_finale_a'
+  | 'story_lion_finale_b'
   | 'story_lion_moral'
   | 'story_fox_intro'
   | 'story_fox_choice_a'
   | 'story_fox_choice_b'
+  | 'story_fox_finale_a'
+  | 'story_fox_finale_b'
   | 'story_fox_moral'
   | 'story_ant_intro'
   | 'story_ant_choice_a'
   | 'story_ant_choice_b'
+  | 'story_ant_finale_a'
+  | 'story_ant_finale_b'
   | 'story_ant_moral';
 
 export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
@@ -156,6 +168,38 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
     en: 'Your teacher will unlock this island soon!',
     category: 'ui',
     sfx: 'lock',
+  },
+  ui_akouo_vrisko: {
+    id: 'ui_akouo_vrisko',
+    src: '/audio/el/ui/akouo_vrisko.mp3',
+    el: 'Ακούω & Βρίσκω',
+    en: 'Listen & Match',
+    category: 'ui',
+    sfx: 'pop',
+  },
+  ui_ftiaxe_lexi: {
+    id: 'ui_ftiaxe_lexi',
+    src: '/audio/el/ui/ftiaxe_lexi.mp3',
+    el: 'Φτιάξε τη Λέξη',
+    en: 'Greek Letter Builder',
+    category: 'ui',
+    sfx: 'pop',
+  },
+  ui_mnimi_agoras: {
+    id: 'ui_mnimi_agoras',
+    src: '/audio/el/ui/mnimi_agoras.mp3',
+    el: 'Μνήμη της Αγοράς',
+    en: 'Agora Memory Pairs',
+    category: 'ui',
+    sfx: 'pop',
+  },
+  ui_telos_paichnidiou: {
+    id: 'ui_telos_paichnidiou',
+    src: '/audio/el/ui/telos_paichnidiou.mp3',
+    el: 'Φανταστικά! Ολοκλήρωσες την αποστολή!',
+    en: 'Fantastic! You finished the quest!',
+    category: 'ui',
+    sfx: 'sparkle',
   },
 
   // Tappable Greek Vocabulary Words
@@ -394,8 +438,22 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
   story_tortoise_choice_b: {
     id: 'story_tortoise_choice_b',
     src: '/audio/el/stories/tortoise_choice_b.mp3',
-    el: 'Η χελώνα πήρε μια βαθιά ανάσα κάτω από την ασημένια ελιά και συνέχισε ήρεμα μέχρι τον τερματισμό.',
-    en: 'Tortoise took a deep breath beneath the silver olive tree, listened to night crickets, and walked calmly to the finish.',
+    el: 'Η χελώνα πήρε μια βαθιά ανάσα κάτω από την ασημένια ελιά και άκουσε τα τριζόνια της νύχτας.',
+    en: 'Tortoise took a deep breath beneath the silver olive tree and listened to the gentle night crickets.',
+    category: 'story',
+  },
+  story_tortoise_finale_a: {
+    id: 'story_tortoise_finale_a',
+    src: '/audio/el/stories/tortoise_finale_a.mp3',
+    el: 'Στο φωτεινό λιμάνι, όλα τα ζώα χειροκρότησαν τη χελώνα! Κι εκείνη μοιράστηκε δροσερό νερό με τον λαγό.',
+    en: 'At the lantern-lit harbor, everyone cheered for Tortoise! When Hare woke up, Tortoise shared cool water and a warm smile.',
+    category: 'story',
+  },
+  story_tortoise_finale_b: {
+    id: 'story_tortoise_finale_b',
+    src: '/audio/el/stories/tortoise_finale_b.mp3',
+    el: 'Η χελώνα έφτασε στον τερματισμό με ήρεμη καρδιά, και μαζί με τον λαγό κοίταξαν τα αστέρια του Αιγαίου.',
+    en: 'Tortoise reached the finish with a peaceful heart, and together with Hare watched the Aegean stars like true friends.',
     category: 'story',
   },
   story_tortoise_moral: {
@@ -427,6 +485,20 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
     en: 'Mouse whispered calmly so Lion stayed still, and together they untied the rope with kindness.',
     category: 'story',
   },
+  story_lion_finale_a: {
+    id: 'story_lion_finale_a',
+    src: '/audio/el/stories/lion_finale_a.mp3',
+    el: 'Το τελευταίο σχοινί άνοιξε! Το λιοντάρι ευχαρίστησε το ποντίκι και περπάτησαν μαζί ως το φεγγαρόλουστο χωριό.',
+    en: 'The final knot loosened! Lion gently thanked little Mouse and they walked together toward the moonlit village.',
+    category: 'story',
+  },
+  story_lion_finale_b: {
+    id: 'story_lion_finale_b',
+    src: '/audio/el/stories/lion_finale_b.mp3',
+    el: 'Το λιοντάρι σήκωσε το μικρό ποντίκι στον ώμο του για να δει όλη τη θάλασσα από ψηλά, σαν αχώριστοι φίλοι.',
+    en: 'Lion lifted little Mouse onto his shoulder to gaze over the sparkling Aegean Sea, becoming lifelong friends.',
+    category: 'story',
+  },
   story_lion_moral: {
     id: 'story_lion_moral',
     src: '/audio/el/stories/lion_moral.mp3',
@@ -452,8 +524,22 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
   story_fox_choice_b: {
     id: 'story_fox_choice_b',
     src: '/audio/el/stories/fox_choice_b.mp3',
-    el: 'Αντί να γκρινιάξει, η αλεπού εξερεύνησε τον κήπο και βρήκε ώριμα σταφύλια στο απαλό τριφύλλι.',
-    en: 'Instead of grumbling, Fox explored the garden wall and discovered sweet grapes resting in soft clover.',
+    el: 'Αντί να γκρινιάξει, η αλεπού εξερεύνησε ήρεμα τον πέτρινο τοίχο του κήπου.',
+    en: 'Instead of grumbling, Fox calmly explored the Cycladic stone garden wall.',
+    category: 'story',
+  },
+  story_fox_finale_a: {
+    id: 'story_fox_finale_a',
+    src: '/audio/el/stories/fox_finale_a.mp3',
+    el: 'Δίπλα στην παλιά ελιά, η αλεπού βρήκε ώριμα σύκα και τα μοιράστηκε με τη σοφή κουκουβάγια.',
+    en: 'Beside the ancient olive tree, Fox discovered sweet figs and shared them with Athena’s wise Owl under the moonlight.',
+    category: 'story',
+  },
+  story_fox_finale_b: {
+    id: 'story_fox_finale_b',
+    src: '/audio/el/stories/fox_finale_b.mp3',
+    el: 'Πάνω στο μαλακό τριφύλλι περίμενε ένα γλυκό τσαμπί σταφύλια! Η αλεπού χαμογέλασε χαρούμενη.',
+    en: 'Resting in soft clover waited a sweet bunch of ripe grapes! Fox smiled warmly for staying curious and patient.',
     category: 'story',
   },
   story_fox_moral: {
@@ -481,8 +567,22 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
   story_ant_choice_b: {
     id: 'story_ant_choice_b',
     src: '/audio/el/stories/ant_choice_b.mp3',
-    el: 'Ο τζίτζικας υποσχέθηκε να βοηθήσει το πρωί και έπαιξε μια απαλή μελωδία για όλο το λιβάδι.',
-    en: 'Grasshopper promised to help at sunrise and played a soothing Aegean melody that helped the meadow rest.',
+    el: 'Ο τζίτζικας υποσχέθηκε να βοηθήσει νωρίς το πρωί και κάθισε δίπλα στο μυρμήγκι με τη λύρα του.',
+    en: 'Grasshopper promised to help at sunrise and sat softly beside Ant with his little wooden lyre.',
+    category: 'story',
+  },
+  story_ant_finale_a: {
+    id: 'story_ant_finale_a',
+    src: '/audio/el/stories/ant_finale_a.mp3',
+    el: 'Μετά τη δουλειά, το μυρμήγκι έστρωσε ένα ζεστό τραπέζι και χειροκρότησε το πιο γλυκό νανούρισμα της λύρας!',
+    en: 'After helping out, Ant set a cozy lantern table and clapped along to the sweetest lullaby on the lyre!',
+    category: 'story',
+  },
+  story_ant_finale_b: {
+    id: 'story_ant_finale_b',
+    src: '/audio/el/stories/ant_finale_b.mp3',
+    el: 'Η απαλή μελωδία ταξίδεψε σε όλο το λιβάδι του Αιγαίου, κι οι δύο φίλοι αποκοιμήθηκαν ήρεμοι.',
+    en: 'The gentle Aegean melody drifted across the meadow, and both friends drifted peacefully to sleep awaiting sunrise.',
     category: 'story',
   },
   story_ant_moral: {
