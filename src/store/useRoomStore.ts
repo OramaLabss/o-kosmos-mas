@@ -45,9 +45,9 @@ const cloneRoomState = (state: RoomState): RoomState => ({
 
 export const INITIAL_ROOM_STATE: RoomState = {
   theme: 'cozy',
-  wallColor: '#f8fafc', // Sleek warm matte-white walls matching video home
-  floorColor: '#cbd5e1', // Large light-grey porcelain floor tiles matching video home
-  rugColor: '#fb7185', // Cheerful Play Corner rug in the family playroom zone
+  wallColor: '#F8FAFC', // Whitewashed Cycladic Villa walls
+  floorColor: '#D99B66', // Warm terracotta / honey Cycladic floor
+  rugColor: '#0B4F9C', // Aegean Cobalt play rug
   interactables: {
     blindsOpen: true,
     ovenOn: false,
@@ -59,15 +59,14 @@ export const INITIAL_ROOM_STATE: RoomState = {
   },
   character: {
     position: [-1.5, 0, -1.2],
-    hat: 'dino_hood',
-    outfitColor: '#38bdf8',
+    hat: 'wizard_hat', // Golden Olive-Laurel Wreath
+    outfitColor: '#0B4F9C', // Aegean Cobalt tunic
   },
   props: [
-    { id: 'sofa-family', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#64748b' },
-    { id: 'dino-play', type: 'dinosaur', position: [2.1, 0, -1.8], rotation: 0.45, color: '#10b981' },
-    { id: 'beanbag-play', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.6, color: '#a855f7' },
-    { id: 'chest-play', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#ef4444' },
-    { id: 'plant-dining', type: 'plant', position: [7.8, 0, -6.8], rotation: 0.4, color: '#22c55e' },
+    { id: 'sofa-family', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#0B4F9C' },
+    { id: 'plant-dining', type: 'plant', position: [7.8, 0, -6.8], rotation: 0.4, color: '#166534' },
+    { id: 'beanbag-play', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.6, color: '#1D74D2' },
+    { id: 'chest-play', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#D97706' },
   ],
 };
 
@@ -80,62 +79,65 @@ const THEME_PRESETS: Record<
   }
 > = {
   cozy: {
-    wallColor: '#f8fafc',
-    floorColor: '#cbd5e1',
-    rugColor: '#fb7185',
-    hat: 'pirate_hat',
-    outfitColor: '#38bdf8',
+    // Κυκλάδες (Cycladic Villa)
+    wallColor: '#F8FAFC',
+    floorColor: '#D99B66',
+    rugColor: '#0B4F9C',
+    hat: 'wizard_hat',
+    outfitColor: '#0B4F9C',
     blindsOpen: true,
     props: [
-      { id: 'sofa-cozy', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#64748b' },
-      { id: 'plant-cozy', type: 'plant', position: [7.8, 0, -6.8], rotation: 0.4, color: '#22c55e' },
-      { id: 'beanbag-cozy', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.6, color: '#f43f5e' },
-      { id: 'chest-cozy', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#eab308' },
+      { id: 'sofa-cozy', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#0B4F9C' },
+      { id: 'plant-cozy', type: 'plant', position: [7.8, 0, -6.8], rotation: 0.4, color: '#166534' },
+      { id: 'beanbag-cozy', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.6, color: '#1D74D2' },
+      { id: 'chest-cozy', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#D97706' },
     ],
   },
   space: {
-    wallColor: '#818cf8',
-    floorColor: '#94a3b8',
-    rugColor: '#38bdf8',
+    // Νύχτα Αιγαίου (Starry Aegean)
+    wallColor: '#162B54',
+    floorColor: '#2A406E',
+    rugColor: '#FBBF24',
     hat: 'space_helmet',
-    outfitColor: '#f8fafc',
+    outfitColor: '#38BDF8',
     blindsOpen: false,
     props: [
-      { id: 'disco-space', type: 'disco_ball', position: [3.6, 3.45, -0.6], rotation: 0, color: '#e0f2fe' },
-      { id: 'sofa-space', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#6366f1' },
-      { id: 'beanbag-space', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.6, color: '#22d3ee' },
-      { id: 'chest-space', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#3b82f6' },
+      { id: 'disco-space', type: 'disco_ball', position: [3.6, 3.45, -0.6], rotation: 0, color: '#FDE68A' },
+      { id: 'sofa-space', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#1D74D2' },
+      { id: 'beanbag-space', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.6, color: '#38BDF8' },
+      { id: 'chest-space', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#FBBF24' },
     ],
   },
   dino: {
-    wallColor: '#dcfce7',
-    floorColor: '#cbd5e1',
-    rugColor: '#facc15',
+    // Ελαιώνας (Olive Grove)
+    wallColor: '#ECFDF5',
+    floorColor: '#B58A52',
+    rugColor: '#166534',
     hat: 'dino_hood',
-    outfitColor: '#fb923c',
+    outfitColor: '#166534',
     blindsOpen: true,
     props: [
-      { id: 'dino-main', type: 'dinosaur', position: [2.1, 0, -1.8], rotation: 0.45, color: '#10b981' },
-      { id: 'sofa-dino', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#4d7c0f' },
-      { id: 'plant-dino-1', type: 'plant', position: [7.8, 0, -6.8], rotation: 0.3, color: '#16a34a' },
-      { id: 'plant-dino-2', type: 'plant', position: [-0.8, 0, 6.6], rotation: 1.1, color: '#15803d' },
-      { id: 'beanbag-dino', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.5, color: '#84cc16' },
-      { id: 'chest-dino', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#ca8a04' },
+      { id: 'sofa-dino', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#166534' },
+      { id: 'plant-dino-1', type: 'plant', position: [7.8, 0, -6.8], rotation: 0.3, color: '#166534' },
+      { id: 'plant-dino-2', type: 'plant', position: [-0.8, 0, 6.6], rotation: 1.1, color: '#15803D' },
+      { id: 'beanbag-dino', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.5, color: '#65A30D' },
+      { id: 'chest-dino', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#B45309' },
     ],
   },
   disco: {
-    wallColor: '#f5d0fe',
-    floorColor: '#c4b5fd',
-    rugColor: '#ec4899',
-    hat: 'wizard_hat',
-    outfitColor: '#c084fc',
-    blindsOpen: false,
+    // Όλυμπος (Olympus Gold)
+    wallColor: '#FFFBEB',
+    floorColor: '#E7C08A',
+    rugColor: '#FBBF24',
+    hat: 'pirate_hat',
+    outfitColor: '#D97706',
+    blindsOpen: true,
     props: [
-      { id: 'disco-party', type: 'disco_ball', position: [3.6, 3.45, -0.6], rotation: 0, color: '#fdf4ff' },
-      { id: 'sofa-party', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#ec4899' },
-      { id: 'beanbag-party', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.6, color: '#fde047' },
-      { id: 'dino-party', type: 'dinosaur', position: [2.1, 0, -1.8], rotation: 0.5, color: '#a855f7' },
-      { id: 'chest-party', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#06b6d4' },
+      { id: 'disco-party', type: 'disco_ball', position: [3.6, 3.45, -0.6], rotation: 0, color: '#FBBF24' },
+      { id: 'sofa-party', type: 'sofa', position: [4.8, 0, 0.95], rotation: Math.PI, color: '#D97706' },
+      { id: 'beanbag-party', type: 'beanbag', position: [6.4, 0, -2.3], rotation: -0.6, color: '#FBBF24' },
+      { id: 'plant-party', type: 'plant', position: [7.8, 0, -6.8], rotation: 0.5, color: '#166534' },
+      { id: 'chest-party', type: 'toy_chest', position: [6.8, 0, -4.4], rotation: -Math.PI / 2, color: '#B45309' },
     ],
   },
 };
@@ -185,6 +187,7 @@ export interface RoomStore {
   submitVoiceCommand: (transcript: string) => Promise<boolean>;
   setOnPlayCorner: (onRug: boolean) => void;
   hydrateFromCloud: (userId: string, email: string | null) => Promise<void>;
+  loadRoomForChild: (childId: string, authEmail: string | null) => Promise<void>;
   clearAuthSession: () => void;
   setSyncStatus: (status: RoomSyncStatus) => void;
   toggleSoundMuted: () => void;
@@ -327,7 +330,7 @@ export const useRoomStore = create<RoomStore>((set, get) => {
         text.includes('spider')
       ) {
         get().applyTheme('dino');
-        set({ lastSpokenAction: '🦕 Cute Dino Buddy!' });
+        set({ lastSpokenAction: '🌿 Ελαιώνας • Peaceful Olive Grove!' });
         return true;
       }
       if (
@@ -336,8 +339,8 @@ export const useRoomStore = create<RoomStore>((set, get) => {
         text.includes('haunted') ||
         text.includes('dark')
       ) {
-        get().applyTheme('disco');
-        set({ lastSpokenAction: '🧙 Friendly Magic Sparkles!' });
+        get().applyTheme('space');
+        set({ lastSpokenAction: '🌙 Νύχτα Αιγαίου • Starry Aegean!' });
         return true;
       }
       if (text.includes('shark') || text.includes('battle') || text.includes('sword')) {
@@ -345,13 +348,13 @@ export const useRoomStore = create<RoomStore>((set, get) => {
         set((state) => ({
           currentState: {
             ...state.currentState,
-            wallColor: '#bae6fd',
+            wallColor: '#E6F4FE',
             character: {
               ...state.currentState.character,
-              hat: 'pirate_hat',
+              hat: 'dino_hood',
             },
           },
-          lastSpokenAction: '🏴‍☠️ Friendly Treasure Hunt!',
+          lastSpokenAction: '⚓ Ναύτης Αιγαίου • Aegean Voyage!',
         }));
         return true;
       }
@@ -363,36 +366,60 @@ export const useRoomStore = create<RoomStore>((set, get) => {
             ...history,
             currentState: {
               ...state.currentState,
-              wallColor: '#fed7aa',
+              wallColor: '#FFFBEB',
               interactables: {
                 ...state.currentState.interactables,
                 ovenOn: true,
               },
             },
-            lastSpokenAction: '🍪 Warm Cozy Oven!',
+            lastSpokenAction: '☀️ Ζεστή Κουζίνα • Warm Kitchen!',
           };
         });
         return true;
       }
 
-      if (text.includes('space room') || text.includes('outer space')) {
+      if (
+        text.includes('space room') ||
+        text.includes('outer space') ||
+        text.includes('aegean') ||
+        text.includes('starry') ||
+        text.includes('αιγαίο') ||
+        text.includes('νύχτα')
+      ) {
         get().applyTheme('space');
-        set({ lastSpokenAction: '🚀 Space Room!' });
+        set({ lastSpokenAction: '🌙 Νύχτα Αιγαίου • Starry Aegean!' });
         return true;
       }
-      if (text.includes('jungle') || text.includes('dino room')) {
+      if (
+        text.includes('jungle') ||
+        text.includes('dino room') ||
+        text.includes('olive') ||
+        text.includes('grove') ||
+        text.includes('ελαιώνας')
+      ) {
         get().applyTheme('dino');
-        set({ lastSpokenAction: '🦕 Dino Room!' });
+        set({ lastSpokenAction: '🌿 Ελαιώνας • Olive Grove!' });
         return true;
       }
-      if (text.includes('party') || text.includes('dance')) {
+      if (
+        text.includes('party') ||
+        text.includes('dance') ||
+        text.includes('olympus') ||
+        text.includes('gold') ||
+        text.includes('όλυμπος')
+      ) {
         get().applyTheme('disco');
-        set({ lastSpokenAction: '🪩 Disco Party!' });
+        set({ lastSpokenAction: '☀️ Όλυμπος • Olympus Gold!' });
         return true;
       }
-      if (text.includes('cozy')) {
+      if (
+        text.includes('cozy') ||
+        text.includes('cycladic') ||
+        text.includes('villa') ||
+        text.includes('κυκλάδες')
+      ) {
         get().applyTheme('cozy');
-        set({ lastSpokenAction: '🧸 Cozy Room!' });
+        set({ lastSpokenAction: '🏛️ Κυκλάδες • Cycladic Villa!' });
         return true;
       }
 
@@ -420,26 +447,47 @@ export const useRoomStore = create<RoomStore>((set, get) => {
 
       if (text.includes('no hat') || text.includes('take off') || text.includes('remove hat')) {
         next.character.hat = null;
-        summaryParts.push('🙂 Hat off');
-        matched = true;
-      } else if (text.includes('space') || text.includes('helmet') || text.includes('astronaut')) {
-        next.character.hat = 'space_helmet';
-        summaryParts.push('👩‍🚀 Space Helmet');
-        matched = true;
-      } else if (text.includes('wizard') || text.includes('magic')) {
-        next.character.hat = 'wizard_hat';
-        summaryParts.push('🧙 Wizard Hat');
-        matched = true;
-      } else if (text.includes('pirate')) {
-        next.character.hat = 'pirate_hat';
-        summaryParts.push('🏴‍☠️ Pirate Hat');
+        summaryParts.push('🙂 Χωρίς καπέλο');
         matched = true;
       } else if (
-        text.includes('dino') &&
-        (text.includes('hat') || text.includes('hood') || !text.includes('dinosaur'))
+        text.includes('hermes') ||
+        text.includes('wing') ||
+        text.includes('ερμής') ||
+        text.includes('space') ||
+        text.includes('helmet') ||
+        text.includes('astronaut')
+      ) {
+        next.character.hat = 'space_helmet';
+        summaryParts.push('🪽 Ερμής • Hermes Cap');
+        matched = true;
+      } else if (
+        text.includes('laurel') ||
+        text.includes('wreath') ||
+        text.includes('στεφάνι') ||
+        text.includes('wizard') ||
+        text.includes('magic')
+      ) {
+        next.character.hat = 'wizard_hat';
+        summaryParts.push('🌿 Στεφάνι • Laurel Wreath');
+        matched = true;
+      } else if (
+        text.includes('sun') ||
+        text.includes('helios') ||
+        text.includes('crown') ||
+        text.includes('ήλιος') ||
+        text.includes('pirate')
+      ) {
+        next.character.hat = 'pirate_hat';
+        summaryParts.push('☀️ Ήλιος • Helios Crown');
+        matched = true;
+      } else if (
+        text.includes('sailor') ||
+        text.includes('anchor') ||
+        text.includes('ναύτης') ||
+        (text.includes('dino') && (text.includes('hat') || text.includes('hood') || !text.includes('dinosaur')))
       ) {
         next.character.hat = 'dino_hood';
-        summaryParts.push('🦖 Dino Hood');
+        summaryParts.push('⚓ Ναύτης • Aegean Sailor');
         matched = true;
       }
 
@@ -560,9 +608,9 @@ export const useRoomStore = create<RoomStore>((set, get) => {
 
     hydrateFromCloud: async (userId, email) => {
       set({ authUserId: userId, authEmail: email, syncStatus: 'syncing' });
-      const cloudState = await loadCloudRoomState(userId, get().currentState);
+      const cloudState = await loadCloudRoomState(userId, INITIAL_ROOM_STATE);
       if (cloudState) {
-        saveLocalRoomState(cloudState);
+        saveLocalRoomState(cloudState, userId);
         set({
           currentState: cloudState,
           previousState: null,
@@ -571,7 +619,28 @@ export const useRoomStore = create<RoomStore>((set, get) => {
         });
       } else {
         const saved = await saveCloudRoomState(userId, get().currentState);
-        set({ syncStatus: saved ? 'synced' : 'error' });
+        set({ syncStatus: saved ? 'synced' : 'local' });
+      }
+    },
+
+    loadRoomForChild: async (childId, authEmail) => {
+      const localChildRoom = loadLocalRoomState(INITIAL_ROOM_STATE, childId) ?? cloneRoomState(INITIAL_ROOM_STATE);
+      set({
+        currentState: localChildRoom,
+        previousState: null,
+        undoStack: [],
+        authUserId: authEmail ? childId : null,
+        authEmail,
+        syncStatus: authEmail ? 'syncing' : 'local',
+      });
+      if (!authEmail) return;
+      const cloudState = await loadCloudRoomState(childId, localChildRoom);
+      if (cloudState) {
+        saveLocalRoomState(cloudState, childId);
+        set({ currentState: cloudState, syncStatus: 'synced' });
+      } else {
+        const saved = await saveCloudRoomState(childId, localChildRoom);
+        set({ syncStatus: saved ? 'synced' : 'local' });
       }
     },
 
@@ -607,7 +676,7 @@ export const useRoomStore = create<RoomStore>((set, get) => {
           currentState: restored,
           undoStack: nextStack,
           previousState: nextStack.length > 0 ? nextStack[nextStack.length - 1] : null,
-          lastSpokenAction: '↩️ Undone!',
+          lastSpokenAction: '↩️ Αναίρεση • Undone!',
         };
       });
     },

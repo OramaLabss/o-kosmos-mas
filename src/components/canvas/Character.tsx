@@ -17,134 +17,181 @@ const PLAY_CORNER_ENTER_RADIUS = 1.48;
 const PLAY_CORNER_EXIT_RADIUS = 1.62;
 
 function ProceduralHatMesh({ hat }: { hat: HatType }) {
+  // 'space_helmet' slot -> Winged Hermes Explorer Cap (bronze-gold dome + crisp white wings)
   if (hat === 'space_helmet') {
     return (
-      <group position={[0, -0.18, 0]}>
-        <mesh position={[0, -0.14, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-          <torusGeometry args={[0.28, 0.055, 10, 20]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.3} metalness={0.2} />
+      <group position={[0, -0.1, 0]}>
+        {/* Rounded bronze-gold helmet dome */}
+        <mesh position={[0, -0.02, 0]} castShadow>
+          <sphereGeometry args={[0.275, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
+          <meshStandardMaterial color="#D97706" roughness={0.28} metalness={0.55} />
         </mesh>
-        <mesh position={[0, 0.05, 0]}>
-          <sphereGeometry args={[0.37, 20, 20]} />
-          <meshStandardMaterial
-            color="#bae6fd"
-            transparent
-            opacity={0.42}
-            roughness={0.08}
-            metalness={0.15}
-          />
+        {/* Polished golden brow band */}
+        <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <torusGeometry args={[0.272, 0.024, 10, 24]} />
+          <meshStandardMaterial color="#FBBF24" roughness={0.22} metalness={0.65} />
         </mesh>
-        <mesh position={[-0.36, 0.04, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.08, 0.08, 0.06, 10]} />
-          <meshStandardMaterial color="#38bdf8" roughness={0.3} />
+        {/* Top crest ridge */}
+        <mesh position={[0, 0.24, -0.02]} rotation={[-0.25, 0, 0]} castShadow>
+          <boxGeometry args={[0.045, 0.08, 0.22]} />
+          <meshStandardMaterial color="#FDE68A" roughness={0.25} metalness={0.55} />
         </mesh>
-        <mesh position={[0.36, 0.04, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.08, 0.08, 0.06, 10]} />
-          <meshStandardMaterial color="#38bdf8" roughness={0.3} />
-        </mesh>
-        <mesh position={[0, 0.46, 0]}>
-          <cylinderGeometry args={[0.018, 0.018, 0.16, 8]} />
-          <meshStandardMaterial color="#cbd5e1" />
-        </mesh>
-        <mesh position={[0, 0.56, 0]}>
-          <sphereGeometry args={[0.05, 10, 10]} />
-          <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={0.9} />
-        </mesh>
+        {/* Cute sculpted white wings on both sides */}
+        {([-1, 1] as const).map((side) => (
+          <group key={side} position={[side * 0.27, 0.04, -0.02]} rotation={[0, side * -0.25, side * -0.22]}>
+            {/* Golden wing medallion */}
+            <mesh position={[0, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.045, 0.045, 0.03, 12]} />
+              <meshStandardMaterial color="#FBBF24" roughness={0.25} metalness={0.6} />
+            </mesh>
+            {/* Primary upper wing feather */}
+            <mesh position={[side * 0.11, 0.09, -0.04]} rotation={[0.15, 0, side * -0.45]} castShadow>
+              <boxGeometry args={[0.22, 0.075, 0.028]} />
+              <meshStandardMaterial color="#FFFFFF" roughness={0.32} />
+            </mesh>
+            {/* Middle wing feather */}
+            <mesh position={[side * 0.09, 0.025, -0.05]} rotation={[0.15, 0, side * -0.28]} castShadow>
+              <boxGeometry args={[0.17, 0.06, 0.026]} />
+              <meshStandardMaterial color="#F8FAFC" roughness={0.35} />
+            </mesh>
+            {/* Lower wing feather */}
+            <mesh position={[side * 0.06, -0.03, -0.06]} rotation={[0.15, 0, side * -0.12]} castShadow>
+              <boxGeometry args={[0.12, 0.048, 0.024]} />
+              <meshStandardMaterial color="#E2E8F0" roughness={0.38} />
+            </mesh>
+          </group>
+        ))}
       </group>
     );
   }
 
+  // 'wizard_hat' slot -> Golden Olive-Laurel Wreath
   if (hat === 'wizard_hat') {
+    const leafAngles = [-1.2, -0.82, -0.44, -0.08, 0.08, 0.44, 0.82, 1.2];
     return (
-      <group position={[0, 0.04, 0]}>
-        <mesh position={[0, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.46, 0.48, 0.04, 18]} />
-          <meshStandardMaterial color="#4338ca" roughness={0.5} />
+      <group position={[0, -0.07, 0]} rotation={[-0.14, 0, 0]}>
+        {/* Golden torus crown */}
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <torusGeometry args={[0.265, 0.024, 12, 28]} />
+          <meshStandardMaterial color="#FBBF24" roughness={0.24} metalness={0.65} />
         </mesh>
-        <mesh position={[0, 0.06, 0]}>
-          <cylinderGeometry args={[0.25, 0.27, 0.08, 16]} />
-          <meshStandardMaterial color="#facc15" roughness={0.35} metalness={0.3} />
+        {/* Front golden olive-crest clasp */}
+        <mesh position={[0, 0.015, 0.27]} castShadow>
+          <octahedronGeometry args={[0.042, 0]} />
+          <meshStandardMaterial color="#FDE047" roughness={0.2} metalness={0.6} emissive="#F59E0B" emissiveIntensity={0.2} />
         </mesh>
-        <mesh position={[0, 0.36, -0.03]} rotation={[-0.12, 0, 0.06]} castShadow>
-          <coneGeometry args={[0.25, 0.65, 14]} />
-          <meshStandardMaterial color="#4f46e5" roughness={0.5} flatShading />
-        </mesh>
-        <mesh position={[0, 0.12, 0.24]}>
-          <octahedronGeometry args={[0.055, 0]} />
-          <meshStandardMaterial color="#fde047" emissive="#eab308" emissiveIntensity={0.4} />
-        </mesh>
+        {/* Sculpted olive leaves around both sides of the wreath */}
+        {leafAngles.map((angle, idx) => {
+          const side = angle < 0 ? -1 : 1;
+          const absAngle = Math.abs(angle);
+          const x = Math.sin(angle) * 0.275;
+          const z = Math.cos(angle) * 0.275;
+          const y = 0.025 + absAngle * 0.035;
+          return (
+            <group key={idx} position={[x, y, z]} rotation={[0.25, angle, side * 0.48]}>
+              <mesh scale={[0.55, 1.45, 0.35]} castShadow>
+                <sphereGeometry args={[0.042, 10, 8]} />
+                <meshStandardMaterial color={idx % 2 === 0 ? '#166534' : '#4D7C0F'} roughness={0.42} />
+              </mesh>
+              {idx % 2 === 0 && (
+                <mesh position={[0, -0.02, 0.015]}>
+                  <sphereGeometry args={[0.018, 8, 8]} />
+                  <meshStandardMaterial color="#FBBF24" roughness={0.25} metalness={0.5} />
+                </mesh>
+              )}
+            </group>
+          );
+        })}
       </group>
     );
   }
 
+  // 'pirate_hat' slot -> Helios Sun Crown (radiant golden crown band with triangular sunbeams)
   if (hat === 'pirate_hat') {
+    const beamCount = 8;
     return (
-      <group position={[0, 0.05, 0]}>
-        <mesh position={[0, 0.04, 0]} castShadow>
-          <cylinderGeometry args={[0.25, 0.27, 0.16, 14]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.65} />
+      <group position={[0, -0.06, 0]}>
+        {/* Radiant golden crown band */}
+        <mesh position={[0, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.265, 0.255, 0.085, 24, 1, true]} />
+          <meshStandardMaterial color="#FBBF24" roughness={0.22} metalness={0.65} side={THREE.DoubleSide} />
         </mesh>
-        <mesh position={[0, 0.08, 0.14]} rotation={[0.22, 0, 0]} castShadow>
-          <boxGeometry args={[0.68, 0.22, 0.06]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.6} />
+        {/* Top rim */}
+        <mesh position={[0, 0.04, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.265, 0.018, 10, 24]} />
+          <meshStandardMaterial color="#FDE047" roughness={0.2} metalness={0.65} />
         </mesh>
-        <mesh position={[0, 0.07, -0.14]} rotation={[-0.2, 0, 0]} castShadow>
-          <boxGeometry args={[0.62, 0.2, 0.06]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.6} />
+        {/* Front solar gem */}
+        <mesh position={[0, 0.0, 0.272]}>
+          <sphereGeometry args={[0.038, 12, 12]} />
+          <meshStandardMaterial color="#F59E0B" emissive="#FBBF24" emissiveIntensity={0.45} roughness={0.2} />
         </mesh>
-        <mesh position={[0, 0.19, 0.16]} rotation={[0.22, 0, 0]}>
-          <boxGeometry args={[0.69, 0.035, 0.07]} />
-          <meshStandardMaterial color="#facc15" roughness={0.35} />
-        </mesh>
-        <mesh position={[0, 0.09, 0.18]}>
-          <cylinderGeometry args={[0.065, 0.065, 0.03, 12]} />
-          <meshStandardMaterial color="#fde047" metalness={0.4} roughness={0.3} />
-        </mesh>
-        <mesh position={[0.24, 0.26, 0.05]} rotation={[0.1, 0, -0.45]} castShadow>
-          <coneGeometry args={[0.07, 0.3, 8]} />
-          <meshStandardMaterial color="#ef4444" roughness={0.45} />
-        </mesh>
+        {/* Triangular sunbeams radiating around the crown */}
+        {Array.from({ length: beamCount }).map((_, idx) => {
+          const theta = (idx / beamCount) * Math.PI * 2;
+          const r = 0.265;
+          const x = Math.sin(theta) * r;
+          const z = Math.cos(theta) * r;
+          const isMain = idx % 2 === 0;
+          return (
+            <group key={idx} position={[x, 0.04, z]} rotation={[0, theta, 0]}>
+              <mesh position={[0, isMain ? 0.09 : 0.065, 0]} rotation={[0.28, 0, 0]} castShadow>
+                <coneGeometry args={[isMain ? 0.046 : 0.036, isMain ? 0.19 : 0.14, 4]} />
+                <meshStandardMaterial
+                  color={isMain ? '#FDE047' : '#FBBF24'}
+                  emissive="#F59E0B"
+                  emissiveIntensity={0.25}
+                  roughness={0.25}
+                  metalness={0.45}
+                />
+              </mesh>
+            </group>
+          );
+        })}
       </group>
     );
   }
 
+  // 'dino_hood' slot -> Aegean Sailor Cap (crisp white & Greek cobalt blue cap with gold anchor trim)
   return (
-    <group position={[0, -0.12, 0]}>
-      <mesh position={[0, 0.1, -0.03]} castShadow>
-        <sphereGeometry args={[0.31, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.68]} />
-        <meshStandardMaterial color="#10b981" roughness={0.5} />
+    <group position={[0, -0.07, 0]}>
+      {/* Crisp white rounded sailor crown */}
+      <mesh position={[0, 0.07, 0]} castShadow>
+        <cylinderGeometry args={[0.285, 0.265, 0.12, 22]} />
+        <meshStandardMaterial color="#FFFFFF" roughness={0.35} />
       </mesh>
-      <mesh position={[0, 0.22, 0.18]} castShadow>
-        <boxGeometry args={[0.38, 0.15, 0.26]} />
-        <meshStandardMaterial color="#10b981" roughness={0.5} />
+      <mesh position={[0, 0.13, 0]} castShadow>
+        <sphereGeometry args={[0.285, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.35]} />
+        <meshStandardMaterial color="#F8FAFC" roughness={0.35} />
       </mesh>
-      <mesh position={[-0.12, 0.32, 0.22]}>
-        <sphereGeometry args={[0.05, 8, 8]} />
-        <meshStandardMaterial color="#ffffff" />
+      {/* Greek Aegean Cobalt blue band */}
+      <mesh position={[0, 0.01, 0]} castShadow>
+        <cylinderGeometry args={[0.268, 0.268, 0.055, 22]} />
+        <meshStandardMaterial color="#0B4F9C" roughness={0.35} />
       </mesh>
-      <mesh position={[0.12, 0.32, 0.22]}>
-        <sphereGeometry args={[0.05, 8, 8]} />
-        <meshStandardMaterial color="#ffffff" />
+      {/* Aegean Cobalt sailor visor/brim */}
+      <mesh position={[0, -0.015, 0.22]} rotation={[0.18, 0, 0]} scale={[1.15, 0.22, 0.85]} castShadow>
+        <cylinderGeometry args={[0.23, 0.24, 0.08, 18, 1, false, -Math.PI * 0.5, Math.PI]} />
+        <meshStandardMaterial color="#0B4F9C" roughness={0.3} />
       </mesh>
-      <mesh position={[-0.12, 0.33, 0.26]}>
-        <sphereGeometry args={[0.025, 8, 8]} />
-        <meshStandardMaterial color="#0f172a" />
-      </mesh>
-      <mesh position={[0.12, 0.33, 0.26]}>
-        <sphereGeometry args={[0.025, 8, 8]} />
-        <meshStandardMaterial color="#0f172a" />
-      </mesh>
-      {[
-        [0, 0.42, 0.02, 0.15],
-        [0, 0.38, -0.15, -0.35],
-        [0, 0.26, -0.28, -0.85],
-        [0, 0.1, -0.33, -1.25],
-      ].map(([x, y, z, rotX], idx) => (
-        <mesh key={idx} position={[x, y, z]} rotation={[rotX, 0, 0]} castShadow>
-          <coneGeometry args={[0.065, 0.15, 5]} />
-          <meshStandardMaterial color="#facc15" roughness={0.4} flatShading />
+      {/* Gold anchor trim on the front */}
+      <group position={[0, 0.065, 0.285]}>
+        {/* Anchor vertical stem */}
+        <mesh>
+          <boxGeometry args={[0.016, 0.072, 0.016]} />
+          <meshStandardMaterial color="#FBBF24" roughness={0.25} metalness={0.6} />
         </mesh>
-      ))}
+        {/* Anchor crossbar */}
+        <mesh position={[0, 0.018, 0]}>
+          <boxGeometry args={[0.048, 0.014, 0.016]} />
+          <meshStandardMaterial color="#FBBF24" roughness={0.25} metalness={0.6} />
+        </mesh>
+        {/* Anchor curved bottom */}
+        <mesh position={[0, -0.02, 0]} rotation={[0, 0, Math.PI]}>
+          <torusGeometry args={[0.026, 0.008, 8, 12, Math.PI]} />
+          <meshStandardMaterial color="#FBBF24" roughness={0.25} metalness={0.6} />
+        </mesh>
+      </group>
     </group>
   );
 }

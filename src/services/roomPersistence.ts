@@ -9,9 +9,11 @@ import {
   type ThemeId,
 } from '../types/room';
 
-const LOCAL_STORAGE_KEY = 'family_world_room_state_v2';
+const LOCAL_STORAGE_PREFIX = 'mythiko_child_room_v1_';
+const LEGACY_LOCAL_KEY = 'family_world_room_state_v2';
 const ALLOWED_THEMES: readonly ThemeId[] = ['cozy', 'space', 'dino', 'disco'];
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isFiniteTriple(val: unknown): val is [number, number, number] {
   return (
@@ -27,7 +29,7 @@ function isFiniteTriple(val: unknown): val is [number, number, number] {
  */
 export function sanitizePersistedRoomState(
   candidate: unknown,
-  fallback: RoomState
+  fallback: RoomState,
 ): RoomState | null {
   if (!candidate || typeof candidate !== 'object') return null;
   const raw = candidate as Partial<RoomState>;
@@ -73,7 +75,7 @@ export function sanitizePersistedRoomState(
             ALLOWED_PROPS.includes(p.type as PropType) &&
             isFiniteTriple(p.position) &&
             typeof p.rotation === 'number' &&
-            Number.isFinite(p.rotation)
+            Number.isFinite(p.rotation),
         )
         .map((p, idx) => ({
           id: typeof p.id === 'string' && p.id.length > 0 ? p.id : `${p.type}-${idx}`,
@@ -128,10 +130,11 @@ export function sanitizePersistedRoomState(
   };
 }
 
-export function loadLocalRoomState(fallback: RoomState): RoomState | null {
+export function loadLocalRoomState(fallback: RoomState, childId?: string): RoomState | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    const key = childId ? `${LOCAL_STORAGE_PREFIX}${childId}` : LEGACY_LOCAL_KEY;
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     return sanitizePersistedRoomState(JSON.parse(raw), fallback);
   } catch {
@@ -139,25 +142,29 @@ export function loadLocalRoomState(fallback: RoomState): RoomState | null {
   }
 }
 
-export function saveLocalRoomState(state: RoomState): void {
+export function saveLocalRoomState(state: RoomState, childId?: string): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+    const key = childId ? `${LOCAL_STORAGE_PREFIX}${childId}` : LEGACY_LOCAL_KEY;
+    window.localStorage.setItem(key, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }
 }
 
+/**
+ * Loads a child's 3D Open-World village room from EU Supabase `public.child_rooms`.
+ */
 export async function loadCloudRoomState(
-  userId: string,
-  fallback: RoomState
+  childId: string,
+  fallback: RoomState,
 ): Promise<RoomState | null> {
-  if (!supabase) return null;
+  if (!supabase || !UUID_RE.test(childId)) return null;
   try {
     const { data, error } = await supabase
-      .from('rooms')
+      .from('child_rooms')
       .select('room_state')
-      .eq('user_id', userId)
+      .eq('child_id', childId)
       .maybeSingle();
 
     if (error || !data?.room_state) {
@@ -169,18 +176,18 @@ export async function loadCloudRoomState(
   }
 }
 
-export async function saveCloudRoomState(
-  userId: string,
-  state: RoomState
-): Promise<boolean> {
-  if (!supabase) return false;
+/**
+ * Saves a child's 3D Open-World village room to EU Supabase `public.child_rooms`.
+ */
+export async function saveCloudRoomState(childId: string, state: RoomState): Promise<boolean> {
+  if (!supabase || !UUID_RE.test(childId)) return false;
   try {
-    const { error } = await supabase.from('rooms').upsert(
+    const { error } = await supabase.from('child_rooms').upsert(
       {
-        user_id: userId,
+        child_id: childId,
         room_state: state,
       },
-      { onConflict: 'user_id' }
+      { onConflict: 'child_id' },
     );
     return !error;
   } catch {

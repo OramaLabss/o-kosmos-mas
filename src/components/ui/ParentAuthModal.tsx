@@ -69,11 +69,11 @@ export function ParentAuthModal({ isOpen, onClose }: ParentAuthModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Parent Cloud Sync Settings"
-      className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+      className="myth-modal-backdrop pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-aegean-navy/55 p-4 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl border-4 border-amber-900/20 bg-white p-6 shadow-2xl"
+        className="myth-modal-panel w-full max-w-md rounded-3xl border-[2.5px] border-aegean-border bg-white p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

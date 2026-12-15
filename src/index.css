@@ -1,16 +1,279 @@
 @import "tailwindcss";
 
+@theme {
+  /* === Core Greek & Aegean Brand Palette === */
+  --color-aegean-cobalt: #0B4F9C;
+  --color-aegean-cobalt-dark: #072F63;
+  --color-aegean-sky: #1D74D2;
+  --color-aegean-sky-soft: #E6F4FE;
+  --color-aegean-mist: #EDF5FF;
+  --color-aegean-border: #BFD8F6;
+  --color-aegean-shadow: #9BC1EE;
+
+  --color-aegean-navy: #0B2545;
+  --color-aegean-navy-muted: #334E6E;
+  --color-cycladic-white: #FFFFFF;
+
+  /* === Nature & Mythology Accents === */
+  --color-olive-green: #166534;
+  --color-olive-dark: #0D4221;
+  --color-olive-tint: #ECFDF5;
+
+  --color-olympus-gold: #FBBF24;
+  --color-olympus-gold-border: #D97706;
+  --color-olympus-gold-dark: #B45309;
+  --color-olympus-cream: #FFFBEB;
+
+  --color-terracotta: #B45309;
+  --color-terracotta-deep: #9A3412;
+
+  /* === Odyssey Midnight (Nighttime Story Time Mode) === */
+  --color-odyssey-night: #0D1B3E;
+  --color-odyssey-deep: #081229;
+  --color-odyssey-surface: #14254E;
+  --color-odyssey-border: #2A4684;
+  --color-moonlight-text: #F8FAFC;
+  --color-moonlight-muted: #CBD5E1;
+
+  /* === Neutral / Locked States === */
+  --color-locked-bg: #CBD5E1;
+  --color-locked-text: #334155;
+  --color-danger: #B91C1C;
+  --color-danger-dark: #7F1D1D;
+
+  /* === Typography === */
+  --font-display: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Avenir Next', system-ui, sans-serif;
+  --font-body: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif;
+}
+
 html,
 body,
 #root {
   width: 100%;
-  height: 100%;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
+  font-family: var(--font-body);
+  color: var(--color-aegean-navy);
+  background-color: var(--color-aegean-mist);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Lock scroll & browser gestures only on full-screen 3D Open World */
+html[data-surface="open-world"],
+html[data-surface="open-world"] body,
+html[data-surface="open-world"] #root {
+  height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif;
+}
+
+/* === Tactile Drop-Shadow Affordance Law === */
+.myth-tactile {
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out, filter 90ms ease-out;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.myth-tactile:focus-visible {
+  outline: 4px solid var(--color-olympus-gold);
+  outline-offset: 3px;
+}
+
+.myth-btn-cobalt {
+  background-color: var(--color-aegean-cobalt);
+  color: var(--color-cycladic-white);
+  border: 2.5px solid var(--color-aegean-cobalt);
+  box-shadow: 0 5px 0 var(--color-aegean-cobalt-dark);
+}
+.myth-btn-cobalt:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.myth-btn-cobalt:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--color-aegean-cobalt-dark);
+}
+
+.myth-btn-gold {
+  background-color: var(--color-olympus-gold);
+  color: var(--color-aegean-navy);
+  border: 2.5px solid var(--color-olympus-gold-border);
+  box-shadow: 0 5px 0 var(--color-olympus-gold-dark);
+}
+.myth-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.03);
+}
+.myth-btn-gold:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--color-olympus-gold-dark);
+}
+
+.myth-btn-olive {
+  background-color: var(--color-olive-green);
+  color: var(--color-cycladic-white);
+  border: 2.5px solid var(--color-olive-green);
+  box-shadow: 0 5px 0 var(--color-olive-dark);
+}
+.myth-btn-olive:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.myth-btn-olive:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--color-olive-dark);
+}
+
+.myth-btn-white {
+  background-color: var(--color-cycladic-white);
+  color: var(--color-aegean-navy);
+  border: 2.5px solid var(--color-aegean-cobalt);
+  box-shadow: 0 5px 0 var(--color-aegean-cobalt-dark);
+}
+.myth-btn-white:hover:not(:disabled) {
+  background-color: #f8fbff;
+}
+.myth-btn-white:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--color-aegean-cobalt-dark);
+}
+
+.myth-btn-navy {
+  background-color: var(--color-aegean-navy);
+  color: var(--color-cycladic-white);
+  border: 2.5px solid #1e3e6e;
+  box-shadow: 0 5px 0 #041021;
+}
+.myth-btn-navy:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.myth-btn-navy:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #041021;
+}
+
+.myth-btn-night {
+  background-color: #162e63;
+  color: var(--color-cycladic-white);
+  border: 2.5px solid #3b82f6;
+  box-shadow: 0 5px 0 var(--color-odyssey-deep);
+}
+.myth-btn-night:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--color-odyssey-deep);
+}
+
+.myth-btn-danger {
+  background-color: var(--color-danger);
+  color: var(--color-cycladic-white);
+  border: 2.5px solid var(--color-danger);
+  box-shadow: 0 5px 0 var(--color-danger-dark);
+}
+.myth-btn-danger:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--color-danger-dark);
+}
+
+.myth-card-clickable {
+  background-color: var(--color-cycladic-white);
+  border: 2.5px solid var(--color-aegean-border);
+  box-shadow: 0 6px 0 var(--color-aegean-shadow);
+}
+.myth-card-clickable:hover:not(:disabled) {
+  border-color: var(--color-aegean-cobalt);
+}
+.myth-card-clickable:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 var(--color-aegean-shadow);
+}
+
+.myth-panel-static {
+  background-color: var(--color-cycladic-white);
+  border: 2.5px solid var(--color-aegean-border);
+  box-shadow: none;
+}
+
+.myth-locked-flat {
+  background-color: var(--color-locked-bg);
+  color: var(--color-locked-text);
+  border: 2px solid #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* === Smooth Page, Modal & Toast Transitions === */
+@keyframes mythPageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mythModalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mythModalPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mythToastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.myth-page-enter {
+  animation: mythPageFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.myth-modal-backdrop {
+  animation: mythModalBackdropIn 180ms ease-out both;
+}
+
+.myth-modal-panel {
+  animation: mythModalPanelIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.myth-toast-enter {
+  animation: mythToastSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .myth-tactile {
+    transition: none;
+  }
+  .myth-page-enter,
+  .myth-modal-backdrop,
+  .myth-modal-panel,
+  .myth-toast-enter {
+    animation: none;
+  }
 }

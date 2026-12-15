@@ -1,0 +1,850 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
+import { CURRICULUM_LEVELS } from '../core/levelRelease';
+import type {
+  AesopFable,
+  ChildProfile,
+  ClassLevelRelease,
+  Classroom,
+  ClassroomStudentSummary,
+  ClassStoryPost,
+  CurriculumLevel,
+  FableChoice,
+  FamilySettings,
+  GreekWearable,
+  LaurelPointEvent,
+  LaurelSkill,
+  MythicCompanion,
+  ReleaseStatus,
+} from '../core/types';
+import type { GreekAudioId } from '../core/greekAudioCatalog';
+
+/**
+ * Mythiko Chorio EU Supabase Service (eu-west-3 Paris)
+ * - 100% React-Native compatible (uses `@supabase/supabase-js` only; no DOM APIs).
+ * - Domain A: Public Shared Multi-App Content (`stories`, `story_nodes`, `vocabulary_words`, `curriculum_levels`)
+ * - Domain B: Authenticated EU GDPR-K Family, Classroom, Telemetry & Consent data
+ */
+
+export type AudienceTier = 'ages_4_7' | 'ages_8_12' | 'teen_adult';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(val: string | null | undefined): val is string {
+  return typeof val === 'string' && UUID_RE.test(val);
+}
+
+export interface CloudCatalogBundle {
+  levels: CurriculumLevel[];
+  fables: AesopFable[];
+  wordCount: number;
+}
+
+export async function fetchSharedCatalog(
+  audienceTier: AudienceTier = 'ages_4_7',
+): Promise<CloudCatalogBundle | null> {
+  if (!supabase) return null;
+
+  const [levelsRes, storiesRes, nodesRes, wordsRes] = await Promise.all([
+    supabase
+      .from('curriculum_levels')
+      .select(
+        'id, level_index, term_number, island_id, title_el, title_en, skill_topic_el, skill_topic_en, island_name_el, island_name_en, reward_gift_label_el, reward_gift_label_en',
+      )
+      .eq('is_published', true)
+      .order('level_index', { ascending: true }),
+    supabase
+      .from('stories')
+      .select(
+        'id, title_el, title_en, cover_image_url, duration_seconds, moral_el, moral_en, featured_word_ids',
+      )
+      .eq('is_published', true)
+      .eq('audience_tier', audienceTier)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('story_nodes')
+      .select('story_id, node_key, text_el, text_en, prompt_el, prompt_en, choices')
+      .eq('node_key', 'intro'),
+    supabase
+      .from('vocabulary_words')
+      .select('id', { count: 'exact', head: true })
+      .eq('is_published', true)
+      .eq('audience_tier', audienceTier),
+  ]);
+
+  if (levelsRes.error || storiesRes.error || nodesRes.error) {
+    return null;
+  }
+
+  const levels: CurriculumLevel[] = (levelsRes.data ?? []).map((row) => ({
+    id: row.id as string,
+    levelIndex: row.level_index as number,
+    termNumber: row.term_number as 1 | 2 | 3,
+    title: row.title_en as string,
+    titleEl: row.title_el as string,
+    skillTopic: row.skill_topic_en as string,
+    skillTopicEl: row.skill_topic_el as string,
+    islandName: row.island_name_en as string,
+    islandNameEl: row.island_name_el as string,
+    rewardGiftLabel: (row.reward_gift_label_en as string | null) ?? undefined,
+    rewardGiftLabelEl: (row.reward_gift_label_el as string | null) ?? undefined,
+  }));
+
+  const introByStory = new Map<string, Record<string, unknown>>();
+  for (const node of nodesRes.data ?? []) {
+    introByStory.set(node.story_id as string, node as Record<string, unknown>);
+  }
+
+  const introAudioMap: Record<string, { intro: GreekAudioId; moral: GreekAudioId; accent: string }> = {
+    'tortoise-and-hare': {
+      intro: 'story_tortoise_intro',
+      moral: 'story_tortoise_moral',
+      accent: '#FBBF24',
+    },
+    'lion-and-mouse': {
+      intro: 'story_lion_intro',
+      moral: 'story_lion_moral',
+      accent: '#60A5FA',
+    },
+    'fox-and-grapes': {
+      intro: 'story_fox_intro',
+      moral: 'story_fox_moral',
+      accent: '#A78BFA',
+    },
+    'ant-and-grasshopper': {
+      intro: 'story_ant_intro',
+      moral: 'story_ant_moral',
+      accent: '#34D399',
+    },
+  };
+
+  const fables: AesopFable[] = (storiesRes.data ?? [])
+    .map((story) => {
+      const intro = introByStory.get(story.id as string);
+      const rawChoices = (intro?.choices as FableChoice[] | undefined) ?? [];
+      if (rawChoices.length < 2) return null;
+      const meta = introAudioMap[story.id as string] ?? {
+        intro: 'story_tortoise_intro' as GreekAudioId,
+        moral: 'story_tortoise_moral' as GreekAudioId,
+        accent: '#FBBF24',
+      };
+      const secs = Number(story.duration_seconds ?? 270);
+      return {
+        id: story.id as string,
+        title: story.title_en as string,
+        titleEl: story.title_el as string,
+        imageSrc: story.cover_image_url as string,
+        durationLabel: `${Math.max(1, Math.round(secs / 60))}m`,
+        durationSeconds: secs,
+        sceneCaption: (intro?.text_en as string) ?? '',
+        sceneCaptionEl: (intro?.text_el as string) ?? '',
+        moral: story.moral_en as string,
+        moralEl: story.moral_el as string,
+        paletteAccent: meta.accent,
+        promptQuestion: (intro?.prompt_en as string) ?? '',
+        promptQuestionEl: (intro?.prompt_el as string) ?? '',
+        introAudioId: meta.intro,
+        moralAudioId: meta.moral,
+        featuredWordIds: ((story.featured_word_ids as string[] | null) ?? []) as GreekAudioId[],
+        choices: [rawChoices[0], rawChoices[1]] as [FableChoice, FableChoice],
+      };
+    })
+    .filter((f): f is AesopFable => f !== null);
+
+  return {
+    levels,
+    fables,
+    wordCount: wordsRes.count ?? 0,
+  };
+}
+
+export interface AuthSessionSummary {
+  userId: string;
+  email: string;
+}
+
+export async function getCurrentAuthSession(): Promise<AuthSessionSummary | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
+  if (!user) return null;
+  return { userId: user.id, email: user.email ?? '' };
+}
+
+export async function signInWithEmail(
+  email: string,
+  password: string,
+): Promise<{ ok: boolean; user?: AuthSessionSummary; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase not configured.' };
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error || !data.user) {
+    return { ok: false, error: error?.message ?? 'Sign-in failed.' };
+  }
+  return { ok: true, user: { userId: data.user.id, email: data.user.email ?? email.trim() } };
+}
+
+export async function signUpAdultAccount(params: {
+  email: string;
+  password: string;
+  displayName: string;
+  role: 'parent' | 'teacher';
+  gdprConsentAccepted: boolean;
+}): Promise<{ ok: boolean; needsConfirmation?: boolean; user?: AuthSessionSummary; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase not configured.' };
+  if (!params.gdprConsentAccepted) {
+    return { ok: false, error: 'EU GDPR parental/educator consent is required.' };
+  }
+
+  const { data, error } = await supabase.auth.signUp({
+    email: params.email.trim(),
+    password: params.password,
+  });
+
+  if (error) return { ok: false, error: error.message };
+  if (!data.user) return { ok: false, error: 'Could not create account.' };
+
+  if (!data.session) {
+    return {
+      ok: true,
+      needsConfirmation: true,
+      user: { userId: data.user.id, email: data.user.email ?? params.email.trim() },
+    };
+  }
+
+  await ensureAdultBootstrap(data.user.id, params.displayName, params.role);
+  return {
+    ok: true,
+    user: { userId: data.user.id, email: data.user.email ?? params.email.trim() },
+  };
+}
+
+export async function signOutAccount(): Promise<void> {
+  if (!supabase) return;
+  await supabase.auth.signOut();
+}
+
+export async function ensureAdultBootstrap(
+  userId: string,
+  displayName: string,
+  role: 'parent' | 'teacher',
+): Promise<{ familyId: string | null }> {
+  if (!supabase) return { familyId: null };
+
+  await supabase.from('app_memberships').upsert(
+    {
+      user_id: userId,
+      app_id: role === 'teacher' ? 'teacher_portal' : 'mythiko_chorio',
+      role,
+      display_name: displayName.trim() || (role === 'teacher' ? 'Teacher' : 'Parent'),
+    },
+    { onConflict: 'user_id,app_id,role' },
+  );
+
+  if (role === 'parent') {
+    const { data: existingFamily } = await supabase
+      .from('families')
+      .select('id')
+      .eq('owner_user_id', userId)
+      .maybeSingle();
+
+    if (existingFamily?.id) {
+      return { familyId: existingFamily.id as string };
+    }
+
+    const { data: created } = await supabase
+      .from('families')
+      .insert({
+        owner_user_id: userId,
+        parent_name: displayName.trim() || 'Parent',
+      })
+      .select('id')
+      .single();
+
+    if (created?.id) {
+      await supabase.from('parent_consents').insert({
+        family_id: created.id,
+        consent_type: 'family_account',
+        policy_version: 'v1.0',
+      });
+      return { familyId: created.id as string };
+    }
+  }
+
+  return { familyId: null };
+}
+
+export async function createCloudTeacherClassroom(params: {
+  teacherUserId: string;
+  schoolName: string;
+  className: string;
+  teacherDisplayName: string;
+  classCode?: string;
+}): Promise<{ ok: boolean; classroom?: Classroom; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase not configured' };
+
+  const randomSuffix = Math.floor(100 + Math.random() * 899);
+  const code = (params.classCode?.trim() || `MYT-${randomSuffix}`).toUpperCase();
+
+  const { data: created, error } = await supabase
+    .from('classrooms')
+    .insert({
+      teacher_user_id: params.teacherUserId,
+      school_name: params.schoolName.trim() || 'Oakwood Primary',
+      class_name: params.className.trim() || 'Year 2',
+      teacher_display_name: params.teacherDisplayName.trim() || 'Ms. Patel',
+      class_code: code,
+      active_term: 1,
+    })
+    .select('*')
+    .single();
+
+  if (error || !created) {
+    return { ok: false, error: error?.message ?? 'Failed to create classroom' };
+  }
+
+  const releaseRows = CURRICULUM_LEVELS.map((lvl) => ({
+    classroom_id: created.id as string,
+    level_id: lvl.id,
+    status: lvl.termNumber === 1 ? 'unlocked' : 'locked',
+    release_at: null,
+  }));
+  await supabase.from('class_level_releases').insert(releaseRows);
+
+  const releases: Record<string, ClassLevelRelease> = {};
+  for (const r of releaseRows) {
+    releases[r.level_id] = {
+      levelId: r.level_id,
+      status: r.status as ReleaseStatus,
+      releaseAt: null,
+      completedCount: 0,
+      playingCount: 0,
+    };
+  }
+
+  return {
+    ok: true,
+    classroom: {
+      id: created.id as string,
+      schoolName: created.school_name as string,
+      className: created.class_name as string,
+      teacherDisplayName: created.teacher_display_name as string,
+      classCode: created.class_code as string,
+      activeTerm: (created.active_term as 1 | 2 | 3) ?? 1,
+      totalStudents: 0,
+      connectedFamilies: 0,
+      releases,
+      students: [],
+    },
+  };
+}
+
+export async function updateCloudFamilySettings(
+  familyId: string,
+  patch: Partial<FamilySettings>,
+): Promise<boolean> {
+  if (!supabase || !isUuid(familyId)) return false;
+  const dbPatch: Record<string, unknown> = {};
+  if (patch.parentName !== undefined) dbPatch.parent_name = patch.parentName;
+  if (patch.dailyLimitMinutes !== undefined) dbPatch.daily_limit_minutes = patch.dailyLimitMinutes;
+  if (patch.dailyLimitEnabled !== undefined) dbPatch.daily_limit_enabled = patch.dailyLimitEnabled;
+  if (patch.bedtimeStoryTime !== undefined) dbPatch.bedtime_story_time = patch.bedtimeStoryTime;
+  if (patch.bedtimeModeEnabled !== undefined) dbPatch.bedtime_mode_enabled = patch.bedtimeModeEnabled;
+  if (Object.keys(dbPatch).length === 0) return true;
+
+  const { error } = await supabase.from('families').update(dbPatch).eq('id', familyId);
+  return !error;
+}
+
+export async function createCloudChildProfile(input: {
+  familyId: string;
+  displayName: string;
+  age: number;
+  wearable: GreekWearable;
+  companion: MythicCompanion;
+}): Promise<string | null> {
+  if (!supabase || !isUuid(input.familyId)) return null;
+  const { data, error } = await supabase
+    .from('child_profiles')
+    .insert({
+      family_id: input.familyId,
+      display_name: input.displayName.trim(),
+      age: input.age,
+      greek_wearable: input.wearable,
+      mythic_companion: input.companion,
+    })
+    .select('id')
+    .single();
+  if (error || !data?.id) return null;
+  return data.id as string;
+}
+
+export async function linkCloudChildByClassCode(
+  childId: string,
+  classCode: string,
+): Promise<{
+  ok: boolean;
+  classroom?: {
+    id: string;
+    schoolName: string;
+    className: string;
+    teacherDisplayName: string;
+    classCode: string;
+    activeTerm: 1 | 2 | 3;
+  };
+  error?: string;
+}> {
+  if (!supabase || !isUuid(childId)) return { ok: false, error: 'Local demo profile' };
+  const { data, error } = await supabase.rpc('link_child_by_class_code', {
+    p_child_id: childId,
+    p_class_code: classCode.trim().toUpperCase(),
+    p_policy_version: 'v1.0',
+  });
+  if (error) return { ok: false, error: error.message };
+  const res = data as {
+    ok?: boolean;
+    error?: string;
+    classroom?: {
+      id: string;
+      schoolName: string;
+      className: string;
+      teacherDisplayName: string;
+      classCode: string;
+      activeTerm: 1 | 2 | 3;
+    };
+  } | null;
+  return { ok: Boolean(res?.ok), classroom: res?.classroom, error: res?.error };
+}
+
+export async function unlinkCloudChildFromClass(
+  childId: string,
+  familyId: string | null,
+): Promise<boolean> {
+  if (!supabase || !isUuid(childId)) return false;
+  const { error } = await supabase
+    .from('child_profiles')
+    .update({ classroom_id: null })
+    .eq('id', childId);
+
+  if (!error && isUuid(familyId)) {
+    await supabase
+      .from('parent_consents')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('family_id', familyId)
+      .eq('child_id', childId)
+      .eq('consent_type', 'school_class_link')
+      .is('revoked_at', null);
+  }
+  return !error;
+}
+
+export async function persistCloudLevelCompletion(params: {
+  childId: string;
+  levelId: string;
+  islandId: string;
+  starsEarned: number;
+  newStarBalance: number;
+  score?: number;
+  accuracy?: number;
+  souvenir?: { type: string; labelEl?: string; labelEn?: string };
+}): Promise<boolean> {
+  if (!supabase || !isUuid(params.childId)) return false;
+
+  const nowIso = new Date().toISOString();
+  const score = params.score ?? Math.round((params.starsEarned / 3) * 100);
+
+  const ops: PromiseLike<unknown>[] = [
+    supabase.from('child_level_progress').upsert(
+      {
+        child_id: params.childId,
+        island_id: params.islandId,
+        level_id: params.levelId,
+        completed: true,
+        stars_earned: params.starsEarned,
+        best_score: score,
+        completed_at: nowIso,
+      },
+      { onConflict: 'child_id,level_id' },
+    ),
+    supabase.from('game_scores').insert({
+      child_id: params.childId,
+      game_type: 'odyssey_island',
+      island_id: params.islandId,
+      level_id: params.levelId,
+      score,
+      accuracy: params.accuracy ?? 1,
+      hints_used: 0,
+      attempts: 1,
+      device_type:
+        typeof window !== 'undefined' && window.innerWidth < 768
+          ? 'phone'
+          : typeof window !== 'undefined' && window.innerWidth < 1024
+            ? 'tablet'
+            : 'desktop',
+      completed_at: nowIso,
+    }),
+    supabase
+      .from('child_profiles')
+      .update({
+        star_balance: params.newStarBalance,
+        current_island: params.islandId,
+        last_active: nowIso,
+      })
+      .eq('id', params.childId),
+  ];
+
+  if (params.souvenir) {
+    ops.push(
+      supabase.from('child_souvenirs').upsert(
+        {
+          child_id: params.childId,
+          island_id: params.islandId,
+          souvenir_type: params.souvenir.type,
+          label_el: params.souvenir.labelEl ?? null,
+          label_en: params.souvenir.labelEn ?? null,
+        },
+        { onConflict: 'child_id,island_id,souvenir_type' },
+      ),
+    );
+  }
+
+  await Promise.all(ops);
+  return true;
+}
+
+export async function recordCloudStorySession(params: {
+  childId?: string | null;
+  userId?: string | null;
+  storyId: string;
+  lastChoice?: string | null;
+  completed?: boolean;
+  sleepTimerMinutes?: number | null;
+}): Promise<void> {
+  if (!supabase) return;
+  const validChild = isUuid(params.childId) ? params.childId : null;
+  const validUser = isUuid(params.userId) ? params.userId : null;
+  if (!validChild && !validUser) return;
+
+  await supabase.from('story_sessions').insert({
+    child_id: validChild,
+    user_id: validChild ? null : validUser,
+    story_id: params.storyId,
+    last_node_key: params.completed ? 'moral' : 'choice_outcome',
+    last_choice: params.lastChoice ?? null,
+    completed: Boolean(params.completed),
+    sleep_timer_minutes: params.sleepTimerMinutes ?? null,
+  });
+}
+
+export async function upsertCloudLevelRelease(
+  classroomId: string,
+  levelId: string,
+  status: ReleaseStatus,
+  releaseAt: string | null,
+): Promise<boolean> {
+  if (!supabase || !isUuid(classroomId)) return false;
+  const { error } = await supabase.from('class_level_releases').upsert(
+    {
+      classroom_id: classroomId,
+      level_id: levelId,
+      status,
+      release_at: releaseAt,
+    },
+    { onConflict: 'classroom_id,level_id' },
+  );
+  return !error;
+}
+
+export async function recordCloudLaurelAward(input: {
+  classroomId: string;
+  childId: string;
+  skillName: LaurelSkill;
+  points: number;
+  note: string;
+  authorName: string;
+}): Promise<boolean> {
+  if (!supabase || !isUuid(input.classroomId) || !isUuid(input.childId)) {
+    return false;
+  }
+  const [evRes, postRes] = await Promise.all([
+    supabase.from('laurel_point_events').insert({
+      classroom_id: input.classroomId,
+      child_id: input.childId,
+      skill_name: input.skillName,
+      points: input.points,
+      note: input.note,
+    }),
+    supabase.from('class_story_posts').insert({
+      classroom_id: input.classroomId,
+      child_id: input.childId,
+      author_name: input.authorName,
+      message: input.note,
+    }),
+  ]);
+  return !evRes.error && !postRes.error;
+}
+
+export async function postCloudClassStory(
+  classroomId: string,
+  authorName: string,
+  message: string,
+): Promise<boolean> {
+  if (!supabase || !isUuid(classroomId)) return false;
+  const { error } = await supabase.from('class_story_posts').insert({
+    classroom_id: classroomId,
+    author_name: authorName,
+    message: message.trim(),
+  });
+  return !error;
+}
+
+export async function exportCloudFamilyData(): Promise<{
+  ok: boolean;
+  payload?: unknown;
+  error?: string;
+}> {
+  if (!supabase) return { ok: false, error: 'Supabase not configured' };
+  const { data, error } = await supabase.rpc('export_family_data');
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, payload: data };
+}
+
+export async function deleteCloudFamilyData(): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase not configured' };
+  const { error } = await supabase.rpc('delete_family_data');
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export function subscribeClassroomRealtime(
+  classroomId: string,
+  onRemoteChange: () => void,
+): (() => void) | null {
+  if (!supabase || !isUuid(classroomId)) return null;
+  const channel: RealtimeChannel = supabase
+    .channel(`classroom-${classroomId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'class_level_releases',
+        filter: `classroom_id=eq.${classroomId}`,
+      },
+      () => onRemoteChange(),
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'class_story_posts',
+        filter: `classroom_id=eq.${classroomId}`,
+      },
+      () => onRemoteChange(),
+    )
+    .subscribe();
+
+  return () => {
+    void supabase?.removeChannel(channel);
+  };
+}
+
+export interface HydratedCloudState {
+  familyId: string | null;
+  familyPatch: Partial<FamilySettings> | null;
+  children: ChildProfile[] | null;
+  classroom: Classroom | null;
+  teacherOwnsClassroom: boolean;
+  laurelEvents: LaurelPointEvent[] | null;
+  classStoryPosts: ClassStoryPost[] | null;
+}
+
+function formatRelativeTime(iso: string | null | undefined): string {
+  if (!iso) return 'Recently';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Recently';
+  return d.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
+}
+
+export async function hydrateCloudAccountState(userId: string): Promise<HydratedCloudState | null> {
+  if (!supabase || !isUuid(userId)) return null;
+
+  const [famRes, ownedClassRes] = await Promise.all([
+    supabase.from('families').select('*').eq('owner_user_id', userId).maybeSingle(),
+    supabase
+      .from('classrooms')
+      .select('*')
+      .eq('teacher_user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  const fam = famRes.data;
+  let children: ChildProfile[] | null = null;
+  let linkedClassroomId: string | null = null;
+
+  if (fam) {
+    const { data: kids } = await supabase
+      .from('child_profiles')
+      .select('*')
+      .eq('family_id', fam.id)
+      .order('created_at', { ascending: true });
+
+    const kidIds = (kids ?? []).map((k) => k.id as string);
+    const [progRes, souvRes] =
+      kidIds.length > 0
+        ? await Promise.all([
+            supabase.from('child_level_progress').select('*').in('child_id', kidIds),
+            supabase.from('child_souvenirs').select('*').in('child_id', kidIds),
+          ])
+        : [{ data: [] }, { data: [] }];
+
+    const progByChild = new Map<string, { completed: string[]; stars: Record<string, number> }>();
+    for (const row of progRes.data ?? []) {
+      const cid = row.child_id as string;
+      const bucket = progByChild.get(cid) ?? { completed: [], stars: {} };
+      if (row.completed) bucket.completed.push(row.level_id as string);
+      bucket.stars[row.level_id as string] = (row.stars_earned as number) ?? 0;
+      progByChild.set(cid, bucket);
+    }
+
+    const souvByChild = new Map<string, string[]>();
+    for (const row of souvRes.data ?? []) {
+      const cid = row.child_id as string;
+      const list = souvByChild.get(cid) ?? [];
+      list.push((row.label_en as string) || (row.souvenir_type as string));
+      souvByChild.set(cid, list);
+    }
+
+    children = (kids ?? []).map((k) => {
+      const cid = k.id as string;
+      if (!linkedClassroomId && k.classroom_id) linkedClassroomId = k.classroom_id as string;
+      const p = progByChild.get(cid);
+      return {
+        id: cid,
+        displayName: k.display_name as string,
+        age: k.age as number,
+        classroomId: (k.classroom_id as string | null) ?? null,
+        wearable: k.greek_wearable as GreekWearable,
+        companion: k.mythic_companion as MythicCompanion,
+        starBalance: (k.star_balance as number) ?? 0,
+        laurelPoints: (k.laurel_points as number) ?? 0,
+        dailyMinutesToday: (k.daily_minutes_today as number) ?? 0,
+        completedLevelIds: p?.completed ?? [],
+        levelStars: p?.stars ?? {},
+        unlockedGifts: souvByChild.get(cid) ?? [],
+      };
+    });
+  }
+
+  // Hydrate owned teacher classroom OR parent's linked classroom
+  const targetClassroomRow =
+    ownedClassRes.data ??
+    (linkedClassroomId
+      ? (await supabase.from('classrooms').select('*').eq('id', linkedClassroomId).maybeSingle())
+          .data
+      : null);
+
+  let classroom: Classroom | null = null;
+  let laurelEvents: LaurelPointEvent[] | null = null;
+  let classStoryPosts: ClassStoryPost[] | null = null;
+
+  if (targetClassroomRow) {
+    const cid = targetClassroomRow.id as string;
+    const [relRes, stuRes, postsRes, evRes] = await Promise.all([
+      supabase.from('class_level_releases').select('*').eq('classroom_id', cid),
+      supabase.from('child_profiles').select('*').eq('classroom_id', cid),
+      supabase
+        .from('class_story_posts')
+        .select('*')
+        .eq('classroom_id', cid)
+        .order('created_at', { ascending: false })
+        .limit(25),
+      supabase
+        .from('laurel_point_events')
+        .select('*')
+        .eq('classroom_id', cid)
+        .order('created_at', { ascending: false })
+        .limit(25),
+    ]);
+
+    const releases: Record<string, ClassLevelRelease> = {};
+    for (const r of relRes.data ?? []) {
+      releases[r.level_id as string] = {
+        levelId: r.level_id as string,
+        status: r.status as ReleaseStatus,
+        releaseAt: (r.release_at as string | null) ?? null,
+        completedCount: 0,
+        playingCount: 0,
+      };
+    }
+
+    const studentMap = new Map<string, string>();
+    const students: ClassroomStudentSummary[] = (stuRes.data ?? []).map((st) => {
+      studentMap.set(st.id as string, st.display_name as string);
+      return {
+        id: st.id as string,
+        displayName: st.display_name as string,
+        companion: st.mythic_companion as MythicCompanion,
+        wearable: st.greek_wearable as GreekWearable,
+        laurelPoints: (st.laurel_points as number) ?? 0,
+        statusLabel: (st.current_island as string) || 'Explorer',
+        linkedChildId: st.id as string,
+      };
+    });
+
+    classroom = {
+      id: cid,
+      schoolName: targetClassroomRow.school_name as string,
+      className: targetClassroomRow.class_name as string,
+      teacherDisplayName: targetClassroomRow.teacher_display_name as string,
+      classCode: targetClassroomRow.class_code as string,
+      activeTerm: (targetClassroomRow.active_term as 1 | 2 | 3) ?? 1,
+      totalStudents: students.length,
+      connectedFamilies: students.length,
+      releases,
+      students,
+    };
+
+    classStoryPosts = (postsRes.data ?? []).map((p) => ({
+      id: p.id as string,
+      classroomId: cid,
+      authorName: p.author_name as string,
+      schoolName: targetClassroomRow.school_name as string,
+      message: p.message as string,
+      createdAtLabel: formatRelativeTime(p.created_at as string),
+      childName: p.child_id ? studentMap.get(p.child_id as string) : undefined,
+    }));
+
+    laurelEvents = (evRes.data ?? []).map((ev) => ({
+      id: ev.id as string,
+      childId: ev.child_id as string,
+      childName: studentMap.get(ev.child_id as string) ?? 'Explorer',
+      skillName: ev.skill_name as LaurelSkill,
+      points: (ev.points as number) ?? 1,
+      note: (ev.note as string) ?? '',
+      createdAtLabel: formatRelativeTime(ev.created_at as string),
+    }));
+  }
+
+  return {
+    familyId: (fam?.id as string | undefined) ?? null,
+    familyPatch: fam
+      ? {
+          parentName: (fam.parent_name as string) ?? 'Parent',
+          dailyLimitMinutes: (fam.daily_limit_minutes as number) ?? 45,
+          dailyLimitEnabled: Boolean(fam.daily_limit_enabled ?? true),
+          bedtimeStoryTime: (fam.bedtime_story_time as string) ?? '19:30',
+          bedtimeModeEnabled: Boolean(fam.bedtime_mode_enabled ?? true),
+        }
+      : null,
+    children,
+    classroom,
+    teacherOwnsClassroom: Boolean(ownedClassRes.data),
+    laurelEvents,
+    classStoryPosts,
+  };
+}
