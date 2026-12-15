@@ -77,7 +77,7 @@ export function ChildHomeScreen() {
         level,
         completedLevelIds: completedSet,
         prevLevelId,
-        classRelease: activeChild.classroomId ? classroom.releases[level.id] : undefined,
+        classRelease: activeChild.classroomId ? classroom?.releases[level.id] : undefined,
       });
 
       if (state === 'current' || state === 'unlocked') {
@@ -97,7 +97,7 @@ export function ChildHomeScreen() {
       currentLevel: resolvedCurrent ?? fallbackLevel,
       hasUnplayedUnlockedLevel: foundUnplayedUnlocked,
     };
-  }, [activeChild, classroom.releases]);
+  }, [activeChild, classroom?.releases]);
 
   if (!activeChild) {
     return null;

@@ -1,7 +1,18 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import { MythCrest, ParentGateModal } from './components/ui/MythPrimitives';
 import { MythToastContainer } from './components/ui/MythToast';
+import type { AccountRole } from './core/types';
+import { AuthCallbackScreen } from './features/auth/AuthCallbackScreen';
+import { WelcomeAuthScreen } from './features/auth/WelcomeAuthScreen';
 import { ChildHomeScreen } from './features/child-hub/ChildHomeScreen';
 import { MiniGamesScreen } from './features/child-hub/MiniGamesScreen';
 import { OdysseyMapScreen } from './features/odyssey-map/OdysseyMapScreen';
@@ -10,12 +21,31 @@ import { ProfileSwitchScreen } from './features/profiles/ProfileSwitchScreen';
 import { StoryTimeScreen } from './features/story-time/StoryTimeScreen';
 import { TeacherPortalScreen } from './features/teacher-portal/TeacherPortalScreen';
 import { supabase } from './lib/supabase';
-import { subscribeClassroomRealtime } from './services/platformSupabase';
+import {
+  getCurrentAuthSession,
+  subscribeClassroomRealtime,
+} from './services/platformSupabase';
 import { usePlatformStore } from './store/usePlatformStore';
+import { showToast } from './store/useToastStore';
 
 const OpenWorldVillageScreen = lazy(
   () => import('./features/open-world/OpenWorldVillageScreen'),
 );
+
+function CycladicLoadingScreen() {
+  return (
+    <div className="flex h-dvh w-full flex-col items-center justify-center gap-5 bg-gradient-to-b from-aegean-sky-soft to-aegean-mist px-6 text-center">
+      <div className="myth-panel-static flex flex-col items-center gap-4 rounded-[28px] px-8 py-7">
+        <MythCrest />
+        <div
+          className="h-10 w-10 animate-spin rounded-full border-4 border-aegean-border border-t-aegean-cobalt"
+          aria-hidden="true"
+        />
+        <p className="text-lg font-black text-aegean-navy">Μυθικό Χωριό • Loading...</p>
+      </div>
+    </div>
+  );
+}
 
 function OpenWorldLoadingFallback() {
   return (
@@ -60,12 +90,107 @@ function ProtectedParentRoute() {
   );
 }
 
+function RequireGuest({ children }: { children: ReactNode }) {
+  const authUser = usePlatformStore((s) => s.authUser);
+  const accountRole = usePlatformStore((s) => s.accountRole);
+
+  if (authUser) {
+    return <Navigate to={accountRole === 'teacher' ? '/teacher' : '/profiles'} replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function InviteRouteGuard() {
+  const { code } = useParams<{ code?: string }>();
+  const authUser = usePlatformStore((s) => s.authUser);
+  const accountRole = usePlatformStore((s) => s.accountRole);
+  const setPendingInviteCode = usePlatformStore((s) => s.setPendingInviteCode);
+  const teacherToastShownRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (!authUser) return;
+    if (accountRole === 'teacher') {
+      if (!teacherToastShownRef.current) {
+        teacherToastShownRef.current = true;
+        showToast({
+          message: 'Parent invites require a Parent account',
+          subMessage:
+            'Sign out of your Teacher account or open this link with your personal Parent email.',
+          tone: 'gold',
+        });
+      }
+      return;
+    }
+    if (code) {
+      setPendingInviteCode(code);
+    }
+  }, [accountRole, authUser, code, setPendingInviteCode]);
+
+  if (!authUser) {
+    return <WelcomeAuthScreen />;
+  }
+
+  if (accountRole === 'teacher') {
+    return <Navigate to="/teacher" replace />;
+  }
+
+  return <Navigate to="/profiles" replace />;
+}
+
+function RequireRole({
+  role,
+  requireChild = false,
+  children,
+}: {
+  role: AccountRole;
+  requireChild?: boolean;
+  children: ReactNode;
+}) {
+  const authUser = usePlatformStore((s) => s.authUser);
+  const accountRole = usePlatformStore((s) => s.accountRole);
+  const childCount = usePlatformStore((s) => s.children.length);
+
+  if (!authUser) {
+    return <Navigate to="/welcome" replace />;
+  }
+
+  if (role === 'teacher') {
+    if (accountRole !== 'teacher') {
+      return <Navigate to="/profiles" replace />;
+    }
+    return <>{children}</>;
+  }
+
+  if (accountRole === 'teacher') {
+    return <Navigate to="/teacher" replace />;
+  }
+
+  if (requireChild && childCount === 0) {
+    return <Navigate to="/profiles" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function DefaultRoleRedirect() {
+  const authUser = usePlatformStore((s) => s.authUser);
+  const accountRole = usePlatformStore((s) => s.accountRole);
+
+  if (!authUser) {
+    return <Navigate to="/welcome" replace />;
+  }
+
+  return <Navigate to={accountRole === 'teacher' ? '/teacher' : '/profiles'} replace />;
+}
+
 /**
  * Smooth cross-fade route wrapper: gently fades out & in between pages
  * without jarring snaps or layout flashes.
  */
 function AnimatedRoutes() {
   const location = useLocation();
+  const authInitialized = usePlatformStore((s) => s.authInitialized);
   const [displayLocation, setDisplayLocation] = useState(location);
   const [stage, setStage] = useState<'in' | 'out'>('in');
 
@@ -83,6 +208,16 @@ function AnimatedRoutes() {
     }
   }, [location, displayLocation]);
 
+  const isImmediatePublicRoute =
+    location.pathname === '/preview/story' ||
+    location.pathname === '/auth/callback' ||
+    displayLocation.pathname === '/preview/story' ||
+    displayLocation.pathname === '/auth/callback';
+
+  if (!authInitialized && !isImmediatePublicRoute) {
+    return <CycladicLoadingScreen />;
+  }
+
   return (
     <div
       className={`h-dvh w-full overflow-hidden transition-opacity duration-150 ease-out ${
@@ -91,23 +226,100 @@ function AnimatedRoutes() {
     >
       <div key={displayLocation.pathname} className="myth-page-enter h-full w-full">
         <Routes location={displayLocation}>
-          <Route path="/" element={<Navigate to="/profiles" replace />} />
-          <Route path="/profiles" element={<ProfileSwitchScreen />} />
-          <Route path="/kid/home" element={<ChildHomeScreen />} />
-          <Route path="/kid/map" element={<OdysseyMapScreen />} />
+          {/* Public Routes */}
+          <Route
+            path="/welcome"
+            element={
+              <RequireGuest>
+                <WelcomeAuthScreen />
+              </RequireGuest>
+            }
+          />
+          <Route path="/invite/:code" element={<InviteRouteGuard />} />
+          <Route path="/auth/callback" element={<AuthCallbackScreen />} />
+          <Route path="/preview/story" element={<StoryTimeScreen guestPreview />} />
+
+          {/* Parent-only Routes */}
+          <Route
+            path="/profiles"
+            element={
+              <RequireRole role="parent">
+                <ProfileSwitchScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/parent"
+            element={
+              <RequireRole role="parent">
+                <ProtectedParentRoute />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid"
+            element={
+              <RequireRole role="parent" requireChild>
+                <Navigate to="/kid/home" replace />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/home"
+            element={
+              <RequireRole role="parent" requireChild>
+                <ChildHomeScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/map"
+            element={
+              <RequireRole role="parent" requireChild>
+                <OdysseyMapScreen />
+              </RequireRole>
+            }
+          />
           <Route
             path="/kid/village"
             element={
-              <Suspense fallback={<OpenWorldLoadingFallback />}>
-                <OpenWorldVillageScreen />
-              </Suspense>
+              <RequireRole role="parent" requireChild>
+                <Suspense fallback={<OpenWorldLoadingFallback />}>
+                  <OpenWorldVillageScreen />
+                </Suspense>
+              </RequireRole>
             }
           />
-          <Route path="/kid/stories" element={<StoryTimeScreen />} />
-          <Route path="/kid/games" element={<MiniGamesScreen />} />
-          <Route path="/parent" element={<ProtectedParentRoute />} />
-          <Route path="/teacher" element={<TeacherPortalScreen />} />
-          <Route path="*" element={<Navigate to="/profiles" replace />} />
+          <Route
+            path="/kid/stories"
+            element={
+              <RequireRole role="parent" requireChild>
+                <StoryTimeScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/games"
+            element={
+              <RequireRole role="parent" requireChild>
+                <MiniGamesScreen />
+              </RequireRole>
+            }
+          />
+
+          {/* Teacher-only Route */}
+          <Route
+            path="/teacher"
+            element={
+              <RequireRole role="teacher">
+                <TeacherPortalScreen />
+              </RequireRole>
+            }
+          />
+
+          {/* Default & Catch-all */}
+          <Route path="/" element={<DefaultRoleRedirect />} />
+          <Route path="*" element={<DefaultRoleRedirect />} />
         </Routes>
       </div>
     </div>
@@ -119,30 +331,40 @@ export function App() {
   const setAuthSession = usePlatformStore((s) => s.setAuthSession);
   const refreshCloudState = usePlatformStore((s) => s.refreshCloudState);
   const authUser = usePlatformStore((s) => s.authUser);
-  const classroomId = usePlatformStore((s) => s.classroom.id);
+  const classroomId = usePlatformStore((s) => s.classroom?.id ?? null);
 
   useEffect(() => {
+    let active = true;
     void hydratePublicCatalog();
 
-    if (!supabase) return;
-    void supabase.auth.getSession().then(({ data }) => {
-      const user = data.session?.user;
-      if (user) {
-        void setAuthSession({ userId: user.id, email: user.email ?? '' });
+    void getCurrentAuthSession().then((session) => {
+      if (!active) return;
+      void setAuthSession(session);
+    });
+
+    if (!supabase) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'INITIAL_SESSION') return;
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED') {
+        const user = session?.user;
+        void setAuthSession(user ? { userId: user.id, email: user.email ?? '' } : null);
       }
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const user = session?.user;
-      void setAuthSession(user ? { userId: user.id, email: user.email ?? '' } : null);
-    });
-
-    return () => listener.subscription.unsubscribe();
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, [hydratePublicCatalog, setAuthSession]);
 
   // Live Supabase Realtime sync for teacher level unlocks & Class Story posts
   useEffect(() => {
-    if (!authUser) return;
+    if (!authUser || !classroomId) return;
     const unsubscribe = subscribeClassroomRealtime(classroomId, () => {
       void refreshCloudState();
     });

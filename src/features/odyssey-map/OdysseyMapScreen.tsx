@@ -257,7 +257,8 @@ export function OdysseyMapScreen() {
 
     return CURRICULUM_LEVELS.map((level, idx) => {
       const prevLevelId = idx > 0 ? CURRICULUM_LEVELS[idx - 1].id : undefined;
-      const classRelease = classroom.releases[level.id];
+      const classRelease = classroom?.releases[level.id];
+      const teacherLabel = classroom?.teacherDisplayName || 'your teacher';
       const state = resolveLevelState({
         classroomId: activeChild.classroomId,
         level,
@@ -271,12 +272,12 @@ export function OdysseyMapScreen() {
         if (classRelease?.status === 'scheduled' && classRelease.releaseAt) {
           lockedReason = {
             el: 'Θα το ξεκλειδώσει η δασκάλα σου!',
-            en: `Unlocks with ${classroom.teacherDisplayName} • ${formatScheduledDate(classRelease.releaseAt)}`,
+            en: `Unlocks with ${teacherLabel} • ${formatScheduledDate(classRelease.releaseAt)}`,
           };
         } else {
           lockedReason = {
             el: 'Θα το ξεκλειδώσει η δασκάλα σου!',
-            en: `Unlocks with ${classroom.teacherDisplayName} • Term ${level.termNumber}`,
+            en: `Unlocks with ${teacherLabel} • Term ${level.termNumber}`,
           };
         }
       } else if (state === 'sequence_locked') {
@@ -671,7 +672,7 @@ export function OdysseyMapScreen() {
 
           {/* Center Bilingual Mode Badge */}
           <div className="order-3 flex w-full justify-center md:order-2 md:w-auto">
-            {isSchoolLinked ? (
+            {isSchoolLinked && classroom ? (
               <MythBadge tone="olive" className="px-4 py-1.5 text-[13px]">
                 <span>
                   Τάξη {classroom.teacherDisplayName} • Term {classroom.activeTerm}

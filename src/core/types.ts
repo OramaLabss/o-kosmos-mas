@@ -64,8 +64,42 @@ export interface ClassroomStudentSummary {
   linkedChildId?: string;
 }
 
+export type AccountRole = 'parent' | 'teacher';
+
+export interface SchoolSummary {
+  id: string;
+  name: string;
+  countryCode: string;
+  teacherJoinCode: string;
+  role: 'school_admin' | 'teacher';
+}
+
+export interface ParentInviteSummary {
+  id: string;
+  classroomId: string;
+  schoolId: string | null;
+  inviteCode: string;
+  invitedEmail?: string | null;
+  childHintName?: string | null;
+  expiresAt: string;
+  redeemedAt?: string | null;
+  redeemedChildId?: string | null;
+}
+
+export interface InvitePreview {
+  ok: boolean;
+  inviteType?: 'personal_invite' | 'class_code';
+  code?: string;
+  schoolName?: string;
+  className?: string;
+  teacherDisplayName?: string;
+  childHintName?: string | null;
+  error?: string;
+}
+
 export interface Classroom {
   id: string;
+  schoolId?: string | null;
   schoolName: string;
   className: string;
   teacherDisplayName: string;

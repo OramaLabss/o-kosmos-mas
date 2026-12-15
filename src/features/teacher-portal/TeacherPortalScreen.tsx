@@ -2,17 +2,21 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowLeft,
   Award,
   BarChart3,
   BookOpen,
+  Building2,
   Calendar,
   Check,
-  Compass,
   Copy,
   GraduationCap,
+  KeyRound,
+  Link2,
   Lock,
+  LogOut,
+  Mail,
   MessageSquarePlus,
+  Plus,
   QrCode,
   RefreshCw,
   Send,
@@ -21,11 +25,11 @@ import {
   Star,
   Trophy,
   Unlock,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
-import { OnboardingWizardModal } from '../../components/ui/OnboardingWizardModal';
 import {
   GreekWordChip,
   MythAvatar,
@@ -54,6 +58,17 @@ type TeacherTab = 'releases' | 'class' | 'story' | 'codes' | 'curriculum';
 type TermFilter = 1 | 2 | 3 | 'all';
 
 const VALID_TABS: TeacherTab[] = ['releases', 'class', 'story', 'codes', 'curriculum'];
+
+const COUNTRY_OPTIONS: { code: string; label: string }[] = [
+  { code: 'GB', label: 'GB — United Kingdom' },
+  { code: 'GR', label: 'GR — Greece (Ελλάδα)' },
+  { code: 'CY', label: 'CY — Cyprus (Κύπρος)' },
+  { code: 'DE', label: 'DE — Germany' },
+  { code: 'US', label: 'US — United States' },
+  { code: 'AU', label: 'AU — Australia' },
+  { code: 'FR', label: 'FR — France' },
+  { code: 'Other', label: 'Other' },
+];
 
 const LAUREL_SKILLS: { id: LaurelSkill; description: string }[] = [
   { id: 'Perseverance', description: 'Kept trying on tricky puzzles' },
@@ -89,9 +104,9 @@ const TERM_VOCABULARY: {
 ];
 
 function formatScheduledBadgeDate(iso: string | null): string {
-  if (!iso) return 'Mon Oct 14';
+  if (!iso) return 'Upcoming';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'Mon Oct 14';
+  if (Number.isNaN(d.getTime())) return 'Upcoming';
   return new Intl.DateTimeFormat('en-US', {
     weekday: 'short',
     month: 'short',
@@ -100,15 +115,37 @@ function formatScheduledBadgeDate(iso: string | null): string {
   }).format(d);
 }
 
+function formatExpiryLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(d);
+}
+
 export function TeacherPortalScreen() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const authUser = usePlatformStore((s) => s.authUser);
+  const school = usePlatformStore((s) => s.school);
+  const classrooms = usePlatformStore((s) => s.classrooms);
   const classroom = usePlatformStore((s) => s.classroom);
+  const parentInvites = usePlatformStore((s) => s.parentInvites);
+  const authUser = usePlatformStore((s) => s.authUser);
+  const accountDisplayName = usePlatformStore((s) => s.accountDisplayName);
+  const cloudSyncing = usePlatformStore((s) => s.cloudSyncing);
   const children = usePlatformStore((s) => s.children);
   const classStoryPosts = usePlatformStore((s) => s.classStoryPosts);
   const laurelEvents = usePlatformStore((s) => s.laurelEvents);
+
+  const createSchool = usePlatformStore((s) => s.createSchool);
+  const joinSchoolByCode = usePlatformStore((s) => s.joinSchoolByCode);
+  const createTeacherClassroom = usePlatformStore((s) => s.createTeacherClassroom);
+  const selectClassroom = usePlatformStore((s) => s.selectClassroom);
+  const createParentInvite = usePlatformStore((s) => s.createParentInvite);
+  const signOutAndReset = usePlatformStore((s) => s.signOutAndReset);
   const setClassReleaseStatus = usePlatformStore((s) => s.setClassReleaseStatus);
   const awardLaurelPoints = usePlatformStore((s) => s.awardLaurelPoints);
   const postClassStory = usePlatformStore((s) => s.postClassStory);
@@ -133,22 +170,77 @@ export function TeacherPortalScreen() {
     };
   }, []);
 
-  const [selectedTerm, setSelectedTerm] = useState<TermFilter>(classroom.activeTerm);
+  // State A: School setup form state
+  const [schoolNameInput, setSchoolNameInput] = useState('');
+  const [countryCodeInput, setCountryCodeInput] = useState('GB');
+  const [creatingSchool, setCreatingSchool] = useState(false);
+
+  const [joinSchoolCodeInput, setJoinSchoolCodeInput] = useState('');
+  const [joiningSchool, setJoiningSchool] = useState(false);
+
+  // State B & New Class modal: Classroom creation state
+  const [classNameInput, setClassNameInput] = useState('');
+  const [teacherDisplayInput, setTeacherDisplayInput] = useState(accountDisplayName || '');
+  const [teacherDisplayTouched, setTeacherDisplayTouched] = useState(false);
+  const [creatingClass, setCreatingClass] = useState(false);
+  const [showNewClassModal, setShowNewClassModal] = useState(false);
+
+  useEffect(() => {
+    if (!teacherDisplayTouched && accountDisplayName) {
+      setTeacherDisplayInput(accountDisplayName);
+    }
+  }, [accountDisplayName, teacherDisplayTouched]);
+
+  // State C: Active workspace UI state
+  const [selectedTerm, setSelectedTerm] = useState<TermFilter>(classroom?.activeTerm ?? 1);
   const [copiedCode, setCopiedCode] = useState(false);
-  const [wizardOpen, setWizardOpen] = useState(false);
+  const [copiedInviteLink, setCopiedInviteLink] = useState(false);
+  const [copiedSchoolCode, setCopiedSchoolCode] = useState(false);
+  const [copiedPersonalInviteId, setCopiedPersonalInviteId] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  // Tracked Parent Invite form state
+  const [inviteEmailInput, setInviteEmailInput] = useState('');
+  const [inviteChildHintInput, setInviteChildHintInput] = useState('');
+  const [creatingInvite, setCreatingInvite] = useState(false);
 
   // Live Classroom Analytics state
   const [analytics, setAnalytics] = useState<ClassroomAnalyticsBundle | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [insightsStudentId, setInsightsStudentId] = useState<string | null>(null);
 
+  // Confirm re-locking an already-completed level
+  const [confirmRelockLevelId, setConfirmRelockLevelId] = useState<string | null>(null);
+
+  // Award Laurel Points modal state
+  const [awardStudent, setAwardStudent] = useState<ClassroomStudentSummary | null>(null);
+  const [selectedSkill, setSelectedSkill] = useState<LaurelSkill>('Perseverance');
+  const [awardNote, setAwardNote] = useState('');
+
+  // Class Story composer modal state
+  const [showStoryModal, setShowStoryModal] = useState(false);
+  const [storyDraft, setStoryDraft] = useState('');
+
+  useEffect(() => {
+    if (classroom) {
+      setSelectedTerm(classroom.activeTerm);
+      setInsightsStudentId(null);
+      setConfirmRelockLevelId(null);
+      setAwardStudent(null);
+    }
+  }, [classroom?.id, classroom?.activeTerm]);
+
+  const activeClassroomId = classroom?.id ?? null;
+  const activeStudents = useMemo(() => classroom?.students ?? [], [classroom]);
+
   const loadAnalytics = useCallback(
     async (showFeedback = false) => {
+      if (!activeClassroomId) return;
       setLoadingAnalytics(true);
       try {
         const bundle = await fetchClassroomAnalytics({
-          classroomId: classroom.id,
-          students: classroom.students,
+          classroomId: activeClassroomId,
+          students: activeStudents,
           localChildren: children,
         });
         setAnalytics(bundle);
@@ -166,15 +258,19 @@ export function TeacherPortalScreen() {
         setLoadingAnalytics(false);
       }
     },
-    [classroom.id, classroom.students, children],
+    [activeClassroomId, activeStudents, children],
   );
 
   useEffect(() => {
+    if (!activeClassroomId) {
+      setAnalytics(null);
+      return;
+    }
     let cancelled = false;
     setLoadingAnalytics(true);
     void fetchClassroomAnalytics({
-      classroomId: classroom.id,
-      students: classroom.students,
+      classroomId: activeClassroomId,
+      students: activeStudents,
       localChildren: children,
     })
       .then((bundle) => {
@@ -186,7 +282,7 @@ export function TeacherPortalScreen() {
     return () => {
       cancelled = true;
     };
-  }, [classroom.id, classroom.students, children]);
+  }, [activeClassroomId, activeStudents, children]);
 
   const analyticsByStudentId = useMemo(
     () => new Map((analytics?.students ?? []).map((s) => [s.studentId, s])),
@@ -194,39 +290,12 @@ export function TeacherPortalScreen() {
   );
 
   const insightsStudent = useMemo(
-    () => classroom.students.find((s) => s.id === insightsStudentId) ?? null,
-    [classroom.students, insightsStudentId],
+    () => activeStudents.find((s) => s.id === insightsStudentId) ?? null,
+    [activeStudents, insightsStudentId],
   );
   const insightsSummary = insightsStudent
     ? (analyticsByStudentId.get(insightsStudent.id) ?? null)
     : null;
-
-  // Confirm re-locking an already-completed level
-  const [confirmRelockLevelId, setConfirmRelockLevelId] = useState<string | null>(null);
-
-  // Award Laurel Points modal state
-  const [awardStudent, setAwardStudent] = useState<ClassroomStudentSummary | null>(null);
-  const [selectedSkill, setSelectedSkill] = useState<LaurelSkill>('Perseverance');
-  const [awardNote, setAwardNote] = useState('');
-
-  // Class Story composer modal state
-  const [showStoryModal, setShowStoryModal] = useState(false);
-  const [storyDraft, setStoryDraft] = useState('');
-
-  const handleCopyClassCode = async () => {
-    try {
-      await navigator.clipboard.writeText(classroom.classCode);
-    } catch {
-      // Clipboard API may be unavailable in restricted contexts; still confirm demo copy
-    }
-    setCopiedCode(true);
-    showToast({
-      message: `Copied ${classroom.classCode}!`,
-      subMessage: 'Parents can enter this code in Parent Hub → School Sync.',
-      tone: 'olive',
-    });
-    window.setTimeout(() => setCopiedCode(false), 2200);
-  };
 
   const filteredLevels = useMemo(() => {
     if (selectedTerm === 'all') return CURRICULUM_LEVELS;
@@ -237,6 +306,536 @@ export function TeacherPortalScreen() {
     () => CURRICULUM_LEVELS.find((l) => l.id === confirmRelockLevelId) ?? null,
     [confirmRelockLevelId],
   );
+
+  const classInvites = useMemo(() => {
+    if (!classroom) return [];
+    return parentInvites.filter((inv) => inv.classroomId === classroom.id);
+  }, [parentInvites, classroom]);
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOutAndReset();
+      navigate('/welcome', { replace: true });
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  const handleCopyText = async (text: string): Promise<boolean> => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleCopySchoolJoinCode = async () => {
+    if (!school) return;
+    await handleCopyText(school.teacherJoinCode);
+    setCopiedSchoolCode(true);
+    showToast({
+      message: `Copied ${school.teacherJoinCode}!`,
+      subMessage: `Share this join code with colleagues at ${school.name}.`,
+      tone: 'olive',
+    });
+    window.setTimeout(() => setCopiedSchoolCode(false), 2200);
+  };
+
+  const handleCreateSchoolSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = schoolNameInput.trim();
+    if (!trimmed) {
+      showToast({
+        message: 'School name required',
+        subMessage: 'Please enter your Greek school or academy name.',
+        tone: 'danger',
+      });
+      return;
+    }
+    setCreatingSchool(true);
+    try {
+      const res = await createSchool({
+        schoolName: trimmed,
+        countryCode: countryCodeInput,
+      });
+      if (!res.ok || !res.school) {
+        showToast({
+          message: 'Could not register school',
+          subMessage: res.error ?? 'Please try again.',
+          tone: 'danger',
+        });
+        return;
+      }
+      setSchoolNameInput('');
+      showToast({
+        message: `${res.school.name} registered!`,
+        subMessage: `Colleague Teacher Join Code: ${res.school.teacherJoinCode}`,
+        tone: 'olive',
+      });
+    } finally {
+      setCreatingSchool(false);
+    }
+  };
+
+  const handleJoinSchoolSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const code = joinSchoolCodeInput.trim().toUpperCase();
+    if (!code) {
+      showToast({
+        message: 'Teacher join code required',
+        subMessage: 'Enter a school code such as SCH-XXXXX.',
+        tone: 'danger',
+      });
+      return;
+    }
+    setJoiningSchool(true);
+    try {
+      const res = await joinSchoolByCode(code);
+      if (!res.ok || !res.school) {
+        showToast({
+          message: 'Could not join school',
+          subMessage: res.error ?? `No school found for code "${code}".`,
+          tone: 'danger',
+        });
+        return;
+      }
+      setJoinSchoolCodeInput('');
+      showToast({
+        message: `Joined ${res.school.name}!`,
+        subMessage: 'Now create or select a classroom to invite families.',
+        tone: 'olive',
+      });
+    } finally {
+      setJoiningSchool(false);
+    }
+  };
+
+  const handleCreateClassroomSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!school) return;
+    const cleanClass = classNameInput.trim();
+    if (!cleanClass) {
+      showToast({
+        message: 'Class name required',
+        subMessage: 'Enter a class name such as "Year 2 – Olive Owls".',
+        tone: 'danger',
+      });
+      return;
+    }
+    setCreatingClass(true);
+    try {
+      const res = await createTeacherClassroom({
+        schoolName: school.name,
+        className: cleanClass,
+        teacherDisplayName: teacherDisplayInput.trim() || accountDisplayName || 'Teacher',
+      });
+      if (!res.ok) {
+        showToast({
+          message: 'Could not create classroom',
+          subMessage: res.error ?? 'Please try again.',
+          tone: 'danger',
+        });
+        return;
+      }
+      setClassNameInput('');
+      setShowNewClassModal(false);
+      showToast({
+        message: `${cleanClass} created!`,
+        subMessage: res.classCode
+          ? `Class Invite Code: ${res.classCode}`
+          : 'Your classroom is ready.',
+        tone: 'olive',
+      });
+    } finally {
+      setCreatingClass(false);
+    }
+  };
+
+  // =========================================================================
+  // STATE A: NO SCHOOL YET (!school)
+  // =========================================================================
+  if (!school) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-aegean-mist text-aegean-navy">
+        <header className="border-b-[2.5px] border-aegean-border bg-cycladic-white">
+          <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3">
+              <MythCrest primary="en" clickable />
+              <MythBadge tone="gold">TEACHER PORTAL</MythBadge>
+              {cloudSyncing ? <MythBadge tone="cobalt">Syncing...</MythBadge> : null}
+            </div>
+            <div className="flex items-center gap-3">
+              {authUser?.email ? (
+                <span className="hidden text-xs font-extrabold text-aegean-navy-muted sm:inline">
+                  {authUser.email}
+                </span>
+              ) : null}
+              <MythButton
+                variant="white"
+                size="sm"
+                disabled={signingOut}
+                icon={<LogOut className="h-4 w-4" />}
+                onClick={() => void handleSignOut()}
+              >
+                {signingOut ? 'Signing Out...' : 'Sign Out'}
+              </MythButton>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-4 py-8 sm:px-6 lg:px-8">
+          <div className="mb-7 text-center">
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-aegean-cobalt">
+              Multi-School Educator Onboarding
+            </p>
+            <h1 className="mt-1.5 text-[26px] font-black tracking-tight text-aegean-navy sm:text-[34px]">
+              Set Up Your School • Δημιουργία Σχολείου
+            </h1>
+            <p className="mx-auto mt-2 max-w-2xl text-sm font-bold text-aegean-navy-muted sm:text-[15.5px]">
+              Register a new Greek school or join an existing school team with a colleague&apos;s join code.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {/* Card 1: Register a New School */}
+            <MythCard interactive={false} className="flex flex-col justify-between gap-5 p-6">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-olympus-gold-border bg-olympus-gold text-aegean-navy">
+                    <Building2 className="h-5 w-5" strokeWidth={2.5} />
+                  </span>
+                  <div>
+                    <h2 className="text-[20px] font-black text-aegean-navy">
+                      Register a New School
+                    </h2>
+                    <p className="text-xs font-bold text-aegean-navy-muted">
+                      Creates a shared school workspace &amp; teacher join code
+                    </p>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => void handleCreateSchoolSubmit(e)}
+                  className="mt-5 flex flex-col gap-4"
+                >
+                  <div>
+                    <label
+                      htmlFor="register-school-name"
+                      className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                    >
+                      School Name
+                    </label>
+                    <input
+                      id="register-school-name"
+                      type="text"
+                      required
+                      value={schoolNameInput}
+                      onChange={(e) => setSchoolNameInput(e.target.value)}
+                      placeholder="e.g. St. Sophia Greek School"
+                      className="min-h-[46px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-[15px] font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="register-school-country"
+                      className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                    >
+                      Country
+                    </label>
+                    <select
+                      id="register-school-country"
+                      value={countryCodeInput}
+                      onChange={(e) => setCountryCodeInput(e.target.value)}
+                      className="min-h-[46px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-[15px] font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                    >
+                      {COUNTRY_OPTIONS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <MythButton
+                    type="submit"
+                    variant="cobalt"
+                    size="portal"
+                    disabled={creatingSchool}
+                    icon={<Plus className="h-4 w-4" />}
+                    className="mt-1 w-full"
+                  >
+                    {creatingSchool ? 'Registering School...' : 'Register School'}
+                  </MythButton>
+                </form>
+              </div>
+            </MythCard>
+
+            {/* Card 2: Join an Existing School */}
+            <MythCard interactive={false} className="flex flex-col justify-between gap-5 p-6">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-aegean-cobalt bg-aegean-sky-soft text-aegean-cobalt">
+                    <KeyRound className="h-5 w-5" strokeWidth={2.5} />
+                  </span>
+                  <div>
+                    <h2 className="text-[20px] font-black text-aegean-navy">
+                      Join an Existing School
+                    </h2>
+                    <p className="text-xs font-bold text-aegean-navy-muted">
+                      Enter the Teacher Join Code shared by your school admin
+                    </p>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => void handleJoinSchoolSubmit(e)}
+                  className="mt-5 flex flex-col gap-4"
+                >
+                  <div>
+                    <label
+                      htmlFor="join-school-code"
+                      className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                    >
+                      Teacher Join Code
+                    </label>
+                    <input
+                      id="join-school-code"
+                      type="text"
+                      required
+                      value={joinSchoolCodeInput}
+                      onChange={(e) => setJoinSchoolCodeInput(e.target.value.toUpperCase())}
+                      placeholder="e.g. SCH-7K9P2"
+                      className="min-h-[46px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-[15px] font-black uppercase tracking-wider text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/60 p-3.5 text-xs font-bold text-aegean-navy-muted">
+                    Colleagues at the same school can each manage their own classes while keeping families cleanly separated by class code.
+                  </div>
+
+                  <MythButton
+                    type="submit"
+                    variant="olive"
+                    size="portal"
+                    disabled={joiningSchool}
+                    icon={<Link2 className="h-4 w-4" />}
+                    className="mt-1 w-full"
+                  >
+                    {joiningSchool ? 'Joining School...' : 'Join School'}
+                  </MythButton>
+                </form>
+              </div>
+            </MythCard>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // STATE B: HAS SCHOOL, NO CLASSES YET (school && !classroom)
+  // =========================================================================
+  if (!classroom) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-aegean-mist text-aegean-navy">
+        <header className="border-b-[2.5px] border-aegean-border bg-cycladic-white">
+          <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3">
+              <MythCrest primary="en" clickable />
+              <MythBadge tone="gold">TEACHER PORTAL</MythBadge>
+            </div>
+            <div className="flex items-center gap-3">
+              {authUser?.email ? (
+                <span className="hidden text-xs font-extrabold text-aegean-navy-muted sm:inline">
+                  {authUser.email}
+                </span>
+              ) : null}
+              <MythButton
+                variant="white"
+                size="sm"
+                disabled={signingOut}
+                icon={<LogOut className="h-4 w-4" />}
+                onClick={() => void handleSignOut()}
+              >
+                {signingOut ? 'Signing Out...' : 'Sign Out'}
+              </MythButton>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col justify-center px-4 py-8 sm:px-6">
+          <MythCard interactive={false} className="flex flex-col gap-5 p-6 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-olympus-gold-border bg-olympus-cream p-4">
+              <div>
+                <p className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                  Active School • {school.countryCode}
+                </p>
+                <h2 className="text-[20px] font-black text-aegean-navy">{school.name}</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <MythBadge tone="gold" className="tabular-nums">
+                  Join Code: {school.teacherJoinCode}
+                </MythBadge>
+                <MythButton
+                  variant="white"
+                  size="sm"
+                  icon={copiedSchoolCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  onClick={() => void handleCopySchoolJoinCode()}
+                >
+                  {copiedSchoolCode ? 'Copied' : 'Copy'}
+                </MythButton>
+              </div>
+            </div>
+
+            <div>
+              <h1 className="text-[24px] font-black tracking-tight text-aegean-navy sm:text-[28px]">
+                Create Your First Classroom
+              </h1>
+              <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                Δημιουργία Τάξης • Set up your class to unlock Odyssey level pacing and invite families.
+              </p>
+            </div>
+
+            <form
+              onSubmit={(e) => void handleCreateClassroomSubmit(e)}
+              className="flex flex-col gap-4"
+            >
+              <div>
+                <label
+                  htmlFor="first-class-name"
+                  className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                >
+                  Class Name
+                </label>
+                <input
+                  id="first-class-name"
+                  type="text"
+                  required
+                  value={classNameInput}
+                  onChange={(e) => setClassNameInput(e.target.value)}
+                  placeholder="e.g. Year 2 – Olive Owls"
+                  className="min-h-[46px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-[15px] font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="first-teacher-display"
+                  className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                >
+                  Teacher Display Name (Shown to Parents)
+                </label>
+                <input
+                  id="first-teacher-display"
+                  type="text"
+                  required
+                  value={teacherDisplayInput}
+                  onChange={(e) => {
+                    setTeacherDisplayTouched(true);
+                    setTeacherDisplayInput(e.target.value);
+                  }}
+                  placeholder="e.g. Ms. Georgiou"
+                  className="min-h-[46px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-[15px] font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                />
+              </div>
+
+              <MythButton
+                type="submit"
+                variant="cobalt"
+                size="portal"
+                disabled={creatingClass}
+                icon={<Plus className="h-4 w-4" />}
+                className="mt-1 w-full"
+              >
+                {creatingClass ? 'Creating Classroom...' : 'Create Classroom'}
+              </MythButton>
+            </form>
+          </MythCard>
+        </main>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // STATE C: ACTIVE SCHOOL & CLASS (school && classroom)
+  // =========================================================================
+  const shareableClassUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/invite/${classroom.classCode}`
+      : `/invite/${classroom.classCode}`;
+
+  const handleCopyClassCode = async () => {
+    await handleCopyText(classroom.classCode);
+    setCopiedCode(true);
+    showToast({
+      message: `Copied ${classroom.classCode}!`,
+      subMessage: 'Parents can enter this code in Parent Corner → School Sync.',
+      tone: 'olive',
+    });
+    window.setTimeout(() => setCopiedCode(false), 2200);
+  };
+
+  const handleCopyClassInviteLink = async () => {
+    await handleCopyText(shareableClassUrl);
+    setCopiedInviteLink(true);
+    showToast({
+      message: 'Class Invite Link Copied!',
+      subMessage: shareableClassUrl,
+      tone: 'olive',
+    });
+    window.setTimeout(() => setCopiedInviteLink(false), 2200);
+  };
+
+  const handleCreateTrackedInvite = async (e: FormEvent) => {
+    e.preventDefault();
+    setCreatingInvite(true);
+    try {
+      const res = await createParentInvite({
+        invitedEmail: inviteEmailInput.trim() || undefined,
+        childHintName: inviteChildHintInput.trim() || undefined,
+      });
+      if (!res.ok || !res.invite) {
+        showToast({
+          message: 'Could not create invite',
+          subMessage: res.error ?? 'Please try again.',
+          tone: 'danger',
+        });
+        return;
+      }
+      setInviteEmailInput('');
+      setInviteChildHintInput('');
+      showToast({
+        message: `Invite ${res.invite.inviteCode} created!`,
+        subMessage: res.invite.childHintName
+          ? `Ready for ${res.invite.childHintName}'s family.`
+          : 'Copy the tracked invite link below to share with parents.',
+        tone: 'olive',
+      });
+    } finally {
+      setCreatingInvite(false);
+    }
+  };
+
+  const handleCopyPersonalInvite = async (inviteId: string, inviteCode: string) => {
+    const url =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/invite/${inviteCode}`
+        : `/invite/${inviteCode}`;
+    await handleCopyText(url);
+    setCopiedPersonalInviteId(inviteId);
+    showToast({
+      message: `Copied invite link (${inviteCode})!`,
+      subMessage: url,
+      tone: 'olive',
+    });
+    window.setTimeout(() => {
+      setCopiedPersonalInviteId((prev) => (prev === inviteId ? null : prev));
+    }, 2200);
+  };
 
   const handleToggleRelease = (levelId: string, nextUnlocked: boolean, completedCount: number) => {
     if (nextUnlocked) {
@@ -334,8 +933,8 @@ export function TeacherPortalScreen() {
   return (
     <div className="h-dvh overflow-hidden bg-aegean-mist text-aegean-navy flex flex-col md:flex-row">
       {/* Deep Aegean Navy Left Sidebar (md+, pinned permanently) */}
-      <aside className="hidden md:flex md:w-[248px] md:h-full md:shrink-0 md:flex-col md:justify-between md:overflow-y-auto bg-aegean-navy text-cycladic-white p-5">
-        <div className="flex flex-col gap-6">
+      <aside className="hidden md:flex md:w-[264px] md:h-full md:shrink-0 md:flex-col md:justify-between md:overflow-y-auto bg-aegean-navy text-cycladic-white p-5">
+        <div className="flex flex-col gap-5">
           <div>
             <MythCrest dark primary="en" clickable />
             <p className="mt-1.5 pl-1 text-xs font-black tracking-[0.14em] text-olympus-gold uppercase">
@@ -343,7 +942,58 @@ export function TeacherPortalScreen() {
             </p>
           </div>
 
-          <nav aria-label="Teacher Portal navigation" className="flex flex-col gap-2.5">
+          {/* School Badge & Multi-Class Switcher */}
+          <div className="flex flex-col gap-2.5 rounded-2xl border-2 border-[#2A4E7E] bg-[#13325B] p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-black uppercase tracking-wider text-olympus-gold">
+                  {school.countryCode} School
+                </p>
+                <p className="truncate text-sm font-black text-cycladic-white">{school.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCopySchoolJoinCode()}
+                title="Copy teacher join code for colleagues"
+                className="myth-tactile shrink-0 rounded-lg border border-[#3B60A8] bg-[#1E3F6E] px-2 py-1 text-[11px] font-black text-olympus-gold tabular-nums hover:bg-[#274F88]"
+              >
+                {copiedSchoolCode ? 'Copied!' : school.teacherJoinCode}
+              </button>
+            </div>
+
+            <div>
+              <label
+                htmlFor="sidebar-class-switcher"
+                className="mb-1 block text-[10.5px] font-black uppercase tracking-wider text-moonlight-muted"
+              >
+                Active Classroom
+              </label>
+              <select
+                id="sidebar-class-switcher"
+                value={classroom.id}
+                onChange={(e) => void selectClassroom(e.target.value)}
+                className="min-h-[38px] w-full rounded-xl border-2 border-[#3B60A8] bg-[#0B2545] px-2.5 py-1.5 text-xs font-extrabold text-cycladic-white focus:border-olympus-gold focus:outline-none"
+              >
+                {classrooms.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.className} ({c.totalStudents} students)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <MythButton
+              variant="gold"
+              size="sm"
+              className="w-full"
+              icon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => setShowNewClassModal(true)}
+            >
+              + New Class
+            </MythButton>
+          </div>
+
+          <nav aria-label="Teacher Portal navigation" className="flex flex-col gap-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -352,7 +1002,7 @@ export function TeacherPortalScreen() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`myth-tactile flex min-h-[46px] w-full items-center justify-between rounded-[14px] px-3.5 py-2.5 text-[15px] font-extrabold ${
+                  className={`myth-tactile flex min-h-[44px] w-full items-center justify-between rounded-[14px] px-3.5 py-2 text-[14.5px] font-extrabold ${
                     isActive ? 'myth-btn-gold' : 'myth-btn-navy'
                   }`}
                 >
@@ -377,7 +1027,7 @@ export function TeacherPortalScreen() {
           </nav>
         </div>
 
-        <div className="flex flex-col gap-3">
+        <div className="mt-5 flex flex-col gap-3">
           {/* Flat static Controlled Pacing tip card */}
           <div className="rounded-2xl border-2 border-[#2A4E7E] bg-[#13325B] p-3.5">
             <p className="flex items-center gap-1.5 text-xs font-black text-olympus-gold uppercase tracking-wider">
@@ -393,10 +1043,11 @@ export function TeacherPortalScreen() {
             variant="white"
             size="portal"
             className="w-full"
-            icon={<ArrowLeft className="h-4 w-4" />}
-            onClick={() => navigate('/profiles')}
+            disabled={signingOut}
+            icon={<LogOut className="h-4 w-4" />}
+            onClick={() => void handleSignOut()}
           >
-            Back to App
+            {signingOut ? 'Signing Out...' : 'Sign Out'}
           </MythButton>
         </div>
       </aside>
@@ -407,41 +1058,68 @@ export function TeacherPortalScreen() {
         <header className="shrink-0 z-30 md:z-20 border-b-[2.5px] border-aegean-border bg-cycladic-white">
           <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between md:py-4 lg:px-8">
             <div className="min-w-0">
-              <div className="mb-1.5 flex items-center justify-between gap-2 md:hidden">
+              {/* Mobile Top Bar */}
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 md:hidden">
                 <div className="flex items-center gap-2">
                   <MythCrest primary="en" clickable />
-                  <MythBadge tone="gold">TEACHER PORTAL</MythBadge>
+                  <MythBadge tone="gold">TEACHER</MythBadge>
                 </div>
-                <MythButton
-                  variant="white"
-                  size="sm"
-                  icon={<ArrowLeft className="h-3.5 w-3.5" />}
-                  onClick={() => navigate('/profiles')}
-                >
-                  App
-                </MythButton>
+                <div className="flex items-center gap-2">
+                  <MythButton
+                    variant="gold"
+                    size="sm"
+                    icon={<Plus className="h-3.5 w-3.5" />}
+                    onClick={() => setShowNewClassModal(true)}
+                  >
+                    New Class
+                  </MythButton>
+                  <MythButton
+                    variant="white"
+                    size="sm"
+                    disabled={signingOut}
+                    icon={<LogOut className="h-3.5 w-3.5" />}
+                    onClick={() => void handleSignOut()}
+                  >
+                    Sign Out
+                  </MythButton>
+                </div>
               </div>
+
+              {/* Mobile School + Class Switcher */}
+              <div className="mb-2 flex flex-wrap items-center gap-2 md:hidden">
+                <span className="text-xs font-black text-aegean-cobalt">{school.name}</span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopySchoolJoinCode()}
+                  className="rounded-lg border border-olympus-gold-border bg-olympus-cream px-2 py-0.5 text-[11px] font-black text-aegean-navy tabular-nums"
+                >
+                  {copiedSchoolCode ? 'Copied!' : school.teacherJoinCode}
+                </button>
+                <select
+                  aria-label="Switch classroom"
+                  value={classroom.id}
+                  onChange={(e) => void selectClassroom(e.target.value)}
+                  className="min-h-[34px] flex-1 rounded-xl border-2 border-aegean-border bg-aegean-mist px-2.5 py-1 text-xs font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                >
+                  {classrooms.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.className} ({c.totalStudents})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <h1 className="text-[19px] sm:text-[24px] lg:text-[27px] font-black tracking-tight text-aegean-navy leading-tight">
                 {classroom.className} • {classroom.teacherDisplayName} • {classroom.schoolName}
               </h1>
               <p className="mt-0.5 text-xs sm:text-[14.5px] font-bold text-aegean-navy-muted tabular-nums">
                 {classroom.totalStudents} students linked • {classroom.connectedFamilies} families connected • Term {classroom.activeTerm}
+                {cloudSyncing ? ' • Syncing...' : ''}
               </p>
             </div>
 
-            {/* Shadowed Olympus Gold Class Code Bar + Guided Setup Wizard */}
+            {/* Shadowed Olympus Gold Class Code Bar */}
             <div className="flex flex-wrap items-center gap-2.5">
-              {!authUser ? (
-                <MythButton
-                  variant="cobalt"
-                  size="sm"
-                  className="sm:min-h-[44px] sm:px-4"
-                  icon={<Compass className="h-4 w-4" />}
-                  onClick={() => setWizardOpen(true)}
-                >
-                  Guided Setup Wizard
-                </MythButton>
-              ) : null}
               <div className="inline-flex items-center gap-3 rounded-[16px] border-[2.5px] border-olympus-gold-border bg-olympus-gold px-3.5 py-1.5 sm:py-2 text-aegean-navy shadow-[0_4px_0_#B45309]">
                 <span className="text-xs sm:text-[15px] font-black tracking-wide tabular-nums">
                   Class Code: {classroom.classCode}
@@ -463,7 +1141,7 @@ export function TeacherPortalScreen() {
         <main className="flex-1 min-h-0 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1280px] px-4 py-5 sm:px-6 md:py-7 lg:px-8">
 
-          {/* MAIN WORKSPACE: 2-Column on lg: for Level Release / My Class */}
+          {/* MAIN WORKSPACE: 2-Column on lg: for Level Release */}
           {isSplitWorkspace ? (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               {/* Column A: Odyssey Level Release Schedule */}
@@ -486,11 +1164,11 @@ export function TeacherPortalScreen() {
                     </div>
                   </div>
 
-                  {/* Presenter Reminder Banner */}
+                  {/* Live Sync Banner */}
                   <div className="flex items-start gap-2.5 rounded-2xl border-2 border-olympus-gold-border/60 bg-olympus-cream px-4 py-3 text-sm font-extrabold text-aegean-navy">
                     <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-olympus-gold-dark" />
                     <span>
-                      Unlocking Level 6 here immediately updates Elena’s Odyssey Map & Maria’s Parent Hub!
+                      Unlocking or scheduling an island here immediately updates every linked student’s Odyssey Map &amp; Parent Hub.
                     </span>
                   </div>
 
@@ -607,7 +1285,7 @@ export function TeacherPortalScreen() {
                           id="class-avatars-heading"
                           className="text-[19px] sm:text-[21px] font-black text-aegean-navy"
                         >
-                          Class Avatars & Laurel Points
+                          Class Avatars &amp; Laurel Points
                         </h2>
                         <p className="text-sm font-bold text-aegean-navy-muted">
                           Tap any student tile to award positive Laurel Points.
@@ -618,49 +1296,67 @@ export function TeacherPortalScreen() {
                       </MythBadge>
                     </div>
 
-                    {/* ClassDojo-style 2x2 clickable student tile grid */}
-                    <div className="mt-4 grid grid-cols-2 gap-3.5">
-                      {classroom.students.map((student) => (
-                        <MythCard
-                          key={student.id}
-                          interactive
-                          onClick={() => {
-                            setAwardStudent(student);
-                            setSelectedSkill('Perseverance');
-                            setAwardNote('');
-                          }}
-                          ariaLabel={`Award Laurel Points to ${student.displayName}`}
-                          className="relative flex flex-col items-center gap-2.5 p-4 text-center"
+                    {classroom.students.length === 0 ? (
+                      <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-aegean-border bg-aegean-mist/50 p-6 text-center">
+                        <p className="text-base font-black text-aegean-navy">
+                          No explorers connected yet
+                        </p>
+                        <p className="text-sm font-bold text-aegean-navy-muted">
+                          Share your Class Invite Link in the Parent Codes tab so families can join {classroom.className}.
+                        </p>
+                        <MythButton
+                          variant="cobalt"
+                          size="sm"
+                          icon={<QrCode className="h-4 w-4" />}
+                          onClick={() => setTab('codes')}
                         >
-                          <div className="flex w-full items-center justify-end">
-                            <MythBadge tone="olive" className="tabular-nums">
-                              <Award className="h-3 w-3" />
-                              {student.laurelPoints}
-                            </MythBadge>
-                          </div>
+                          Open Parent Codes
+                        </MythButton>
+                      </div>
+                    ) : (
+                      <div className="mt-4 grid grid-cols-2 gap-3.5">
+                        {classroom.students.map((student) => (
+                          <MythCard
+                            key={student.id}
+                            interactive
+                            onClick={() => {
+                              setAwardStudent(student);
+                              setSelectedSkill('Perseverance');
+                              setAwardNote('');
+                            }}
+                            ariaLabel={`Award Laurel Points to ${student.displayName}`}
+                            className="relative flex flex-col items-center gap-2.5 p-4 text-center"
+                          >
+                            <div className="flex w-full items-center justify-end">
+                              <MythBadge tone="olive" className="tabular-nums">
+                                <Award className="h-3 w-3" />
+                                {student.laurelPoints}
+                              </MythBadge>
+                            </div>
 
-                          <MythAvatar
-                            name={student.displayName}
-                            wearable={student.wearable}
-                            companion={student.companion}
-                            size="md"
-                            preferCompanionArt={student.displayName !== 'Elena'}
-                          />
+                            <MythAvatar
+                              name={student.displayName}
+                              wearable={student.wearable}
+                              companion={student.companion}
+                              size="md"
+                              preferCompanionArt={student.displayName !== 'Elena'}
+                            />
 
-                          <div>
-                            <p className="text-base font-black text-aegean-navy">
-                              {student.displayName}
-                            </p>
-                            <p className="text-xs font-bold text-aegean-navy-muted">
-                              {student.statusLabel}
-                            </p>
-                            <p className="mt-0.5 text-[11.5px] font-extrabold text-aegean-cobalt">
-                              {getCompanionLabelEl(student.companion)}
-                            </p>
-                          </div>
-                        </MythCard>
-                      ))}
-                    </div>
+                            <div>
+                              <p className="text-base font-black text-aegean-navy">
+                                {student.displayName}
+                              </p>
+                              <p className="text-xs font-bold text-aegean-navy-muted">
+                                {student.statusLabel}
+                              </p>
+                              <p className="mt-0.5 text-[11.5px] font-extrabold text-aegean-cobalt">
+                                {getCompanionLabelEl(student.companion)}
+                              </p>
+                            </div>
+                          </MythCard>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-2">
@@ -698,7 +1394,7 @@ export function TeacherPortalScreen() {
                     <MythBadge tone={analytics?.source === 'cloud' ? 'olive' : 'cobalt'}>
                       {analytics?.source === 'cloud'
                         ? 'EU Cloud Live'
-                        : 'Interactive Demo + Live Local Progress'}
+                        : 'Local Classroom Progress'}
                     </MythBadge>
                     <MythButton
                       variant="white"
@@ -778,15 +1474,21 @@ export function TeacherPortalScreen() {
                 </div>
 
                 {classroom.students.length === 0 ? (
-                  <div className="rounded-2xl border-2 border-dashed border-aegean-border bg-aegean-mist/50 p-6 text-center">
-                    <p className="text-base font-black text-aegean-navy">
-                      No students linked yet
+                  <div className="flex flex-col items-center gap-3.5 rounded-2xl border-2 border-dashed border-aegean-border bg-aegean-mist/50 p-8 text-center">
+                    <p className="text-lg font-black text-aegean-navy">
+                      No explorers connected yet — share your Class Invite Link in the Parent Codes tab to invite families!
                     </p>
-                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                      Share your class code{' '}
-                      <strong className="text-aegean-navy">{classroom.classCode}</strong> with
-                      families so student progress appears here automatically.
+                    <p className="max-w-md text-sm font-bold text-aegean-navy-muted">
+                      Once a parent links their explorer using <strong className="text-aegean-navy">{classroom.classCode}</strong> or a personal invite link, their progress appears here automatically.
                     </p>
+                    <MythButton
+                      variant="cobalt"
+                      size="portal"
+                      icon={<QrCode className="h-4 w-4" />}
+                      onClick={() => setTab('codes')}
+                    >
+                      Go to Parent Codes
+                    </MythButton>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -892,7 +1594,7 @@ export function TeacherPortalScreen() {
                       rows={4}
                       value={storyDraft}
                       onChange={(e) => setStoryDraft(e.target.value)}
-                      placeholder="e.g. Year 2 explorers unlocked Isle of Fractions today! Ask your child about halves & quarters."
+                      placeholder={`e.g. ${classroom.className} explorers unlocked a new Odyssey island today!`}
                       className="w-full rounded-2xl border-2 border-aegean-border bg-cycladic-white p-3.5 text-[15px] font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                     />
                     <MythButton
@@ -917,109 +1619,270 @@ export function TeacherPortalScreen() {
                   </MythBadge>
                 </div>
 
-                {classStoryPosts.map((post) => (
-                  <MythCard interactive={false} key={post.id} className="p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-black text-aegean-navy">
-                        {post.authorName} • {post.schoolName}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {post.childName ? <MythBadge tone="gold">{post.childName}</MythBadge> : null}
-                        <span className="text-xs font-bold text-aegean-navy-muted">
-                          {post.createdAtLabel}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="mt-2.5 rounded-2xl border border-olympus-gold-border/40 bg-olympus-cream p-3.5 text-[15px] font-bold text-aegean-navy">
-                      {post.message}
+                {classStoryPosts.length === 0 ? (
+                  <MythCard interactive={false} className="p-6 text-center">
+                    <p className="text-base font-black text-aegean-navy">No Class Story posts yet</p>
+                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                      Post an announcement on the left or award a Laurel Point to celebrate your class.
                     </p>
                   </MythCard>
-                ))}
+                ) : (
+                  classStoryPosts.map((post) => (
+                    <MythCard interactive={false} key={post.id} className="p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-black text-aegean-navy">
+                          {post.authorName} • {post.schoolName}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {post.childName ? <MythBadge tone="gold">{post.childName}</MythBadge> : null}
+                          <span className="text-xs font-bold text-aegean-navy-muted">
+                            {post.createdAtLabel}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="mt-2.5 rounded-2xl border border-olympus-gold-border/40 bg-olympus-cream p-3.5 text-[15px] font-bold text-aegean-navy">
+                        {post.message}
+                      </p>
+                    </MythCard>
+                  ))
+                )}
               </div>
             </section>
           ) : null}
 
           {/* PARENT CODES TAB */}
           {activeTab === 'codes' ? (
-            <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6 lg:col-span-6">
-                <h2 className="text-[20px] font-black text-aegean-navy">
-                  Invite Families with Class Code
-                </h2>
-                <p className="text-sm font-bold text-aegean-navy-muted">
-                  Parents enter this code in Parent Hub → School Sync to follow your Term release schedule and receive Laurel Point stories.
-                </p>
-
-                <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-olympus-gold-border bg-olympus-cream p-6 text-center">
-                  <span className="text-xs font-black uppercase tracking-widest text-aegean-navy-muted">
-                    {classroom.schoolName} • {classroom.className}
-                  </span>
-                  <div className="text-3xl sm:text-4xl font-black tracking-[0.14em] text-aegean-navy tabular-nums">
-                    {classroom.classCode}
+            <section className="flex flex-col gap-6">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {/* 1. Reusable Class Invite Link & Code */}
+                <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6 lg:col-span-6">
+                  <div>
+                    <h2 className="text-[20px] font-black text-aegean-navy">
+                      Reusable Class Invite Link &amp; Code
+                    </h2>
+                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                      Share this link or code with all families in {classroom.className}. Parents can join during sign-up or inside Parent Corner → School Sync.
+                    </p>
                   </div>
-                  <MythButton
-                    variant="cobalt"
-                    size="portal"
-                    icon={copiedCode ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                    onClick={() => void handleCopyClassCode()}
+
+                  <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-olympus-gold-border bg-olympus-cream p-5 text-center">
+                    <span className="text-xs font-black uppercase tracking-widest text-aegean-navy-muted">
+                      {classroom.schoolName} • {classroom.className}
+                    </span>
+                    <div className="text-3xl sm:text-4xl font-black tracking-[0.14em] text-aegean-navy tabular-nums">
+                      {classroom.classCode}
+                    </div>
+                    <div className="w-full break-all rounded-xl border border-olympus-gold-border/60 bg-cycladic-white px-3 py-2 text-xs font-bold text-aegean-cobalt">
+                      {shareableClassUrl}
+                    </div>
+                    <div className="flex w-full flex-wrap justify-center gap-2.5">
+                      <MythButton
+                        variant="cobalt"
+                        size="portal"
+                        icon={copiedInviteLink ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+                        onClick={() => void handleCopyClassInviteLink()}
+                      >
+                        {copiedInviteLink ? 'Link Copied!' : 'Copy Invite Link'}
+                      </MythButton>
+                      <MythButton
+                        variant="white"
+                        size="portal"
+                        icon={copiedCode ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        onClick={() => void handleCopyClassCode()}
+                      >
+                        {copiedCode ? `Copied ${classroom.classCode}` : `Copy ${classroom.classCode}`}
+                      </MythButton>
+                    </div>
+                  </div>
+                </MythCard>
+
+                {/* 2. Send / Create Tracked Parent Invite */}
+                <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6 lg:col-span-6">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-aegean-cobalt bg-aegean-sky-soft text-aegean-cobalt">
+                      <UserPlus className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h2 className="text-[20px] font-black text-aegean-navy">
+                        Create Tracked Parent Invite
+                      </h2>
+                      <p className="mt-0.5 text-sm font-bold text-aegean-navy-muted">
+                        Generate a unique <strong className="text-aegean-navy">INV-XXXXX</strong> invite link so you can see when each family joins.
+                      </p>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => void handleCreateTrackedInvite(e)}
+                    className="flex flex-col gap-3.5"
                   >
-                    {copiedCode ? `Copied ${classroom.classCode}!` : `Copy ${classroom.classCode}`}
-                  </MythButton>
-                </div>
+                    <div>
+                      <label
+                        htmlFor="invite-child-hint"
+                        className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                      >
+                        Child Name Hint (Optional)
+                      </label>
+                      <input
+                        id="invite-child-hint"
+                        type="text"
+                        value={inviteChildHintInput}
+                        onChange={(e) => setInviteChildHintInput(e.target.value)}
+                        placeholder="e.g. Sophia M."
+                        className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                      />
+                    </div>
 
-                <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/60 p-4 text-sm font-bold text-aegean-navy">
-                  <p className="font-black">3-Step Parent Instructions:</p>
-                  <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-aegean-navy-muted">
-                    <li>Open Mythiko Chorio and tap Parent Corner.</li>
-                    <li>Select School Sync (or Add Child).</li>
-                    <li>Enter code <strong className="text-aegean-navy">{classroom.classCode}</strong>.</li>
-                  </ol>
-                </div>
-              </MythCard>
+                    <div>
+                      <label
+                        htmlFor="invite-parent-email"
+                        className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                      >
+                        Parent Email (Optional)
+                      </label>
+                      <input
+                        id="invite-parent-email"
+                        type="email"
+                        value={inviteEmailInput}
+                        onChange={(e) => setInviteEmailInput(e.target.value)}
+                        placeholder="e.g. parent@example.com"
+                        className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                      />
+                    </div>
 
-              <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6 lg:col-span-6">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[20px] font-black text-aegean-navy">
-                    Connected Families
-                  </h2>
+                    <MythButton
+                      type="submit"
+                      variant="olive"
+                      size="portal"
+                      disabled={creatingInvite}
+                      icon={<Mail className="h-4 w-4" />}
+                      className="w-full"
+                    >
+                      {creatingInvite ? 'Creating Invite Link...' : 'Create Tracked Parent Invite'}
+                    </MythButton>
+                  </form>
+                </MythCard>
+              </div>
+
+              {/* 3. Active Invites Table/List */}
+              <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[20px] font-black text-aegean-navy">
+                      Active Tracked Invites ({classInvites.length})
+                    </h2>
+                    <p className="text-sm font-bold text-aegean-navy-muted">
+                      Copy any personal <span className="font-black text-aegean-navy">/invite/INV-XXXXX</span> link and track redemption live.
+                    </p>
+                  </div>
                   <MythBadge tone="olive" className="tabular-nums">
-                    {classroom.connectedFamilies}/{classroom.totalStudents} Connected
+                    {classInvites.filter((i) => Boolean(i.redeemedAt)).length} Joined •{' '}
+                    {classInvites.filter((i) => !i.redeemedAt).length} Pending
                   </MythBadge>
                 </div>
 
-                <div className="flex flex-col gap-3">
-                  {children.map((child) => {
-                    const isLinked = child.classroomId === classroom.id;
-                    return (
+                {classInvites.length === 0 ? (
+                  <div className="rounded-2xl border-2 border-dashed border-aegean-border bg-aegean-mist/50 p-6 text-center">
+                    <p className="text-sm font-black text-aegean-navy">
+                      No personal tracked invites created yet
+                    </p>
+                    <p className="mt-1 text-xs font-bold text-aegean-navy-muted">
+                      Use &ldquo;Create Tracked Parent Invite&rdquo; above to generate individual invite links for families.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {classInvites.map((inv) => {
+                      const isRedeemed = Boolean(inv.redeemedAt);
+                      const isCopied = copiedPersonalInviteId === inv.id;
+                      return (
+                        <div
+                          key={inv.id}
+                          className="flex flex-col gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist/45 p-4 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-base font-black tracking-wider text-aegean-navy tabular-nums">
+                                {inv.inviteCode}
+                              </span>
+                              {isRedeemed ? (
+                                <MythBadge tone="olive">Joined ✓</MythBadge>
+                              ) : (
+                                <MythBadge tone="gold">Pending</MythBadge>
+                              )}
+                              {inv.childHintName ? (
+                                <span className="text-sm font-extrabold text-aegean-cobalt">
+                                  • {inv.childHintName}
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="mt-1 truncate text-xs font-bold text-aegean-navy-muted">
+                              {inv.invitedEmail ? `${inv.invitedEmail} • ` : ''}
+                              /invite/{inv.inviteCode}
+                              {inv.expiresAt ? ` • Expires ${formatExpiryLabel(inv.expiresAt)}` : ''}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-2">
+                            <MythButton
+                              variant="white"
+                              size="sm"
+                              icon={isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                              onClick={() => void handleCopyPersonalInvite(inv.id, inv.inviteCode)}
+                            >
+                              {isCopied ? 'Copied!' : 'Copy /invite Link'}
+                            </MythButton>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </MythCard>
+
+              {/* Connected Families Snapshot */}
+              <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[20px] font-black text-aegean-navy">
+                    Connected Families in {classroom.className}
+                  </h2>
+                  <MythBadge tone="olive" className="tabular-nums">
+                    {classroom.connectedFamilies} Families • {classroom.totalStudents} Students
+                  </MythBadge>
+                </div>
+
+                {classroom.students.length === 0 ? (
+                  <p className="rounded-2xl border-2 border-dashed border-aegean-border bg-aegean-mist/50 p-5 text-center text-sm font-bold text-aegean-navy-muted">
+                    No families linked to {classroom.className} yet.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {classroom.students.map((student) => (
                       <div
-                        key={child.id}
+                        key={student.id}
                         className="flex items-center justify-between gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist/50 p-3.5"
                       >
                         <div className="flex items-center gap-3">
                           <MythAvatar
-                            name={child.displayName}
-                            wearable={child.wearable}
-                            companion={child.companion}
+                            name={student.displayName}
+                            wearable={student.wearable}
+                            companion={student.companion}
                             size="sm"
                           />
                           <div>
                             <p className="text-[15px] font-black text-aegean-navy">
-                              {child.displayName} (Age {child.age})
+                              {student.displayName}
                             </p>
                             <p className="text-xs font-bold text-aegean-navy-muted">
-                              {getWearableLabel(child.wearable)} • {getCompanionLabel(child.companion)}
+                              {getWearableLabel(student.wearable)} • {getCompanionLabel(student.companion)}
                             </p>
                           </div>
                         </div>
-                        {isLinked ? (
-                          <MythBadge tone="olive">Linked ({classroom.classCode})</MythBadge>
-                        ) : (
-                          <MythBadge tone="locked">Family Self-Paced</MythBadge>
-                        )}
+                        <MythBadge tone="olive">Linked ({classroom.classCode})</MythBadge>
                       </div>
-                    );
-                  })}
-                </div>
+                    ))}
+                  </div>
+                )}
               </MythCard>
 
               <CloudAccountGdprPanel role="teacher" />
@@ -1146,6 +2009,96 @@ export function TeacherPortalScreen() {
           );
         })}
       </nav>
+
+      {/* Create New Class Modal */}
+      <MythModal
+        open={showNewClassModal}
+        onClose={() => setShowNewClassModal(false)}
+        ariaLabelledBy="new-class-modal-title"
+        maxWidthClass="max-w-md"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 id="new-class-modal-title" className="text-xl font-black text-aegean-navy">
+              Create New Classroom
+            </h2>
+            <p className="text-xs font-bold text-aegean-navy-muted">
+              Under {school.name} ({school.countryCode})
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowNewClassModal(false)}
+            aria-label="Close new class modal"
+            className="myth-tactile myth-btn-white flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => void handleCreateClassroomSubmit(e)}
+          className="mt-4 flex flex-col gap-4"
+        >
+          <div>
+            <label
+              htmlFor="modal-class-name"
+              className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+            >
+              Class Name
+            </label>
+            <input
+              id="modal-class-name"
+              type="text"
+              required
+              value={classNameInput}
+              onChange={(e) => setClassNameInput(e.target.value)}
+              placeholder="e.g. Year 3 – Aegean Dolphins"
+              className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="modal-teacher-display"
+              className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+            >
+              Teacher Display Name
+            </label>
+            <input
+              id="modal-teacher-display"
+              type="text"
+              required
+              value={teacherDisplayInput}
+              onChange={(e) => {
+                setTeacherDisplayTouched(true);
+                setTeacherDisplayInput(e.target.value);
+              }}
+              placeholder="e.g. Ms. Georgiou"
+              className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap justify-end gap-2.5 pt-1">
+            <MythButton
+              variant="white"
+              size="portal"
+              onClick={() => setShowNewClassModal(false)}
+            >
+              Cancel
+            </MythButton>
+            <MythButton
+              type="submit"
+              variant="cobalt"
+              size="portal"
+              disabled={creatingClass}
+              icon={<Plus className="h-4 w-4" />}
+            >
+              {creatingClass ? 'Creating...' : 'Create Classroom'}
+            </MythButton>
+          </div>
+        </form>
+      </MythModal>
 
       {/* Award Laurel Points Modal */}
       <MythModal
@@ -1278,7 +2231,7 @@ export function TeacherPortalScreen() {
               required
               value={storyDraft}
               onChange={(e) => setStoryDraft(e.target.value)}
-              placeholder="Share an update about today's Odyssey adventures or upcoming Term 2 releases..."
+              placeholder="Share an update about today's Odyssey adventures or upcoming Term releases..."
               className="w-full rounded-2xl border-2 border-aegean-border bg-cycladic-white p-3.5 text-[15px] font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
             />
           </div>
@@ -1355,11 +2308,6 @@ export function TeacherPortalScreen() {
           </div>
         ) : null}
       </MythModal>
-      <OnboardingWizardModal
-        open={wizardOpen}
-        onClose={() => setWizardOpen(false)}
-        initialRole="teacher"
-      />
 
       {/* Student Insights Modal */}
       <MythModal

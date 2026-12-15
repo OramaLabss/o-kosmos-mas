@@ -1,90 +1,27 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Cloud, CloudOff, Download, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import {
   deleteCloudFamilyData,
   exportCloudFamilyData,
-  signInWithEmail,
-  signOutAccount,
-  signUpAdultAccount,
 } from '../../services/platformSupabase';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
 import { MythBadge, MythButton, MythCard, MythModal } from './MythPrimitives';
 
 export function CloudAccountGdprPanel({ role }: { role: 'parent' | 'teacher' }) {
+  const navigate = useNavigate();
   const authUser = usePlatformStore((s) => s.authUser);
-  const teacherOwnsCloudClassroom = usePlatformStore((s) => s.teacherOwnsCloudClassroom);
   const cloudCatalogReady = usePlatformStore((s) => s.cloudCatalogReady);
   const cloudFables = usePlatformStore((s) => s.cloudFables);
   const cloudWordCount = usePlatformStore((s) => s.cloudWordCount);
   const family = usePlatformStore((s) => s.family);
   const children = usePlatformStore((s) => s.children);
-  const setAuthSession = usePlatformStore((s) => s.setAuthSession);
-  const createTeacherClassroom = usePlatformStore((s) => s.createTeacherClassroom);
-  const resetDemoData = usePlatformStore((s) => s.resetDemoData);
+  const signOutAndReset = usePlatformStore((s) => s.signOutAndReset);
+  const resetAccountState = usePlatformStore((s) => s.resetAccountState);
 
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState(
-    role === 'teacher' ? 'Ms. Patel' : family.parentName,
-  );
-  const [schoolName, setSchoolName] = useState('Oakwood Primary');
-  const [className, setClassName] = useState('Year 2');
-  const [creatingClass, setCreatingClass] = useState(false);
-  const [gdprAccepted, setGdprAccepted] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !password) return;
-    setSubmitting(true);
-    try {
-      if (mode === 'signin') {
-        const res = await signInWithEmail(email, password);
-        if (!res.ok) {
-          showToast({ message: 'Sign-in failed', subMessage: res.error, tone: 'danger' });
-        } else if (res.user) {
-          await setAuthSession(res.user);
-          showToast({
-            message: 'Connected to EU Cloud (Paris)',
-            subMessage: res.user.email,
-            tone: 'olive',
-          });
-          setPassword('');
-        }
-      } else {
-        const res = await signUpAdultAccount({
-          email,
-          password,
-          displayName,
-          role,
-          gdprConsentAccepted: gdprAccepted,
-        });
-        if (!res.ok) {
-          showToast({ message: 'Account creation failed', subMessage: res.error, tone: 'danger' });
-        } else if (res.needsConfirmation) {
-          showToast({
-            message: 'Check your email to confirm',
-            subMessage: 'EU GDPR consent will activate once verified.',
-            tone: 'cobalt',
-          });
-        } else if (res.user) {
-          await setAuthSession(res.user);
-          showToast({
-            message: 'EU Account Created & Synced!',
-            subMessage: 'GDPR Art. 8 consent recorded.',
-            tone: 'olive',
-          });
-          setPassword('');
-        }
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleExportJson = async () => {
     let payload: unknown;
@@ -131,7 +68,7 @@ export function CloudAccountGdprPanel({ role }: { role: 'parent' | 'teacher' }) 
         return;
       }
     }
-    resetDemoData();
+    resetAccountState();
     setConfirmDeleteOpen(false);
     showToast({
       message: 'Family Data Deleted',
@@ -176,7 +113,7 @@ export function CloudAccountGdprPanel({ role }: { role: 'parent' | 'teacher' }) 
                 Signed in as {authUser.email}
               </div>
               <div className="text-[12.5px] font-bold text-olive-green">
-                Cloud sync active • GDPR consent logged
+                {role === 'teacher' ? 'School Educator Account' : 'Parent Family Account'} • EU Cloud Sync Active
               </div>
             </div>
           </div>
@@ -185,139 +122,18 @@ export function CloudAccountGdprPanel({ role }: { role: 'parent' | 'teacher' }) 
             size="sm"
             icon={<LogOut className="h-4 w-4" />}
             onClick={() => {
-              void signOutAccount().then(() => {
-                void setAuthSession(null);
-                showToast({ message: 'Signed out', subMessage: 'Switched to local demo mode', tone: 'cobalt' });
+              void signOutAndReset().then(() => {
+                showToast({
+                  message: 'Signed out',
+                  subMessage: 'You can sign in with another email anytime.',
+                  tone: 'cobalt',
+                });
+                navigate('/welcome', { replace: true });
               });
             }}
           >
             Sign Out
           </MythButton>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist/60 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[14px] font-black text-aegean-navy">
-              {mode === 'signin'
-                ? `Sign in to your ${role === 'teacher' ? 'Teacher' : 'Parent'} Cloud Account`
-                : `Create EU ${role === 'teacher' ? 'Teacher' : 'Parent'} Account`}
-            </span>
-            <button
-              type="button"
-              onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}
-              className="text-[13px] font-extrabold text-aegean-cobalt underline"
-            >
-              {mode === 'signin' ? 'Need an account? Sign up' : 'Already have an account? Sign in'}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {mode === 'signup' ? (
-              <input
-                type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder={role === 'teacher' ? 'Teacher Name' : 'Parent Name'}
-                className="rounded-xl border-2 border-aegean-border bg-cycladic-white px-3.5 py-2.5 text-[14.5px] font-bold text-aegean-navy sm:col-span-2"
-                required
-              />
-            ) : null}
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="adult@example.com"
-              className="rounded-xl border-2 border-aegean-border bg-cycladic-white px-3.5 py-2.5 text-[14.5px] font-bold text-aegean-navy"
-              required
-            />
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password (min 6 chars)"
-              minLength={6}
-              className="rounded-xl border-2 border-aegean-border bg-cycladic-white px-3.5 py-2.5 text-[14.5px] font-bold text-aegean-navy"
-              required
-            />
-          </div>
-
-          {mode === 'signup' ? (
-            <label className="flex cursor-pointer items-start gap-2.5 text-[13px] font-bold text-aegean-navy">
-              <input
-                type="checkbox"
-                checked={gdprAccepted}
-                onChange={(e) => setGdprAccepted(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-aegean-cobalt"
-              />
-              <span>
-                I confirm I am a parent/guardian or educator consenting under EU GDPR (Art. 8) to
-                store pseudonymous child progress in EU (eu-west-3).
-              </span>
-            </label>
-          ) : null}
-
-          <div className="flex justify-end">
-            <MythButton type="submit" variant="cobalt" size="portal" disabled={submitting}>
-              {submitting ? 'Connecting...' : mode === 'signin' ? 'Sign In to EU Cloud' : 'Create EU Account'}
-            </MythButton>
-          </div>
-        </form>
-      )}
-
-      {/* Teacher Cloud Classroom Bootstrap */}
-      {role === 'teacher' && authUser && !teacherOwnsCloudClassroom ? (
-        <div className="mt-4 space-y-3 rounded-2xl border-2 border-olympus-gold-border bg-olympus-cream p-4">
-          <div className="text-[14.5px] font-black text-aegean-navy">
-            Create Your Live EU Classroom
-          </div>
-          <p className="text-[13px] font-bold text-aegean-navy-muted">
-            Generates a real Class Code in Paris (eu-west-3) and seeds Term 1–3 level release gates.
-          </p>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            <input
-              type="text"
-              value={schoolName}
-              onChange={(e) => setSchoolName(e.target.value)}
-              placeholder="School Name"
-              className="rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-2 text-[14px] font-bold text-aegean-navy"
-            />
-            <input
-              type="text"
-              value={className}
-              onChange={(e) => setClassName(e.target.value)}
-              placeholder="Class Name (e.g. Year 2)"
-              className="rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-2 text-[14px] font-bold text-aegean-navy"
-            />
-            <MythButton
-              variant="olive"
-              size="portal"
-              disabled={creatingClass}
-              onClick={async () => {
-                setCreatingClass(true);
-                const res = await createTeacherClassroom({
-                  schoolName,
-                  className,
-                  teacherDisplayName: displayName || 'Ms. Patel',
-                });
-                setCreatingClass(false);
-                if (res.ok) {
-                  showToast({
-                    message: `Classroom Created • Code: ${res.classCode}`,
-                    subMessage: 'Share this code with parents to sync levels live!',
-                    tone: 'olive',
-                  });
-                } else {
-                  showToast({
-                    message: 'Could not create classroom',
-                    subMessage: res.error,
-                    tone: 'danger',
-                  });
-                }
-              }}
-            >
-              {creatingClass ? 'Creating...' : 'Create EU Class'}
-            </MythButton>
-          </div>
         </div>
       ) : null}
 

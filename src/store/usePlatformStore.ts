@@ -3,6 +3,7 @@ import { AESOP_FABLES, CURRICULUM_LEVELS } from '../core/levelRelease';
 import { DEFAULT_VOCABULARY_WORDS } from '../core/miniGamesEngine';
 import { VILLAGE_TROPHIES, isTrophyUnlockedForChild } from '../core/villageTrophies';
 import type {
+  AccountRole,
   AesopFable,
   ChildProfile,
   Classroom,
@@ -14,239 +15,162 @@ import type {
   LaurelSkill,
   MiniGameResult,
   MythicCompanion,
+  ParentInviteSummary,
   ReleaseStatus,
+  SchoolSummary,
   VocabularyWord,
 } from '../core/types';
 import {
   createCloudChildProfile,
+  createCloudParentInvite,
+  createCloudSchool,
   createCloudTeacherClassroom,
   fetchSharedCatalog,
   hydrateCloudAccountState,
   isUuid,
+  joinCloudSchoolByCode,
   linkCloudChildByClassCode,
   persistCloudLevelCompletion,
   persistCloudMiniGameScore,
   postCloudClassStory,
   recordCloudLaurelAward,
+  signOutAccount,
   unlinkCloudChildFromClass,
   updateCloudFamilySettings,
   upsertCloudLevelRelease,
   type AuthSessionSummary,
 } from '../services/platformSupabase';
 
-const STORAGE_KEY = 'mythiko-chorio-platform-v1';
+const LEGACY_DEMO_STORAGE_KEY = 'mythiko-chorio-platform-v1';
+const PREFS_STORAGE_KEY = 'mythiko-chorio-prefs-v2';
+const PENDING_INVITE_SESSION_KEY = 'mythiko-pending-invite-v1';
 
-interface PersistedPlatformState {
+const DEFAULT_FAMILY_SETTINGS: FamilySettings = {
+  parentName: 'Parent',
+  parentPin: '1234',
+  dailyLimitMinutes: 45,
+  dailyLimitEnabled: true,
+  bedtimeStoryTime: '19:30',
+  bedtimeModeEnabled: true,
+};
+
+function loadInitialSoundMuted(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    // Purge legacy unauthenticated demo cache so visitors never see stale seed data
+    window.localStorage.removeItem(LEGACY_DEMO_STORAGE_KEY);
+    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { soundMuted?: boolean };
+    return Boolean(parsed.soundMuted);
+  } catch {
+    return false;
+  }
+}
+
+function saveSoundMuted(soundMuted: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ soundMuted }));
+  } catch {
+    // Ignore private mode storage limits
+  }
+}
+
+function loadInitialPendingInvite(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const val = window.sessionStorage.getItem(PENDING_INVITE_SESSION_KEY);
+    return val ? val.trim().toUpperCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePendingInvite(code: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (code && code.trim()) {
+      window.sessionStorage.setItem(PENDING_INVITE_SESSION_KEY, code.trim().toUpperCase());
+    } else {
+      window.sessionStorage.removeItem(PENDING_INVITE_SESSION_KEY);
+    }
+  } catch {
+    // Ignore storage limits
+  }
+}
+
+export interface AccountDataSlice {
   family: FamilySettings;
   children: ChildProfile[];
   activeChildId: string;
-  classroom: Classroom;
+  school: SchoolSummary | null;
+  classrooms: Classroom[];
+  classroom: Classroom | null;
+  parentInvites: ParentInviteSummary[];
   laurelEvents: LaurelPointEvent[];
   classStoryPosts: ClassStoryPost[];
-  soundMuted: boolean;
-}
-
-const DEFAULT_CLASSROOM: Classroom = {
-  id: 'class-oak-204',
-  schoolName: 'Oakwood Primary',
-  className: 'Year 2',
-  teacherDisplayName: 'Ms. Patel',
-  classCode: 'OAK-204',
-  activeTerm: 2,
-  totalStudents: 24,
-  connectedFamilies: 22,
-  releases: {
-    'level-1': { levelId: 'level-1', status: 'unlocked', releaseAt: null, completedCount: 24, playingCount: 0 },
-    'level-2': { levelId: 'level-2', status: 'unlocked', releaseAt: null, completedCount: 24, playingCount: 0 },
-    'level-3': { levelId: 'level-3', status: 'unlocked', releaseAt: null, completedCount: 23, playingCount: 1 },
-    'level-4': { levelId: 'level-4', status: 'unlocked', releaseAt: null, completedCount: 22, playingCount: 2 },
-    'level-5': { levelId: 'level-5', status: 'unlocked', releaseAt: null, completedCount: 6, playingCount: 18 },
-    'level-6': {
-      levelId: 'level-6',
-      status: 'scheduled',
-      releaseAt: '2026-10-14T08:00:00Z',
-      completedCount: 0,
-      playingCount: 0,
-    },
-    'level-7': { levelId: 'level-7', status: 'locked', releaseAt: null, completedCount: 0, playingCount: 0 },
-    'level-8': { levelId: 'level-8', status: 'locked', releaseAt: null, completedCount: 0, playingCount: 0 },
-  },
-  students: [
-    {
-      id: 'stu-elena',
-      displayName: 'Elena',
-      companion: 'athena_owl',
-      wearable: 'laurel_wreath',
-      laurelPoints: 18,
-      statusLabel: 'Level 5 Active',
-      linkedChildId: 'child-elena',
-    },
-    {
-      id: 'stu-noah',
-      displayName: 'Noah',
-      companion: 'athena_owl',
-      wearable: 'aegean_cap',
-      laurelPoints: 15,
-      statusLabel: 'Athena Owl',
-    },
-    {
-      id: 'stu-priya',
-      displayName: 'Priya',
-      companion: 'baby_pegasus',
-      wearable: 'sun_crown',
-      laurelPoints: 17,
-      statusLabel: 'Baby Pegasus',
-    },
-    {
-      id: 'stu-sam',
-      displayName: 'Sam',
-      companion: 'aegean_dolphin',
-      wearable: 'hermes_cap',
-      laurelPoints: 14,
-      statusLabel: 'Aegean Dolphin',
-    },
-  ],
-};
-
-const DEFAULT_PERSISTED: PersistedPlatformState = {
-  family: {
-    parentName: 'Maria',
-    parentPin: '1234',
-    dailyLimitMinutes: 45,
-    dailyLimitEnabled: true,
-    bedtimeStoryTime: '19:30',
-    bedtimeModeEnabled: true,
-  },
-  children: [
-    {
-      id: 'child-elena',
-      displayName: 'Elena',
-      age: 7,
-      classroomId: 'class-oak-204',
-      wearable: 'laurel_wreath',
-      companion: 'athena_owl',
-      starBalance: 24,
-      laurelPoints: 18,
-      dailyMinutesToday: 25,
-      completedLevelIds: ['level-1', 'level-2', 'level-3', 'level-4'],
-      levelStars: { 'level-1': 3, 'level-2': 3, 'level-3': 3, 'level-4': 3 },
-      unlockedGifts: ['Cycladic Amphora Chest'],
-    },
-    {
-      id: 'child-nikos',
-      displayName: 'Nikos',
-      age: 5,
-      classroomId: null,
-      wearable: 'hermes_cap',
-      companion: 'baby_pegasus',
-      starBalance: 14,
-      laurelPoints: 12,
-      dailyMinutesToday: 15,
-      completedLevelIds: ['level-1', 'level-2'],
-      levelStars: { 'level-1': 3, 'level-2': 3 },
-      unlockedGifts: [],
-    },
-  ],
-  activeChildId: 'child-elena',
-  classroom: DEFAULT_CLASSROOM,
-  laurelEvents: [
-    {
-      id: 'evt-1',
-      childId: 'child-elena',
-      childName: 'Elena',
-      skillName: 'Perseverance',
-      points: 2,
-      note: 'Wonderful focus on Pattern Island!',
-      createdAtLabel: 'Today, 3:15 PM',
-    },
-    {
-      id: 'evt-2',
-      childId: 'child-elena',
-      childName: 'Elena',
-      skillName: 'Curiosity',
-      points: 1,
-      note: 'Asked thoughtful questions about Greek shapes.',
-      createdAtLabel: 'Yesterday',
-    },
-    {
-      id: 'evt-3',
-      childId: 'child-elena',
-      childName: 'Elena',
-      skillName: 'Kindness',
-      points: 1,
-      note: 'Helped a classmate during story sharing.',
-      createdAtLabel: 'Mon',
-    },
-  ],
-  classStoryPosts: [
-    {
-      id: 'post-1',
-      classroomId: 'class-oak-204',
-      authorName: 'Ms. Patel',
-      schoolName: 'Oakwood Primary',
-      childName: 'Elena',
-      message: 'Elena earned +2 Perseverance Laurel Points on Pattern Island today — wonderful focus!',
-      createdAtLabel: 'Today, 3:15 PM',
-    },
-    {
-      id: 'post-2',
-      classroomId: 'class-oak-204',
-      authorName: 'Ms. Patel',
-      schoolName: 'Oakwood Primary',
-      message:
-        'Term 2 Update: Level 5 (Isle of Patterns) is now unlocked for everyone! Level 6 (Isle of Fractions) will unlock Monday.',
-      createdAtLabel: 'Yesterday',
-    },
-  ],
-  soundMuted: false,
-};
-
-function loadInitialState(): PersistedPlatformState {
-  if (typeof window === 'undefined') return DEFAULT_PERSISTED;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PERSISTED;
-    const parsed = JSON.parse(raw) as Partial<PersistedPlatformState>;
-    if (!parsed.children || parsed.children.length === 0) return DEFAULT_PERSISTED;
-    return {
-      ...DEFAULT_PERSISTED,
-      ...parsed,
-      family: { ...DEFAULT_PERSISTED.family, ...(parsed.family ?? {}) },
-      classroom: { ...DEFAULT_CLASSROOM, ...(parsed.classroom ?? {}) },
-    };
-  } catch {
-    return DEFAULT_PERSISTED;
-  }
-}
-
-function persistState(state: PersistedPlatformState): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage limits in private mode
-  }
-}
-
-export interface PlatformStoreState extends PersistedPlatformState {
-  parentGateUnlocked: boolean;
-  authUser: AuthSessionSummary | null;
+  accountRole: AccountRole | null;
+  accountDisplayName: string;
   cloudFamilyId: string | null;
   teacherOwnsCloudClassroom: boolean;
+  parentGateUnlocked: boolean;
+}
+
+export const EMPTY_ACCOUNT_STATE: AccountDataSlice = {
+  family: { ...DEFAULT_FAMILY_SETTINGS },
+  children: [],
+  activeChildId: '',
+  school: null,
+  classrooms: [],
+  classroom: null,
+  parentInvites: [],
+  laurelEvents: [],
+  classStoryPosts: [],
+  accountRole: null,
+  accountDisplayName: '',
+  cloudFamilyId: null,
+  teacherOwnsCloudClassroom: false,
+  parentGateUnlocked: false,
+};
+
+export interface PlatformStoreState extends AccountDataSlice {
+  soundMuted: boolean;
+  authInitialized: boolean;
+  authUser: AuthSessionSummary | null;
+  pendingInviteCode: string | null;
   cloudCatalogReady: boolean;
   cloudSyncing: boolean;
   cloudLevels: CurriculumLevel[];
   cloudFables: AesopFable[];
   cloudVocabularyWords: VocabularyWord[];
   cloudWordCount: number;
+
   hydratePublicCatalog: () => Promise<void>;
+  setAuthInitialized: (ready: boolean) => void;
+  setPendingInviteCode: (code: string | null) => void;
   setAuthSession: (user: AuthSessionSummary | null) => Promise<void>;
   refreshCloudState: () => Promise<void>;
+  signOutAndReset: () => Promise<void>;
+
+  createSchool: (input: {
+    schoolName: string;
+    countryCode?: string;
+  }) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>;
+  joinSchoolByCode: (
+    joinCode: string,
+  ) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>;
   createTeacherClassroom: (input: {
     schoolName: string;
     className: string;
     teacherDisplayName: string;
   }) => Promise<{ ok: boolean; classCode?: string; error?: string }>;
+  selectClassroom: (classroomId: string) => Promise<void>;
+  createParentInvite: (input?: {
+    invitedEmail?: string;
+    childHintName?: string;
+  }) => Promise<{ ok: boolean; invite?: ParentInviteSummary; error?: string }>;
+
   selectChild: (childId: string) => void;
   addChild: (input: {
     displayName: string;
@@ -254,43 +178,37 @@ export interface PlatformStoreState extends PersistedPlatformState {
     wearable: GreekWearable;
     companion: MythicCompanion;
     classCode?: string;
-  }) => { ok: boolean; linkedToClass: boolean };
-  linkChildToClassCode: (childId: string, rawCode: string) => { ok: boolean; error?: string };
+  }) => Promise<{ ok: boolean; linkedToClass: boolean; error?: string }>;
+  linkChildToClassCode: (
+    childId: string,
+    rawCode: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   unlinkChildFromClass: (childId: string) => void;
   completeLevel: (childId: string, levelId: string, stars?: number) => void;
   recordMiniGameResult: (childId: string, result: MiniGameResult) => void;
   awardStoryCompletion: (childId: string, storyId: string, stars?: number) => void;
   unlockTrophyWithStars: (childId: string, trophyId: string) => { ok: boolean; error?: string };
   setClassReleaseStatus: (levelId: string, status: ReleaseStatus, releaseAt?: string | null) => void;
-  awardLaurelPoints: (studentId: string, skillName: LaurelSkill, points?: number, note?: string) => void;
+  awardLaurelPoints: (
+    studentId: string,
+    skillName: LaurelSkill,
+    points?: number,
+    note?: string,
+  ) => void;
   postClassStory: (message: string) => void;
   updateFamilySettings: (patch: Partial<FamilySettings>) => void;
   toggleSoundMuted: () => void;
   unlockParentGate: () => void;
   lockParentGate: () => void;
-  resetDemoData: () => void;
+  resetAccountState: () => void;
 }
-
-function snapshotPersisted(s: PlatformStoreState): PersistedPlatformState {
-  return {
-    family: s.family,
-    children: s.children,
-    activeChildId: s.activeChildId,
-    classroom: s.classroom,
-    laurelEvents: s.laurelEvents,
-    classStoryPosts: s.classStoryPosts,
-    soundMuted: s.soundMuted,
-  };
-}
-
-const initial = loadInitialState();
 
 export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
-  ...initial,
-  parentGateUnlocked: false,
+  ...EMPTY_ACCOUNT_STATE,
+  soundMuted: loadInitialSoundMuted(),
+  authInitialized: false,
   authUser: null,
-  cloudFamilyId: null,
-  teacherOwnsCloudClassroom: false,
+  pendingInviteCode: loadInitialPendingInvite(),
   cloudCatalogReady: false,
   cloudSyncing: false,
   cloudLevels: CURRICULUM_LEVELS,
@@ -312,30 +230,51 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
     });
   },
 
+  setAuthInitialized: (ready) => set({ authInitialized: ready }),
+
+  setPendingInviteCode: (code) => {
+    const normalized = code && code.trim() ? code.trim().toUpperCase() : null;
+    savePendingInvite(normalized);
+    set({ pendingInviteCode: normalized });
+  },
+
   refreshCloudState: async () => {
     const user = get().authUser;
     if (!user) return;
+    const preferredClassroomId = get().classroom?.id ?? null;
     set({ cloudSyncing: true });
     try {
-      const snap = await hydrateCloudAccountState(user.userId);
+      const snap = await hydrateCloudAccountState(user.userId, preferredClassroomId);
       if (!snap) return;
+
+      // Preserve any pending invite from sessionStorage or verified auth metadata (until parent links a child)
+      const nextPendingInvite =
+        get().pendingInviteCode ??
+        (snap.accountRole === 'parent' && snap.children.length === 0 ? snap.pendingInviteCode : null);
+      if (nextPendingInvite && nextPendingInvite !== get().pendingInviteCode) {
+        savePendingInvite(nextPendingInvite);
+      }
+
       set((s) => ({
+        accountRole: snap.accountRole,
+        accountDisplayName: snap.displayName,
+        pendingInviteCode: nextPendingInvite,
         cloudFamilyId: snap.familyId,
         teacherOwnsCloudClassroom: snap.teacherOwnsClassroom,
-        family: snap.familyPatch ? { ...s.family, ...snap.familyPatch } : s.family,
-        children: snap.children && snap.children.length > 0 ? snap.children : s.children,
+        family: snap.familyPatch ? { ...DEFAULT_FAMILY_SETTINGS, ...snap.familyPatch } : s.family,
+        children: snap.children,
         activeChildId:
-          snap.children && snap.children.length > 0
+          snap.children.length > 0
             ? snap.children.some((c) => c.id === s.activeChildId)
               ? s.activeChildId
               : snap.children[0].id
-            : s.activeChildId,
-        classroom: snap.classroom ?? s.classroom,
-        laurelEvents: snap.laurelEvents && snap.laurelEvents.length > 0 ? snap.laurelEvents : s.laurelEvents,
-        classStoryPosts:
-          snap.classStoryPosts && snap.classStoryPosts.length > 0
-            ? snap.classStoryPosts
-            : s.classStoryPosts,
+            : '',
+        school: snap.school,
+        classrooms: snap.classrooms,
+        classroom: snap.classroom,
+        parentInvites: snap.parentInvites,
+        laurelEvents: snap.laurelEvents,
+        classStoryPosts: snap.classStoryPosts,
       }));
     } finally {
       set({ cloudSyncing: false });
@@ -343,53 +282,194 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
   },
 
   setAuthSession: async (user) => {
-    set({ authUser: user });
     if (!user) {
-      set({ cloudFamilyId: null, teacherOwnsCloudClassroom: false });
+      set({
+        ...EMPTY_ACCOUNT_STATE,
+        authUser: null,
+        authInitialized: true,
+        cloudSyncing: false,
+      });
       return;
     }
+    set({ authUser: user });
     await get().refreshCloudState();
+    set({ authInitialized: true });
+  },
+
+  signOutAndReset: async () => {
+    await signOutAccount();
+    savePendingInvite(null);
+    set({
+      ...EMPTY_ACCOUNT_STATE,
+      authUser: null,
+      pendingInviteCode: null,
+      authInitialized: true,
+      cloudSyncing: false,
+    });
+  },
+
+  createSchool: async ({ schoolName, countryCode }) => {
+    const user = get().authUser;
+    if (!user) {
+      return { ok: false, error: 'Sign in to a Teacher account first.' };
+    }
+    const res = await createCloudSchool({ schoolName, countryCode });
+    if (!res.ok || !res.school) {
+      return { ok: false, error: res.error };
+    }
+    set({ school: res.school });
+    return { ok: true, school: res.school };
+  },
+
+  joinSchoolByCode: async (joinCode) => {
+    const user = get().authUser;
+    if (!user) {
+      return { ok: false, error: 'Sign in to a Teacher account first.' };
+    }
+    const res = await joinCloudSchoolByCode(joinCode);
+    if (!res.ok || !res.school) {
+      return { ok: false, error: res.error };
+    }
+    set({ school: res.school });
+    return { ok: true, school: res.school };
   },
 
   createTeacherClassroom: async ({ schoolName, className, teacherDisplayName }) => {
     const user = get().authUser;
     if (!user) {
-      return { ok: false, error: 'Sign in to an EU Teacher account first.' };
+      return { ok: false, error: 'Sign in to a Teacher account first.' };
     }
+    const activeSchool = get().school;
     const res = await createCloudTeacherClassroom({
       teacherUserId: user.userId,
-      schoolName,
+      schoolId: activeSchool?.id ?? null,
+      schoolName: activeSchool?.name || schoolName,
       className,
-      teacherDisplayName,
+      teacherDisplayName: teacherDisplayName || get().accountDisplayName || 'Teacher',
     });
     if (!res.ok || !res.classroom) {
       return { ok: false, error: res.error };
     }
-    set({
-      classroom: res.classroom,
+    const created = res.classroom;
+    set((s) => ({
+      classroom: created,
+      classrooms: [created, ...s.classrooms.filter((c) => c.id !== created.id)],
+      parentInvites: [],
+      laurelEvents: [],
+      classStoryPosts: [],
       teacherOwnsCloudClassroom: true,
+    }));
+    return { ok: true, classCode: created.classCode };
+  },
+
+  selectClassroom: async (classroomId) => {
+    const target = get().classrooms.find((c) => c.id === classroomId);
+    if (!target) return;
+    set({ classroom: target });
+    if (get().authUser) {
+      await get().refreshCloudState();
+    }
+  },
+
+  createParentInvite: async (input) => {
+    const { authUser, classroom, school } = get();
+    if (!authUser || !classroom) {
+      return { ok: false, error: 'Create or select a classroom first.' };
+    }
+    const res = await createCloudParentInvite({
+      classroomId: classroom.id,
+      schoolId: classroom.schoolId ?? school?.id ?? null,
+      createdByUserId: authUser.userId,
+      invitedEmail: input?.invitedEmail,
+      childHintName: input?.childHintName,
     });
-    persistState(snapshotPersisted(get()));
-    return { ok: true, classCode: res.classroom.classCode };
+    if (!res.ok || !res.invite) {
+      return { ok: false, error: res.error };
+    }
+    set((s) => ({
+      parentInvites: [res.invite!, ...s.parentInvites],
+    }));
+    return { ok: true, invite: res.invite };
   },
 
   selectChild: (childId) => {
     set({ activeChildId: childId });
-    persistState(snapshotPersisted(get()));
   },
 
-  addChild: ({ displayName, age, wearable, companion, classCode }) => {
+  addChild: async ({ displayName, age, wearable, companion, classCode }) => {
     const cleanName = displayName.trim();
-    if (!cleanName) return { ok: false, linkedToClass: false };
+    if (!cleanName) {
+      return { ok: false, linkedToClass: false, error: 'Please enter a name for your explorer.' };
+    }
     const normalizedCode = (classCode ?? '').trim().toUpperCase();
-    const matchesLocalClass = normalizedCode === get().classroom.classCode.toUpperCase();
+    const { cloudFamilyId, classroom } = get();
+
+    // Cloud-backed parent account path (production)
+    if (cloudFamilyId) {
+      const cloudChildId = await createCloudChildProfile({
+        familyId: cloudFamilyId,
+        displayName: cleanName,
+        age,
+        wearable,
+        companion,
+      });
+      if (!cloudChildId) {
+        return {
+          ok: false,
+          linkedToClass: false,
+          error: 'Could not save explorer profile to EU cloud. Please try again.',
+        };
+      }
+
+      const newChild: ChildProfile = {
+        id: cloudChildId,
+        displayName: cleanName,
+        age,
+        classroomId: null,
+        wearable,
+        companion,
+        starBalance: 0,
+        laurelPoints: 0,
+        dailyMinutesToday: 0,
+        completedLevelIds: [],
+        levelStars: {},
+        unlockedGifts: [],
+      };
+
+      set((state) => ({
+        children: [...state.children, newChild],
+        activeChildId: cloudChildId,
+      }));
+
+      let linkedToClass = false;
+      let linkError: string | undefined;
+      if (normalizedCode) {
+        const linkRes = await linkCloudChildByClassCode(cloudChildId, normalizedCode);
+        if (linkRes.ok) {
+          linkedToClass = true;
+          savePendingInvite(null);
+          set({ pendingInviteCode: null });
+          await get().refreshCloudState();
+        } else {
+          linkError = linkRes.error;
+        }
+      }
+
+      return { ok: true, linkedToClass, error: linkError };
+    }
+
+    // Local / unit-test in-memory path (no seed data)
+    const matchesLocalClass =
+      Boolean(normalizedCode) &&
+      Boolean(classroom) &&
+      normalizedCode === classroom!.classCode.toUpperCase();
 
     const tempId = `child-${Date.now()}`;
     const newChild: ChildProfile = {
       id: tempId,
       displayName: cleanName,
       age,
-      classroomId: matchesLocalClass ? get().classroom.id : null,
+      classroomId: matchesLocalClass && classroom ? classroom.id : null,
       wearable,
       companion,
       starBalance: 0,
@@ -404,66 +484,37 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
       children: [...state.children, newChild],
       activeChildId: newChild.id,
     }));
-    persistState(snapshotPersisted(get()));
-
-    // Async EU Supabase cloud write when authenticated
-    const familyId = get().cloudFamilyId;
-    if (familyId) {
-      void createCloudChildProfile({
-        familyId,
-        displayName: cleanName,
-        age,
-        wearable,
-        companion,
-      }).then(async (cloudChildId) => {
-        if (!cloudChildId) return;
-        set((s) => ({
-          children: s.children.map((c) => (c.id === tempId ? { ...c, id: cloudChildId } : c)),
-          activeChildId: s.activeChildId === tempId ? cloudChildId : s.activeChildId,
-        }));
-        if (normalizedCode) {
-          const linkRes = await linkCloudChildByClassCode(cloudChildId, normalizedCode);
-          if (linkRes.ok) {
-            await get().refreshCloudState();
-          }
-        }
-      });
-    }
 
     return { ok: true, linkedToClass: matchesLocalClass };
   },
 
-  linkChildToClassCode: (childId, rawCode) => {
+  linkChildToClassCode: async (childId, rawCode) => {
     const code = rawCode.trim().toUpperCase();
+    if (!code) return { ok: false, error: 'Please enter a class code or invite code.' };
+
     const { classroom, authUser } = get();
 
-    // If cloud UUID child + signed in, allow linking to ANY real teacher class code in EU DB
+    // Production cloud linking: validates against BOTH parent_invites.invite_code AND classrooms.class_code
     if (authUser && isUuid(childId)) {
-      void linkCloudChildByClassCode(childId, code).then(async (res) => {
-        if (res.ok) {
-          await get().refreshCloudState();
-        }
-      });
-      if (code === classroom.classCode.toUpperCase()) {
-        set((state) => ({
-          children: state.children.map((c) =>
-            c.id === childId ? { ...c, classroomId: classroom.id } : c,
-          ),
-        }));
-        persistState(snapshotPersisted(get()));
+      const res = await linkCloudChildByClassCode(childId, code);
+      if (!res.ok) {
+        return { ok: false, error: res.error ?? `Code "${code}" not found.` };
       }
+      savePendingInvite(null);
+      set({ pendingInviteCode: null });
+      await get().refreshCloudState();
       return { ok: true };
     }
 
-    if (code !== classroom.classCode.toUpperCase()) {
-      return { ok: false, error: `Class code "${code || 'empty'}" not found. Try ${classroom.classCode}.` };
+    // Local / unit-test fallback
+    if (!classroom || code !== classroom.classCode.toUpperCase()) {
+      return { ok: false, error: `Class code "${code}" not found.` };
     }
     set((state) => ({
       children: state.children.map((c) =>
         c.id === childId ? { ...c, classroomId: classroom.id } : c,
       ),
     }));
-    persistState(snapshotPersisted(get()));
     return { ok: true };
   },
 
@@ -471,10 +522,11 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
     set((state) => ({
       children: state.children.map((c) => (c.id === childId ? { ...c, classroomId: null } : c)),
     }));
-    persistState(snapshotPersisted(get()));
 
     if (get().authUser && isUuid(childId)) {
-      void unlinkCloudChildFromClass(childId, get().cloudFamilyId);
+      void unlinkCloudChildFromClass(childId, get().cloudFamilyId).then(() => {
+        void get().refreshCloudState();
+      });
     }
   },
 
@@ -505,7 +557,6 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
         };
       }),
     }));
-    persistState(snapshotPersisted(get()));
 
     if (get().authUser && isUuid(childId)) {
       void persistCloudLevelCompletion({
@@ -544,7 +595,6 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
         };
       }),
     }));
-    persistState(snapshotPersisted(get()));
 
     if (result.levelId) {
       get().completeLevel(childId, result.levelId, starsToAdd);
@@ -572,7 +622,6 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
         };
       }),
     }));
-    persistState(snapshotPersisted(get()));
 
     if (get().authUser && isUuid(childId)) {
       void persistCloudMiniGameScore({
@@ -620,7 +669,6 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
           : c,
       ),
     }));
-    persistState(snapshotPersisted(get()));
 
     if (get().authUser && isUuid(childId)) {
       void persistCloudMiniGameScore({
@@ -649,8 +697,12 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
   },
 
   setClassReleaseStatus: (levelId, status, releaseAt = null) => {
+    const active = get().classroom;
+    if (!active) return;
+
     const resolvedReleaseAt = status === 'scheduled' ? releaseAt ?? '2026-10-14T08:00:00Z' : null;
     set((state) => {
+      if (!state.classroom) return state;
       const existing = state.classroom.releases[levelId] ?? {
         levelId,
         status: 'locked',
@@ -658,30 +710,33 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
         completedCount: 0,
         playingCount: 0,
       };
-      return {
-        classroom: {
-          ...state.classroom,
-          releases: {
-            ...state.classroom.releases,
-            [levelId]: {
-              ...existing,
-              status,
-              releaseAt: resolvedReleaseAt,
-            },
+      const updatedClassroom: Classroom = {
+        ...state.classroom,
+        releases: {
+          ...state.classroom.releases,
+          [levelId]: {
+            ...existing,
+            status,
+            releaseAt: resolvedReleaseAt,
           },
         },
       };
+      return {
+        classroom: updatedClassroom,
+        classrooms: state.classrooms.map((c) =>
+          c.id === updatedClassroom.id ? updatedClassroom : c,
+        ),
+      };
     });
-    persistState(snapshotPersisted(get()));
 
-    const cid = get().classroom.id;
-    if (get().authUser && isUuid(cid)) {
-      void upsertCloudLevelRelease(cid, levelId, status, resolvedReleaseAt);
+    if (get().authUser && isUuid(active.id)) {
+      void upsertCloudLevelRelease(active.id, levelId, status, resolvedReleaseAt);
     }
   },
 
   awardLaurelPoints: (studentId, skillName, points = 1, note) => {
     const state = get();
+    if (!state.classroom) return;
     const student = state.classroom.students.find((s) => s.id === studentId);
     if (!student) return;
 
@@ -706,24 +761,34 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
       createdAtLabel: 'Just now',
     };
 
-    set((s) => ({
-      classroom: {
+    set((s) => {
+      if (!s.classroom) return s;
+      const updatedClassroom: Classroom = {
         ...s.classroom,
         students: s.classroom.students.map((st) =>
           st.id === studentId ? { ...st, laurelPoints: st.laurelPoints + points } : st,
         ),
-      },
-      children: s.children.map((c) =>
-        student.linkedChildId && c.id === student.linkedChildId
-          ? { ...c, laurelPoints: c.laurelPoints + points }
-          : c,
-      ),
-      laurelEvents: [newEvent, ...s.laurelEvents],
-      classStoryPosts: [newPost, ...s.classStoryPosts],
-    }));
-    persistState(snapshotPersisted(get()));
+      };
+      return {
+        classroom: updatedClassroom,
+        classrooms: s.classrooms.map((c) =>
+          c.id === updatedClassroom.id ? updatedClassroom : c,
+        ),
+        children: s.children.map((c) =>
+          student.linkedChildId && c.id === student.linkedChildId
+            ? { ...c, laurelPoints: c.laurelPoints + points }
+            : c,
+        ),
+        laurelEvents: [newEvent, ...s.laurelEvents],
+        classStoryPosts: [newPost, ...s.classStoryPosts],
+      };
+    });
 
-    if (state.authUser && isUuid(state.classroom.id) && isUuid(student.linkedChildId ?? student.id)) {
+    if (
+      state.authUser &&
+      isUuid(state.classroom.id) &&
+      isUuid(student.linkedChildId ?? student.id)
+    ) {
       void recordCloudLaurelAward({
         classroomId: state.classroom.id,
         childId: student.linkedChildId ?? student.id,
@@ -737,22 +802,25 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
 
   postClassStory: (message) => {
     const trimmed = message.trim();
-    if (!trimmed) return;
     const { classroom, authUser } = get();
-    set((s) => ({
-      classStoryPosts: [
-        {
-          id: `post-${Date.now()}`,
-          classroomId: s.classroom.id,
-          authorName: s.classroom.teacherDisplayName,
-          schoolName: s.classroom.schoolName,
-          message: trimmed,
-          createdAtLabel: 'Just now',
-        },
-        ...s.classStoryPosts,
-      ],
-    }));
-    persistState(snapshotPersisted(get()));
+    if (!trimmed || !classroom) return;
+
+    set((s) => {
+      if (!s.classroom) return s;
+      return {
+        classStoryPosts: [
+          {
+            id: `post-${Date.now()}`,
+            classroomId: s.classroom.id,
+            authorName: s.classroom.teacherDisplayName,
+            schoolName: s.classroom.schoolName,
+            message: trimmed,
+            createdAtLabel: 'Just now',
+          },
+          ...s.classStoryPosts,
+        ],
+      };
+    });
 
     if (authUser && isUuid(classroom.id)) {
       void postCloudClassStory(classroom.id, classroom.teacherDisplayName, trimmed);
@@ -761,7 +829,6 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
 
   updateFamilySettings: (patch) => {
     set((s) => ({ family: { ...s.family, ...patch } }));
-    persistState(snapshotPersisted(get()));
 
     const fid = get().cloudFamilyId;
     if (get().authUser && fid) {
@@ -770,15 +837,15 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
   },
 
   toggleSoundMuted: () => {
-    set((s) => ({ soundMuted: !s.soundMuted }));
-    persistState(snapshotPersisted(get()));
+    const next = !get().soundMuted;
+    saveSoundMuted(next);
+    set({ soundMuted: next });
   },
 
   unlockParentGate: () => set({ parentGateUnlocked: true }),
   lockParentGate: () => set({ parentGateUnlocked: false }),
 
-  resetDemoData: () => {
-    set({ ...DEFAULT_PERSISTED, parentGateUnlocked: false });
-    persistState(DEFAULT_PERSISTED);
+  resetAccountState: () => {
+    set({ ...EMPTY_ACCOUNT_STATE });
   },
 }));

@@ -6,14 +6,12 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Compass,
   Home,
   Link2,
+  LogOut,
   Moon,
   Plus,
-  RotateCcw,
   School,
-  ShieldCheck,
   Sparkles,
   Star,
   Unlink,
@@ -21,7 +19,6 @@ import {
   X,
 } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
-import { OnboardingWizardModal } from '../../components/ui/OnboardingWizardModal';
 import {
   GreekWordChip,
   MythAvatar,
@@ -103,10 +100,10 @@ export function ParentHomeScreen() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const family = usePlatformStore((s) => s.family);
-  const authUser = usePlatformStore((s) => s.authUser);
   const children = usePlatformStore((s) => s.children);
   const activeChildId = usePlatformStore((s) => s.activeChildId);
   const classroom = usePlatformStore((s) => s.classroom);
+  const pendingInviteCode = usePlatformStore((s) => s.pendingInviteCode);
   const laurelEvents = usePlatformStore((s) => s.laurelEvents);
   const classStoryPosts = usePlatformStore((s) => s.classStoryPosts);
   const selectChild = usePlatformStore((s) => s.selectChild);
@@ -115,7 +112,7 @@ export function ParentHomeScreen() {
   const unlinkChildFromClass = usePlatformStore((s) => s.unlinkChildFromClass);
   const updateFamilySettings = usePlatformStore((s) => s.updateFamilySettings);
   const lockParentGate = usePlatformStore((s) => s.lockParentGate);
-  const resetDemoData = usePlatformStore((s) => s.resetDemoData);
+  const signOutAndReset = usePlatformStore((s) => s.signOutAndReset);
 
   const paramTab = searchParams.get('tab') as ParentTab | null;
   const [localTab, setLocalTab] = useState<ParentTab>(
@@ -143,22 +140,28 @@ export function ParentHomeScreen() {
   const [childAge, setChildAge] = useState(6);
   const [childWearable, setChildWearable] = useState<GreekWearable>('laurel_wreath');
   const [childCompanion, setChildCompanion] = useState<MythicCompanion>('athena_owl');
-  const [childClassCode, setChildClassCode] = useState('');
+  const [childClassCode, setChildClassCode] = useState(pendingInviteCode ?? '');
+  const [childCodeTouched, setChildCodeTouched] = useState(false);
+  const [addingChild, setAddingChild] = useState(false);
+
+  useEffect(() => {
+    if (!childCodeTouched && pendingInviteCode) {
+      setChildClassCode(pendingInviteCode);
+    }
+  }, [pendingInviteCode, childCodeTouched]);
 
   // School Sync state per child
   const [codeInputs, setCodeInputs] = useState<Record<string, string>>({});
+  const [linkingChildId, setLinkingChildId] = useState<string | null>(null);
   const [confirmUnlinkId, setConfirmUnlinkId] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   // Class Story filter
   const [storyFilter, setStoryFilter] = useState<'all' | 'posts' | 'laurels'>('all');
 
-  // Bedtime reset confirm modal
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [wizardOpen, setWizardOpen] = useState(false);
-
   const nextScheduled = useMemo(
-    () => getNextScheduledRelease(classroom.releases),
-    [classroom.releases],
+    () => (classroom ? getNextScheduledRelease(classroom.releases) : null),
+    [classroom],
   );
 
   const skillSummary = useMemo(() => {
@@ -185,53 +188,110 @@ export function ParentHomeScreen() {
     navigate('/profiles');
   };
 
-  const handleAddChildSubmit = (e: FormEvent) => {
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOutAndReset();
+      navigate('/welcome', { replace: true });
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  const handleAddChildSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const result = addChild({
-      displayName: childName,
-      age: childAge,
-      wearable: childWearable,
-      companion: childCompanion,
-      classCode: childClassCode,
-    });
-    if (!result.ok) {
+    if (addingChild) return;
+    const submittedCode = childClassCode.trim().toUpperCase();
+    setAddingChild(true);
+    try {
+      const result = await addChild({
+        displayName: childName,
+        age: childAge,
+        wearable: childWearable,
+        companion: childCompanion,
+        classCode: submittedCode,
+      });
+
+      if (!result.ok) {
+        showToast({
+          message: 'Could not add child',
+          subMessage: result.error ?? 'Please enter your child’s first name.',
+          tone: 'danger',
+        });
+        return;
+      }
+
+      const clean = childName.trim();
+      setChildName('');
+      setChildClassCode('');
+      setChildCodeTouched(false);
+      setShowAddModal(false);
+
+      if (result.linkedToClass) {
+        const latestClassroom = usePlatformStore.getState().classroom;
+        showToast({
+          message: 'Child added & linked!',
+          subMessage: latestClassroom
+            ? `${clean} joined ${latestClassroom.schoolName} (${latestClassroom.className}).`
+            : `${clean} joined your school classroom.`,
+          tone: 'olive',
+        });
+      } else if (submittedCode) {
+        showToast({
+          message: `${clean} added in Family Self-Paced Mode`,
+          subMessage:
+            result.error ??
+            `Code "${submittedCode}" could not be matched — check it and link anytime in School Sync.`,
+          tone: 'gold',
+        });
+      } else {
+        showToast({
+          message: 'Child added!',
+          subMessage: `${clean} was added in Family Self-Paced Mode.`,
+          tone: 'olive',
+        });
+      }
+      setTab('children');
+    } finally {
+      setAddingChild(false);
+    }
+  };
+
+  const handleLinkChild = async (childId: string) => {
+    if (linkingChildId) return;
+    const raw = (codeInputs[childId] ?? pendingInviteCode ?? '').trim().toUpperCase();
+    if (!raw) {
       showToast({
-        message: 'Child name required',
-        subMessage: 'Please enter your child’s first name.',
+        message: 'Class or invite code required',
+        subMessage: 'Enter a teacher Class Code (MYT-XXXX) or Invite Code (INV-XXXXX).',
         tone: 'danger',
       });
       return;
     }
-    const clean = childName.trim();
-    setChildName('');
-    setChildClassCode('');
-    setShowAddModal(false);
-    showToast({
-      message: 'Child added!',
-      subMessage: result.linkedToClass
-        ? `${clean} joined ${classroom.schoolName} (${classroom.className}).`
-        : `${clean} was added in Family Self-Paced Mode.`,
-      tone: 'olive',
-    });
-    setTab('children');
-  };
 
-  const handleLinkChild = (childId: string) => {
-    const raw = codeInputs[childId] ?? '';
-    const res = linkChildToClassCode(childId, raw);
-    if (res.ok) {
-      showToast({
-        message: `Linked to ${classroom.schoolName}!`,
-        subMessage: `${classroom.teacherDisplayName} • ${classroom.className} (${classroom.classCode})`,
-        tone: 'olive',
-      });
-      setCodeInputs((prev) => ({ ...prev, [childId]: '' }));
-    } else {
-      showToast({
-        message: 'Could not match class code',
-        subMessage: res.error ?? 'Check the 6-character code with your teacher.',
-        tone: 'danger',
-      });
+    setLinkingChildId(childId);
+    try {
+      const res = await linkChildToClassCode(childId, raw);
+      if (res.ok) {
+        const latestClassroom = usePlatformStore.getState().classroom;
+        showToast({
+          message: `Linked to ${latestClassroom?.schoolName ?? 'School'}!`,
+          subMessage: latestClassroom
+            ? `${latestClassroom.teacherDisplayName} • ${latestClassroom.className} (${latestClassroom.classCode})`
+            : `Linked using code ${raw}.`,
+          tone: 'olive',
+        });
+        setCodeInputs((prev) => ({ ...prev, [childId]: '' }));
+      } else {
+        showToast({
+          message: 'Could not match class or invite code',
+          subMessage: res.error ?? 'Check the code with your teacher and try again.',
+          tone: 'danger',
+        });
+      }
+    } finally {
+      setLinkingChildId(null);
     }
   };
 
@@ -338,22 +398,13 @@ export function ParentHomeScreen() {
                 Good Evening, {family.parentName}
               </h1>
               <p className="mt-0.5 hidden sm:block text-[14px] font-bold text-aegean-navy-muted">
-                Celebrate Odyssey milestones, school updates from {classroom.teacherDisplayName}, and calm bedtime balance.
+                {classroom
+                  ? `Celebrate Odyssey milestones, school updates from ${classroom.teacherDisplayName}, and calm bedtime balance.`
+                  : 'Celebrate Odyssey milestones, bilingual Greek practice, and calm bedtime balance.'}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {!authUser ? (
-                <MythButton
-                  variant="gold"
-                  size="sm"
-                  className="sm:min-h-[46px] sm:px-5 sm:py-2.5 sm:rounded-[14px] sm:text-[15px]"
-                  icon={<Compass className="h-4 w-4" strokeWidth={2.5} />}
-                  onClick={() => setWizardOpen(true)}
-                >
-                  Guided Setup Wizard
-                </MythButton>
-              ) : null}
               <MythButton
                 variant="cobalt"
                 size="sm"
@@ -366,11 +417,12 @@ export function ParentHomeScreen() {
               <MythButton
                 variant="white"
                 size="sm"
-                className="sm:min-h-[46px] sm:px-5 sm:py-2.5 sm:rounded-[14px] sm:text-[15px]"
-                icon={<School className="h-4 w-4" strokeWidth={2.5} />}
-                onClick={() => navigate('/teacher')}
+                disabled={signingOut}
+                className="sm:min-h-[46px] sm:px-4 sm:py-2.5 sm:rounded-[14px] sm:text-[15px]"
+                icon={<LogOut className="h-4 w-4" strokeWidth={2.5} />}
+                onClick={() => void handleSignOut()}
               >
-                Teacher Portal
+                {signingOut ? 'Signing Out...' : 'Sign Out'}
               </MythButton>
               <div className="md:hidden">
                 <MythButton
@@ -403,96 +455,117 @@ export function ParentHomeScreen() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {children.map((child) => {
-                    const isLinked = Boolean(child.classroomId);
-                    const pct = Math.round(
-                      (child.completedLevelIds.length / CURRICULUM_LEVELS.length) * 100,
-                    );
-                    const currentLevel = getChildCurrentLevel(child.completedLevelIds);
-                    return (
-                      <MythCard
-                        key={child.id}
-                        interactive
-                        onClick={() => {
-                          selectChild(child.id);
-                          setTab('children');
-                        }}
-                        ariaLabel={`View ${child.displayName}'s profile and progress`}
-                        className="flex flex-col gap-4 p-5"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3.5">
-                            <MythAvatar
-                              name={child.displayName}
-                              wearable={child.wearable}
-                              companion={child.companion}
-                              size="md"
-                            />
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <h3 className="text-xl font-black text-aegean-navy">
-                                  {child.displayName}
-                                </h3>
-                                <span className="text-sm font-extrabold text-aegean-navy-muted">
-                                  Age {child.age}
-                                </span>
+                {children.length === 0 ? (
+                  <MythCard interactive={false} className="flex flex-col items-center gap-3 p-8 text-center">
+                    <p className="text-lg font-black text-aegean-navy">
+                      No explorer profiles yet
+                    </p>
+                    <p className="max-w-md text-sm font-bold text-aegean-navy-muted">
+                      Create your first child profile to unlock the Aegean Odyssey islands, Mythiko Village, and bilingual stories.
+                    </p>
+                    <MythButton
+                      variant="cobalt"
+                      size="portal"
+                      icon={<Plus className="h-4 w-4" />}
+                      onClick={() => setShowAddModal(true)}
+                    >
+                      Add Your First Child
+                    </MythButton>
+                  </MythCard>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {children.map((child) => {
+                      const isLinked = Boolean(child.classroomId);
+                      const pct = Math.round(
+                        (child.completedLevelIds.length / CURRICULUM_LEVELS.length) * 100,
+                      );
+                      const currentLevel = getChildCurrentLevel(child.completedLevelIds);
+                      return (
+                        <MythCard
+                          key={child.id}
+                          interactive
+                          onClick={() => {
+                            selectChild(child.id);
+                            setTab('children');
+                          }}
+                          ariaLabel={`View ${child.displayName}'s profile and progress`}
+                          className="flex flex-col gap-4 p-5"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3.5">
+                              <MythAvatar
+                                name={child.displayName}
+                                wearable={child.wearable}
+                                companion={child.companion}
+                                size="md"
+                              />
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <h3 className="text-xl font-black text-aegean-navy">
+                                    {child.displayName}
+                                  </h3>
+                                  <span className="text-sm font-extrabold text-aegean-navy-muted">
+                                    Age {child.age}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 text-sm font-bold text-aegean-navy-muted">
+                                  {getWearableLabel(child.wearable)} ({WEARABLE_EL[child.wearable]}) •{' '}
+                                  {getCompanionLabel(child.companion)} ({getCompanionLabelEl(child.companion)})
+                                </p>
                               </div>
-                              <p className="mt-0.5 text-sm font-bold text-aegean-navy-muted">
-                                {getWearableLabel(child.wearable)} ({WEARABLE_EL[child.wearable]}) •{' '}
-                                {getCompanionLabel(child.companion)} ({getCompanionLabelEl(child.companion)})
-                              </p>
+                            </div>
+
+                            <MythBadge tone="gold" className="shrink-0 tabular-nums">
+                              <Award className="h-3.5 w-3.5" strokeWidth={2.6} />
+                              {child.laurelPoints} Laurel Pts
+                            </MythBadge>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            {isLinked ? (
+                              <MythBadge tone="olive">
+                                <School className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                {classroom
+                                  ? `Linked: ${classroom.schoolName} (${classroom.teacherDisplayName})`
+                                  : 'School Classroom Linked'}
+                              </MythBadge>
+                            ) : (
+                              <MythBadge tone="cobalt">
+                                <CompassBadgeIcon />
+                                Family Self-Paced Mode
+                              </MythBadge>
+                            )}
+                          </div>
+
+                          <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/70 p-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-1 text-xs sm:text-sm font-extrabold text-aegean-navy">
+                              <span>
+                                Level {currentLevel.levelIndex} of {CURRICULUM_LEVELS.length} •{' '}
+                                {currentLevel.title}{' '}
+                                <span className="text-aegean-cobalt">({currentLevel.titleEl})</span>
+                              </span>
+                              <span className="tabular-nums text-aegean-cobalt">
+                                {child.starBalance} ★ • {child.dailyMinutesToday}m today
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs font-bold text-aegean-navy-muted">
+                              {child.completedLevelIds.length}/{CURRICULUM_LEVELS.length} Islands Completed •{' '}
+                              {currentLevel.skillTopic} ({currentLevel.skillTopicEl})
+                            </p>
+                            <div className="mt-2 h-3 w-full overflow-hidden rounded-full border border-aegean-border bg-cycladic-white">
+                              <div
+                                className={`h-full rounded-full transition-all ${
+                                  isLinked ? 'bg-olive-green' : 'bg-aegean-cobalt'
+                                }`}
+                                style={{ width: `${Math.max(8, pct)}%` }}
+                              />
                             </div>
                           </div>
-
-                          <MythBadge tone="gold" className="shrink-0 tabular-nums">
-                            <Award className="h-3.5 w-3.5" strokeWidth={2.6} />
-                            {child.laurelPoints} Laurel Pts
-                          </MythBadge>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          {isLinked ? (
-                            <MythBadge tone="olive">
-                              <School className="h-3.5 w-3.5" strokeWidth={2.5} />
-                              Linked: {classroom.schoolName} ({classroom.teacherDisplayName})
-                            </MythBadge>
-                          ) : (
-                            <MythBadge tone="cobalt">
-                              <CompassBadgeIcon />
-                              Family Self-Paced Mode
-                            </MythBadge>
-                          )}
-                        </div>
-
-                        <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/70 p-3.5">
-                          <div className="flex flex-wrap items-center justify-between gap-1 text-xs sm:text-sm font-extrabold text-aegean-navy">
-                            <span>
-                              Level {currentLevel.levelIndex} of {CURRICULUM_LEVELS.length} •{' '}
-                              {currentLevel.title}{' '}
-                              <span className="text-aegean-cobalt">({currentLevel.titleEl})</span>
-                            </span>
-                            <span className="tabular-nums text-aegean-cobalt">
-                              {child.starBalance} ★ • {child.dailyMinutesToday}m today
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs font-bold text-aegean-navy-muted">
-                            {child.completedLevelIds.length}/{CURRICULUM_LEVELS.length} Islands Completed •{' '}
-                            {currentLevel.skillTopic} ({currentLevel.skillTopicEl})
-                          </p>
-                          <div className="mt-2 h-3 w-full overflow-hidden rounded-full border border-aegean-border bg-cycladic-white">
-                            <div
-                              className={`h-full rounded-full transition-all ${
-                                isLinked ? 'bg-olive-green' : 'bg-aegean-cobalt'
-                              }`}
-                              style={{ width: `${Math.max(8, pct)}%` }}
-                            />
-                          </div>
-                        </div>
-                      </MythCard>
-                    );
-                  })}
-                </div>
+                        </MythCard>
+                      );
+                    })}
+                  </div>
+                )}
               </section>
 
               {/* Bilingual Greek Vocabulary Practice Panel (Flat Static) */}
@@ -504,7 +577,7 @@ export function ParentHomeScreen() {
                         id="weekly-greek-words-heading"
                         className="text-[19px] sm:text-[21px] font-black text-aegean-navy"
                       >
-                        Greek Words Practiced This Week (Tap to Hear & Practice Together)
+                        Greek Words Practiced This Week (Tap to Hear &amp; Practice Together)
                       </h2>
                       <p className="mt-0.5 text-sm font-bold text-aegean-navy-muted">
                         Tap any word to hear the native Greek pronunciation alongside its English meaning and phonetic guide.
@@ -527,89 +600,124 @@ export function ParentHomeScreen() {
               <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 {/* Panel 1: Class Story & School Release */}
                 <MythCard interactive={false} className="flex flex-col justify-between gap-4 p-5 sm:p-6">
-                  <div className="flex flex-col gap-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h2 className="text-[19px] sm:text-[21px] font-black text-aegean-navy">
-                          Class Story & School Release
-                        </h2>
-                        <p className="text-sm font-bold text-aegean-navy-muted">
-                          {classroom.schoolName} • {classroom.className} ({classroom.teacherDisplayName})
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setTab('school')}
-                        className="myth-tactile myth-btn-gold inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-black tabular-nums"
-                      >
-                        Code: {classroom.classCode}
-                      </button>
-                    </div>
-
-                    {/* Green Status & Next Scheduled Unlock */}
-                    <div className="rounded-2xl border-2 border-olive-green/35 bg-olive-tint p-3.5">
-                      <div className="flex items-center gap-2 text-sm font-black text-olive-green">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2.6} />
-                        <span>
-                          Teacher-Controlled Level Release Active (Term {classroom.activeTerm})
-                        </span>
-                      </div>
-                      <p className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-aegean-navy">
-                        <Calendar className="h-4 w-4 shrink-0 text-olive-green" />
-                        {nextScheduled ? (
-                          <span>
-                            Next Unlock: Level {nextScheduled.level.levelIndex} ({nextScheduled.level.title} •{' '}
-                            {nextScheduled.level.titleEl}) —{' '}
-                            {formatScheduledDate(nextScheduled.release.releaseAt)}
-                          </span>
-                        ) : (
-                          <span>All scheduled Term {classroom.activeTerm} islands are unlocked!</span>
-                        )}
-                      </p>
-                    </div>
-
-                    {/* ClassDojo-style positive skill badge strip */}
-                    <div>
-                      <p className="mb-2 text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
-                        Recent Positive Laurel Points
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {skillSummary.length > 0 ? (
-                          skillSummary.map(([skill, pts]) => (
-                            <MythBadge key={skill} tone="olive" className="tabular-nums">
-                              +{pts} {skill}
-                            </MythBadge>
-                          ))
-                        ) : (
-                          <MythBadge tone="olive">+2 Perseverance</MythBadge>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Latest Class Story Quote Card */}
-                    {latestPost ? (
-                      <div className="rounded-2xl border-2 border-olympus-gold-border/60 bg-olympus-cream p-4">
-                        <div className="flex items-center justify-between gap-2 text-xs font-black text-aegean-navy-muted">
-                          <span className="text-aegean-navy">
-                            {latestPost.authorName} • {latestPost.schoolName}
-                          </span>
-                          <span>{latestPost.createdAtLabel}</span>
+                  {classroom ? (
+                    <>
+                      <div className="flex flex-col gap-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h2 className="text-[19px] sm:text-[21px] font-black text-aegean-navy">
+                              Class Story &amp; School Release
+                            </h2>
+                            <p className="text-sm font-bold text-aegean-navy-muted">
+                              {classroom.schoolName} • {classroom.className} ({classroom.teacherDisplayName})
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setTab('school')}
+                            className="myth-tactile myth-btn-gold inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-black tabular-nums"
+                          >
+                            Code: {classroom.classCode}
+                          </button>
                         </div>
-                        <p className="mt-1.5 text-[15px] font-bold leading-snug text-aegean-navy">
-                          “{latestPost.message}”
-                        </p>
-                      </div>
-                    ) : null}
-                  </div>
 
-                  <div className="flex flex-wrap gap-2.5 pt-1">
-                    <MythButton variant="white" size="sm" onClick={() => setTab('story')}>
-                      Open Full Class Story
-                    </MythButton>
-                    <MythButton variant="white" size="sm" onClick={() => setTab('school')}>
-                      Manage School Sync
-                    </MythButton>
-                  </div>
+                        {/* Green Status & Next Scheduled Unlock */}
+                        <div className="rounded-2xl border-2 border-olive-green/35 bg-olive-tint p-3.5">
+                          <div className="flex items-center gap-2 text-sm font-black text-olive-green">
+                            <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2.6} />
+                            <span>
+                              Teacher-Controlled Level Release Active (Term {classroom.activeTerm})
+                            </span>
+                          </div>
+                          <p className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-aegean-navy">
+                            <Calendar className="h-4 w-4 shrink-0 text-olive-green" />
+                            {nextScheduled ? (
+                              <span>
+                                Next Unlock: Level {nextScheduled.level.levelIndex} ({nextScheduled.level.title} •{' '}
+                                {nextScheduled.level.titleEl}) —{' '}
+                                {formatScheduledDate(nextScheduled.release.releaseAt)}
+                              </span>
+                            ) : (
+                              <span>All scheduled Term {classroom.activeTerm} islands are unlocked!</span>
+                            )}
+                          </p>
+                        </div>
+
+                        {/* Positive skill badge strip */}
+                        <div>
+                          <p className="mb-2 text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                            Recent Positive Laurel Points
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {skillSummary.length > 0 ? (
+                              skillSummary.map(([skill, pts]) => (
+                                <MythBadge key={skill} tone="olive" className="tabular-nums">
+                                  +{pts} {skill}
+                                </MythBadge>
+                              ))
+                            ) : (
+                              <span className="text-xs font-bold text-aegean-navy-muted">
+                                No Laurel Points awarded yet.
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Latest Class Story Quote Card */}
+                        {latestPost ? (
+                          <div className="rounded-2xl border-2 border-olympus-gold-border/60 bg-olympus-cream p-4">
+                            <div className="flex items-center justify-between gap-2 text-xs font-black text-aegean-navy-muted">
+                              <span className="text-aegean-navy">
+                                {latestPost.authorName} • {latestPost.schoolName}
+                              </span>
+                              <span>{latestPost.createdAtLabel}</span>
+                            </div>
+                            <p className="mt-1.5 text-[15px] font-bold leading-snug text-aegean-navy">
+                              “{latestPost.message}”
+                            </p>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2.5 pt-1">
+                        <MythButton variant="white" size="sm" onClick={() => setTab('story')}>
+                          Open Full Class Story
+                        </MythButton>
+                        <MythButton variant="white" size="sm" onClick={() => setTab('school')}>
+                          Manage School Sync
+                        </MythButton>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-col gap-3">
+                        <div className="flex items-center gap-2">
+                          <School className="h-5 w-5 text-aegean-cobalt" />
+                          <h2 className="text-[19px] sm:text-[21px] font-black text-aegean-navy">
+                            Family Self-Paced Mode
+                          </h2>
+                        </div>
+                        <p className="text-sm font-bold text-aegean-navy-muted">
+                          Your family is exploring Mythiko Chorio at your own pace. If your child attends a participating Greek school, enter their teacher&apos;s Class Code or Invite Code to sync Term unlocks and Class Story updates.
+                        </p>
+                        {pendingInviteCode ? (
+                          <div className="rounded-2xl border-2 border-olive-green/40 bg-olive-tint p-3.5 text-sm font-extrabold text-olive-green">
+                            Invite code ready to link: <span className="font-black">{pendingInviteCode}</span>
+                          </div>
+                        ) : null}
+                      </div>
+                      <div className="pt-1">
+                        <MythButton
+                          variant="cobalt"
+                          size="sm"
+                          icon={<Link2 className="h-4 w-4" />}
+                          onClick={() => setTab('school')}
+                        >
+                          Connect a School Code
+                        </MythButton>
+                      </div>
+                    </>
+                  )}
                 </MythCard>
 
                 {/* Panel 2: Weekly Balance & Controls */}
@@ -617,7 +725,7 @@ export function ParentHomeScreen() {
                   <div className="flex flex-col gap-4">
                     <div>
                       <h2 className="text-[19px] sm:text-[21px] font-black text-aegean-navy">
-                        Weekly Balance & Controls
+                        Weekly Balance &amp; Controls
                       </h2>
                       <p className="text-sm font-bold text-aegean-navy-muted">
                         Healthy mix across guided Odyssey quests, creative village play, and calm fables.
@@ -685,7 +793,7 @@ export function ParentHomeScreen() {
 
                   <div className="pt-1">
                     <MythButton variant="white" size="sm" onClick={() => setTab('bedtime')}>
-                      Adjust Limits & Bedtime Schedule
+                      Adjust Limits &amp; Bedtime Schedule
                     </MythButton>
                   </div>
                 </MythCard>
@@ -699,10 +807,12 @@ export function ParentHomeScreen() {
               <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-[20px] font-black text-aegean-navy">
-                    Class Story & Laurel Celebrations
+                    Class Story &amp; Laurel Celebrations
                   </h2>
                   <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                    Warm classroom updates and positive Laurel Points from {classroom.teacherDisplayName} at {classroom.schoolName}.
+                    {classroom
+                      ? `Warm classroom updates and positive Laurel Points from ${classroom.teacherDisplayName} at ${classroom.schoolName}.`
+                      : 'Connect a child to their Greek school classroom to receive teacher updates and Laurel Points.'}
                   </p>
                 </div>
 
@@ -730,7 +840,9 @@ export function ParentHomeScreen() {
                 <MythCard interactive={false} className="p-8 text-center">
                   <p className="text-lg font-black text-aegean-navy">No Class Story updates yet</p>
                   <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                    Enter your teacher’s Class Code to receive classroom updates and Laurel Points.
+                    {classroom
+                      ? `Updates posted by ${classroom.teacherDisplayName} at ${classroom.schoolName} will appear here.`
+                      : 'Enter your teacher’s Class Code or Invite Code in School Sync to receive classroom updates and Laurel Points.'}
                   </p>
                   <div className="mt-4">
                     <MythButton variant="cobalt" onClick={() => setTab('school')}>
@@ -813,101 +925,112 @@ export function ParentHomeScreen() {
                   Child Profiles ({children.length})
                 </h2>
 
-                {children.map((child) => {
-                  const isActive = child.id === activeChildId;
-                  const isLinked = Boolean(child.classroomId);
-                  const currentLevel = getChildCurrentLevel(child.completedLevelIds);
-                  return (
-                    <MythCard
-                      interactive={false}
-                      key={child.id}
-                      className={`p-5 ${isActive ? 'border-aegean-cobalt' : ''}`}
-                    >
-                      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-4">
-                          <MythAvatar
-                            name={child.displayName}
-                            wearable={child.wearable}
-                            companion={child.companion}
-                            size="lg"
-                          />
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-xl font-black text-aegean-navy">
-                                {child.displayName}
-                              </h3>
-                              <span className="text-sm font-extrabold text-aegean-navy-muted">
-                                Age {child.age}
-                              </span>
-                              {isActive ? <MythBadge tone="gold">Active</MythBadge> : null}
-                            </div>
-                            <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                              {getWearableLabel(child.wearable)} ({WEARABLE_EL[child.wearable]}) • Companion:{' '}
-                              {getCompanionLabel(child.companion)} ({getCompanionLabelEl(child.companion)})
-                            </p>
-                            <p className="mt-0.5 text-xs font-extrabold text-aegean-cobalt">
-                              Current Island: Level {currentLevel.levelIndex} • {currentLevel.title} ({currentLevel.titleEl})
-                            </p>
-                            <div className="mt-2 flex flex-wrap gap-2">
-                              {isLinked ? (
-                                <MythBadge tone="olive">
-                                  {classroom.schoolName} • {classroom.classCode}
+                {children.length === 0 ? (
+                  <MythCard interactive={false} className="p-8 text-center">
+                    <p className="text-lg font-black text-aegean-navy">No child profiles yet</p>
+                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                      Use the form on the right to create your first explorer profile.
+                    </p>
+                  </MythCard>
+                ) : (
+                  children.map((child) => {
+                    const isActive = child.id === activeChildId;
+                    const isLinked = Boolean(child.classroomId);
+                    const currentLevel = getChildCurrentLevel(child.completedLevelIds);
+                    return (
+                      <MythCard
+                        interactive={false}
+                        key={child.id}
+                        className={`p-5 ${isActive ? 'border-aegean-cobalt' : ''}`}
+                      >
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-center gap-4">
+                            <MythAvatar
+                              name={child.displayName}
+                              wearable={child.wearable}
+                              companion={child.companion}
+                              size="lg"
+                            />
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-xl font-black text-aegean-navy">
+                                  {child.displayName}
+                                </h3>
+                                <span className="text-sm font-extrabold text-aegean-navy-muted">
+                                  Age {child.age}
+                                </span>
+                                {isActive ? <MythBadge tone="gold">Active</MythBadge> : null}
+                              </div>
+                              <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                                {getWearableLabel(child.wearable)} ({WEARABLE_EL[child.wearable]}) • Companion:{' '}
+                                {getCompanionLabel(child.companion)} ({getCompanionLabelEl(child.companion)})
+                              </p>
+                              <p className="mt-0.5 text-xs font-extrabold text-aegean-cobalt">
+                                Current Island: Level {currentLevel.levelIndex} • {currentLevel.title} ({currentLevel.titleEl})
+                              </p>
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {isLinked ? (
+                                  <MythBadge tone="olive">
+                                    {classroom
+                                      ? `${classroom.schoolName} • ${classroom.classCode}`
+                                      : 'School Classroom Linked'}
+                                  </MythBadge>
+                                ) : (
+                                  <MythBadge tone="cobalt">Family Self-Paced Mode</MythBadge>
+                                )}
+                                <MythBadge tone="gold" className="tabular-nums">
+                                  <Star className="h-3.5 w-3.5" /> {child.starBalance} ★ • {child.laurelPoints} Laurel Pts
                                 </MythBadge>
-                              ) : (
-                                <MythBadge tone="cobalt">Family Self-Paced Mode</MythBadge>
-                              )}
-                              <MythBadge tone="gold" className="tabular-nums">
-                                <Star className="h-3.5 w-3.5" /> {child.starBalance} ★ • {child.laurelPoints} Laurel Pts
-                              </MythBadge>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist/60 p-3.5 sm:grid-cols-3">
-                        <div>
-                          <p className="text-xs font-extrabold text-aegean-navy-muted">Islands Completed</p>
-                          <p className="text-base font-black text-aegean-navy tabular-nums">
-                            {child.completedLevelIds.length} / {CURRICULUM_LEVELS.length}
-                          </p>
+                        <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist/60 p-3.5 sm:grid-cols-3">
+                          <div>
+                            <p className="text-xs font-extrabold text-aegean-navy-muted">Islands Completed</p>
+                            <p className="text-base font-black text-aegean-navy tabular-nums">
+                              {child.completedLevelIds.length} / {CURRICULUM_LEVELS.length}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs font-extrabold text-aegean-navy-muted">Screen Time Today</p>
+                            <p className="text-base font-black text-aegean-navy tabular-nums">
+                              {child.dailyMinutesToday} min
+                            </p>
+                          </div>
+                          <div className="col-span-2 sm:col-span-1">
+                            <p className="text-xs font-extrabold text-aegean-navy-muted">Village Gifts</p>
+                            <p className="text-base font-black text-aegean-navy tabular-nums">
+                              {child.unlockedGifts.length} earned
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-xs font-extrabold text-aegean-navy-muted">Screen Time Today</p>
-                          <p className="text-base font-black text-aegean-navy tabular-nums">
-                            {child.dailyMinutesToday} min
-                          </p>
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <p className="text-xs font-extrabold text-aegean-navy-muted">Village Gifts</p>
-                          <p className="text-base font-black text-aegean-navy tabular-nums">
-                            {child.unlockedGifts.length} earned
-                          </p>
-                        </div>
-                      </div>
 
-                      <div className="mt-4 flex flex-wrap gap-2.5">
-                        <MythButton
-                          variant="olive"
-                          size="sm"
-                          onClick={() => {
-                            selectChild(child.id);
-                            lockParentGate();
-                            navigate('/kid/home');
-                          }}
-                        >
-                          Play as {child.displayName}
-                        </MythButton>
-                        <MythButton
-                          variant="white"
-                          size="sm"
-                          onClick={() => setTab('school')}
-                        >
-                          {isLinked ? 'Manage School Link' : 'Link Class Code'}
-                        </MythButton>
-                      </div>
-                    </MythCard>
-                  );
-                })}
+                        <div className="mt-4 flex flex-wrap gap-2.5">
+                          <MythButton
+                            variant="olive"
+                            size="sm"
+                            onClick={() => {
+                              selectChild(child.id);
+                              lockParentGate();
+                              navigate('/kid/home');
+                            }}
+                          >
+                            Play as {child.displayName}
+                          </MythButton>
+                          <MythButton
+                            variant="white"
+                            size="sm"
+                            onClick={() => setTab('school')}
+                          >
+                            {isLinked ? 'Manage School Link' : 'Link Class Code'}
+                          </MythButton>
+                        </div>
+                      </MythCard>
+                    );
+                  })
+                )}
               </div>
 
               {/* Inline Add Child Form */}
@@ -915,7 +1038,7 @@ export function ParentHomeScreen() {
                 <MythCard interactive={false} className="p-5 sm:p-6">
                   <h2 className="text-[20px] font-black text-aegean-navy">Add a Child Profile</h2>
                   <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                    Choose a mythic Greek wearable and companion. Enter a school Class Code now or later.
+                    Choose a mythic Greek wearable and companion. Enter a school Class Code or Invite Code now or later.
                   </p>
 
                   <AddChildFormFields
@@ -928,9 +1051,13 @@ export function ParentHomeScreen() {
                     childCompanion={childCompanion}
                     setChildCompanion={setChildCompanion}
                     childClassCode={childClassCode}
-                    setChildClassCode={setChildClassCode}
-                    suggestedCode={classroom.classCode}
-                    onSubmit={handleAddChildSubmit}
+                    setChildClassCode={(v) => {
+                      setChildCodeTouched(true);
+                      setChildClassCode(v);
+                    }}
+                    pendingInviteCode={pendingInviteCode}
+                    submitting={addingChild}
+                    onSubmit={(e) => void handleAddChildSubmit(e)}
                   />
                 </MythCard>
               </div>
@@ -941,177 +1068,222 @@ export function ParentHomeScreen() {
           {activeTab === 'school' ? (
             <section className="flex flex-col gap-6">
               <MythCard interactive={false} className="p-5 sm:p-6">
-                <h2 className="text-[20px] font-black text-aegean-navy">
-                  School Class Sync & Release Mode
-                </h2>
-                <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                  Link a child with their teacher’s 6-character Class Code (try{' '}
-                  <span className="font-black text-aegean-cobalt">{classroom.classCode}</span>) to follow Term pacing, or keep them in Family Self-Paced Mode.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[20px] font-black text-aegean-navy">
+                      School Class Sync &amp; Release Mode
+                    </h2>
+                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                      Link a child with their teacher&apos;s Class Code or Invite Code (e.g. MYT-4821 or INV-9K2P) to follow Term pacing, or keep them in Family Self-Paced Mode.
+                    </p>
+                  </div>
+                  {pendingInviteCode ? (
+                    <MythBadge tone="olive">Pending Invite: {pendingInviteCode}</MythBadge>
+                  ) : null}
+                </div>
               </MythCard>
 
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                {children.map((child) => {
-                  const isLinked = Boolean(child.classroomId);
-                  const currentLevel = getChildCurrentLevel(child.completedLevelIds);
+              {children.length === 0 ? (
+                <MythCard interactive={false} className="flex flex-col items-center gap-3 p-8 text-center">
+                  <p className="text-lg font-black text-aegean-navy">
+                    Add a child profile first
+                  </p>
+                  <p className="max-w-md text-sm font-bold text-aegean-navy-muted">
+                    Create an explorer profile, then connect them to a school classroom using your teacher&apos;s Class Code or Invite Code.
+                  </p>
+                  <MythButton
+                    variant="cobalt"
+                    size="portal"
+                    icon={<Plus className="h-4 w-4" />}
+                    onClick={() => setShowAddModal(true)}
+                  >
+                    Add Child Profile
+                  </MythButton>
+                </MythCard>
+              ) : (
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  {children.map((child) => {
+                    const isLinked = Boolean(child.classroomId);
+                    const currentLevel = getChildCurrentLevel(child.completedLevelIds);
+                    const inputVal = codeInputs[child.id] ?? pendingInviteCode ?? '';
+                    const isLinkingThis = linkingChildId === child.id;
 
-                  return (
-                    <MythCard interactive={false} key={child.id} className="flex flex-col justify-between gap-4 p-5 sm:p-6">
-                      <div className="flex flex-col gap-4">
-                        <div className="flex items-center gap-3.5">
-                          <MythAvatar
-                            name={child.displayName}
-                            wearable={child.wearable}
-                            companion={child.companion}
-                            size="md"
-                          />
-                          <div>
-                            <h3 className="text-xl font-black text-aegean-navy">
-                              {child.displayName} (Age {child.age})
-                            </h3>
-                            <p className="mt-0.5 text-xs font-bold text-aegean-navy-muted">
-                              {getWearableLabel(child.wearable)} ({WEARABLE_EL[child.wearable]}) •{' '}
-                              {getCompanionLabel(child.companion)} ({getCompanionLabelEl(child.companion)})
-                            </p>
-                            <p className="mt-0.5 text-xs font-extrabold text-aegean-cobalt">
-                              Level {currentLevel.levelIndex}: {currentLevel.title} ({currentLevel.titleEl})
-                            </p>
-                            <div className="mt-1.5">
-                              {isLinked ? (
-                                <MythBadge tone="olive">
-                                  Linked: {classroom.schoolName} • {classroom.className}
-                                </MythBadge>
-                              ) : (
-                                <MythBadge tone="cobalt">Family Self-Paced Mode</MythBadge>
-                              )}
+                    return (
+                      <MythCard interactive={false} key={child.id} className="flex flex-col justify-between gap-4 p-5 sm:p-6">
+                        <div className="flex flex-col gap-4">
+                          <div className="flex items-center gap-3.5">
+                            <MythAvatar
+                              name={child.displayName}
+                              wearable={child.wearable}
+                              companion={child.companion}
+                              size="md"
+                            />
+                            <div>
+                              <h3 className="text-xl font-black text-aegean-navy">
+                                {child.displayName} (Age {child.age})
+                              </h3>
+                              <p className="mt-0.5 text-xs font-bold text-aegean-navy-muted">
+                                {getWearableLabel(child.wearable)} ({WEARABLE_EL[child.wearable]}) •{' '}
+                                {getCompanionLabel(child.companion)} ({getCompanionLabelEl(child.companion)})
+                              </p>
+                              <p className="mt-0.5 text-xs font-extrabold text-aegean-cobalt">
+                                Level {currentLevel.levelIndex}: {currentLevel.title} ({currentLevel.titleEl})
+                              </p>
+                              <div className="mt-1.5">
+                                {isLinked ? (
+                                  <MythBadge tone="olive">
+                                    {classroom
+                                      ? `Linked: ${classroom.schoolName} • ${classroom.className}`
+                                      : 'School Classroom Linked'}
+                                  </MythBadge>
+                                ) : (
+                                  <MythBadge tone="cobalt">Family Self-Paced Mode</MythBadge>
+                                )}
+                              </div>
                             </div>
                           </div>
+
+                          {isLinked ? (
+                            <div className="rounded-2xl border-2 border-olive-green/35 bg-olive-tint p-4">
+                              {classroom ? (
+                                <>
+                                  <p className="text-sm font-black text-olive-green">
+                                    Teacher: {classroom.teacherDisplayName} • Class Code: {classroom.classCode}
+                                  </p>
+                                  <p className="mt-1 text-xs font-bold text-aegean-navy-muted">
+                                    {child.displayName}’s Odyssey Map follows Term {classroom.activeTerm} releases and receives Class Story Laurel Points.
+                                  </p>
+                                </>
+                              ) : (
+                                <p className="text-sm font-black text-olive-green">
+                                  Connected to your school classroom. Term releases and Class Story updates sync automatically.
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/70 p-4">
+                              <p className="text-sm font-extrabold text-aegean-navy">
+                                Family Self-Paced Mode
+                              </p>
+                              <p className="mt-1 text-xs font-bold text-aegean-navy-muted">
+                                Islands unlock sequentially as {child.displayName} completes each quest. Enter a teacher&apos;s Class Code (<span className="font-black">MYT-XXXX</span>) or Invite Code (<span className="font-black">INV-XXXXX</span>) below to sync with school.
+                              </p>
+                            </div>
+                          )}
                         </div>
 
                         {isLinked ? (
-                          <div className="rounded-2xl border-2 border-olive-green/35 bg-olive-tint p-4">
-                            <p className="text-sm font-black text-olive-green">
-                              Teacher: {classroom.teacherDisplayName} • Class Code: {classroom.classCode}
-                            </p>
-                            <p className="mt-1 text-xs font-bold text-aegean-navy-muted">
-                              {child.displayName}’s Odyssey Map follows Term {classroom.activeTerm} releases and receives Class Story Laurel Points.
-                            </p>
+                          <div>
+                            <MythButton
+                              variant="white"
+                              size="portal"
+                              icon={<Unlink className="h-4 w-4" />}
+                              onClick={() => setConfirmUnlinkId(child.id)}
+                            >
+                              Unlink to Family Mode
+                            </MythButton>
                           </div>
                         ) : (
-                          <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/70 p-4">
-                            <p className="text-sm font-extrabold text-aegean-navy">
-                              Self-Paced Home Learning
-                            </p>
-                            <p className="mt-1 text-xs font-bold text-aegean-navy-muted">
-                              Islands unlock sequentially as {child.displayName} completes each quest.
-                            </p>
-                          </div>
-                        )}
-                      </div>
-
-                      {isLinked ? (
-                        <div>
-                          <MythButton
-                            variant="white"
-                            size="portal"
-                            icon={<Unlink className="h-4 w-4" />}
-                            onClick={() => setConfirmUnlinkId(child.id)}
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void handleLinkChild(child.id);
+                            }}
+                            className="flex flex-col gap-2.5 sm:flex-row sm:items-end"
                           >
-                            Unlink to Family Mode
-                          </MythButton>
-                        </div>
-                      ) : (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            handleLinkChild(child.id);
-                          }}
-                          className="flex flex-col gap-2.5 sm:flex-row sm:items-end"
-                        >
-                          <div className="flex-1">
-                            <label
-                              htmlFor={`code-${child.id}`}
-                              className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                            <div className="flex-1">
+                              <label
+                                htmlFor={`code-${child.id}`}
+                                className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                              >
+                                Class Code or Invite Code
+                              </label>
+                              <input
+                                id={`code-${child.id}`}
+                                type="text"
+                                value={inputVal}
+                                onChange={(e) =>
+                                  setCodeInputs((prev) => ({
+                                    ...prev,
+                                    [child.id]: e.target.value.toUpperCase(),
+                                  }))
+                                }
+                                placeholder="e.g. MYT-4821 or INV-9K2P"
+                                className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-black uppercase tracking-wider text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                              />
+                            </div>
+                            <MythButton
+                              type="submit"
+                              variant="cobalt"
+                              size="portal"
+                              disabled={isLinkingThis}
+                              icon={<Link2 className="h-4 w-4" />}
                             >
-                              Teacher Class Code
-                            </label>
-                            <input
-                              id={`code-${child.id}`}
-                              type="text"
-                              value={codeInputs[child.id] ?? ''}
-                              onChange={(e) =>
-                                setCodeInputs((prev) => ({
-                                  ...prev,
-                                  [child.id]: e.target.value.toUpperCase(),
-                                }))
-                              }
-                              placeholder={`e.g. ${classroom.classCode}`}
-                              className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-black uppercase tracking-wider text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
-                            />
-                          </div>
-                          <MythButton
-                            type="submit"
-                            variant="cobalt"
-                            size="portal"
-                            icon={<Link2 className="h-4 w-4" />}
-                          >
-                            Link Class
-                          </MythButton>
-                        </form>
-                      )}
-                    </MythCard>
-                  );
-                })}
-              </div>
-
-              {/* Live Teacher Release Schedule Preview for Parents */}
-              <MythCard interactive={false} className="p-5 sm:p-6">
-                <h3 className="text-lg font-black text-aegean-navy">
-                  {classroom.schoolName} Term Release Schedule
-                </h3>
-                <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                  Live pacing controlled by {classroom.teacherDisplayName} for linked students.
-                </p>
-
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {CURRICULUM_LEVELS.map((level) => {
-                    const rel = classroom.releases[level.id];
-                    const status = rel?.status ?? 'locked';
-                    return (
-                      <div
-                        key={level.id}
-                        className="flex flex-col justify-between gap-2 rounded-2xl border-2 border-aegean-border bg-aegean-mist/50 p-3.5"
-                      >
-                        <div>
-                          <span className="text-xs font-black text-aegean-navy-muted">
-                            Term {level.termNumber} • Level {level.levelIndex}
-                          </span>
-                          <p className="text-[15px] font-black text-aegean-navy">
-                            {level.title}
-                          </p>
-                          <p className="text-xs font-extrabold text-aegean-cobalt">
-                            {level.titleEl}
-                          </p>
-                          <p className="mt-0.5 text-xs font-bold text-aegean-navy-muted">
-                            {level.skillTopic} • {level.skillTopicEl}
-                          </p>
-                        </div>
-                        <div>
-                          {status === 'unlocked' ? (
-                            <MythBadge tone="olive">Unlocked</MythBadge>
-                          ) : status === 'scheduled' ? (
-                            <MythBadge tone="gold">
-                              Scheduled: {formatScheduledDate(rel?.releaseAt ?? null)}
-                            </MythBadge>
-                          ) : (
-                            <MythBadge tone="locked">Locked • Term {level.termNumber}</MythBadge>
-                          )}
-                        </div>
-                      </div>
+                              {isLinkingThis ? 'Linking...' : 'Link Class'}
+                            </MythButton>
+                          </form>
+                        )}
+                      </MythCard>
                     );
                   })}
                 </div>
-              </MythCard>
+              )}
+
+              {/* Live Teacher Release Schedule Preview for Parents */}
+              {classroom ? (
+                <MythCard interactive={false} className="p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-lg font-black text-aegean-navy">
+                        {classroom.schoolName} • {classroom.className} Term Release Schedule
+                      </h3>
+                      <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                        Live pacing controlled by {classroom.teacherDisplayName} (Class Code: {classroom.classCode})
+                      </p>
+                    </div>
+                    <MythBadge tone="olive">Term {classroom.activeTerm}</MythBadge>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {CURRICULUM_LEVELS.map((level) => {
+                      const rel = classroom.releases[level.id];
+                      const status = rel?.status ?? 'locked';
+                      return (
+                        <div
+                          key={level.id}
+                          className="flex flex-col justify-between gap-2 rounded-2xl border-2 border-aegean-border bg-aegean-mist/50 p-3.5"
+                        >
+                          <div>
+                            <span className="text-xs font-black text-aegean-navy-muted">
+                              Term {level.termNumber} • Level {level.levelIndex}
+                            </span>
+                            <p className="text-[15px] font-black text-aegean-navy">
+                              {level.title}
+                            </p>
+                            <p className="text-xs font-extrabold text-aegean-cobalt">
+                              {level.titleEl}
+                            </p>
+                            <p className="mt-0.5 text-xs font-bold text-aegean-navy-muted">
+                              {level.skillTopic} • {level.skillTopicEl}
+                            </p>
+                          </div>
+                          <div>
+                            {status === 'unlocked' ? (
+                              <MythBadge tone="olive">Unlocked</MythBadge>
+                            ) : status === 'scheduled' ? (
+                              <MythBadge tone="gold">
+                                Scheduled: {formatScheduledDate(rel?.releaseAt ?? null)}
+                              </MythBadge>
+                            ) : (
+                              <MythBadge tone="locked">Locked • Term {level.termNumber}</MythBadge>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </MythCard>
+              ) : null}
             </section>
           ) : null}
 
@@ -1208,30 +1380,9 @@ export function ParentHomeScreen() {
                 </div>
               </MythCard>
 
-              <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6 lg:col-span-2">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h3 className="text-lg font-black text-aegean-navy flex items-center gap-2">
-                      <ShieldCheck className="h-5 w-5 text-olive-green" />
-                      Demo Controls & Reset
-                    </h3>
-                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
-                      Restore Elena (Oakwood Primary), Nikos (Family Self-Paced), and Level 6’s scheduled release back to initial demo defaults.
-                    </p>
-                  </div>
-
-                  <MythButton
-                    variant="danger"
-                    size="portal"
-                    icon={<RotateCcw className="h-4 w-4" />}
-                    onClick={() => setConfirmReset(true)}
-                  >
-                    Reset Demo Data
-                  </MythButton>
-                </div>
-              </MythCard>
-
-              <CloudAccountGdprPanel role="parent" />
+              <div className="lg:col-span-2">
+                <CloudAccountGdprPanel role="parent" />
+              </div>
             </section>
           ) : null}
           </div>
@@ -1280,7 +1431,7 @@ export function ParentHomeScreen() {
               Add a Child Profile
             </h2>
             <p className="text-sm font-bold text-aegean-navy-muted">
-              Pick a Greek wearable, mythic companion, and optional school Class Code.
+              Pick a Greek wearable, mythic companion, and optional school Class or Invite Code.
             </p>
           </div>
           <button
@@ -1303,9 +1454,13 @@ export function ParentHomeScreen() {
           childCompanion={childCompanion}
           setChildCompanion={setChildCompanion}
           childClassCode={childClassCode}
-          setChildClassCode={setChildClassCode}
-          suggestedCode={classroom.classCode}
-          onSubmit={handleAddChildSubmit}
+          setChildClassCode={(v) => {
+            setChildCodeTouched(true);
+            setChildClassCode(v);
+          }}
+          pendingInviteCode={pendingInviteCode}
+          submitting={addingChild}
+          onSubmit={(e) => void handleAddChildSubmit(e)}
           onCancel={() => setShowAddModal(false)}
         />
       </MythModal>
@@ -1339,7 +1494,8 @@ export function ParentHomeScreen() {
             </div>
 
             <p className="mt-3 text-sm font-bold leading-relaxed text-aegean-navy-muted">
-              Switch {unlinkTargetChild.displayName} from {classroom.schoolName} to Family Self-Paced Mode? All earned stars and Laurel Points remain safely saved.
+              Switch {unlinkTargetChild.displayName} from{' '}
+              {classroom?.schoolName ?? 'their school classroom'} to Family Self-Paced Mode? All earned stars and Laurel Points remain safely saved.
             </p>
 
             <div className="mt-5 flex flex-wrap justify-end gap-2.5">
@@ -1358,66 +1514,6 @@ export function ParentHomeScreen() {
           </div>
         ) : null}
       </MythModal>
-
-      {/* Confirm Reset Demo Data Modal */}
-      <MythModal
-        open={confirmReset}
-        onClose={() => setConfirmReset(false)}
-        ariaLabelledBy="confirm-reset-title"
-        maxWidthClass="max-w-md"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-danger border-2 border-danger/30">
-              <RotateCcw className="h-5 w-5" />
-            </span>
-            <h2 id="confirm-reset-title" className="text-xl font-black text-aegean-navy">
-              Reset Demo Data?
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => setConfirmReset(false)}
-            aria-label="Close reset confirmation"
-            className="myth-tactile myth-btn-white flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <p className="mt-3 text-sm font-bold leading-relaxed text-aegean-navy-muted">
-          Restore Elena ({classroom.schoolName}), Nikos (Family Self-Paced), and Level 6’s scheduled release back to initial Mythiko Chorio defaults?
-        </p>
-
-        <div className="mt-5 flex flex-wrap justify-end gap-2.5">
-          <MythButton variant="white" size="portal" onClick={() => setConfirmReset(false)}>
-            Cancel
-          </MythButton>
-          <MythButton
-            variant="danger"
-            size="portal"
-            icon={<RotateCcw className="h-4 w-4" />}
-            onClick={() => {
-              resetDemoData();
-              setConfirmReset(false);
-              showToast({
-                message: 'Demo data reset!',
-                subMessage: 'Restored Elena, Nikos, and Oakwood Primary defaults.',
-                tone: 'olive',
-              });
-              setTab('overview');
-            }}
-          >
-            Confirm Reset
-          </MythButton>
-        </div>
-      </MythModal>
-
-      <OnboardingWizardModal
-        open={wizardOpen}
-        onClose={() => setWizardOpen(false)}
-        initialRole="parent"
-      />
     </div>
   );
 }
@@ -1459,7 +1555,8 @@ function AddChildFormFields({
   setChildCompanion,
   childClassCode,
   setChildClassCode,
-  suggestedCode,
+  pendingInviteCode,
+  submitting,
   onSubmit,
   onCancel,
 }: {
@@ -1473,7 +1570,8 @@ function AddChildFormFields({
   setChildCompanion: (v: MythicCompanion) => void;
   childClassCode: string;
   setChildClassCode: (v: string) => void;
-  suggestedCode: string;
+  pendingInviteCode: string | null;
+  submitting: boolean;
   onSubmit: (e: FormEvent) => void;
   onCancel?: () => void;
 }) {
@@ -1567,22 +1665,24 @@ function AddChildFormFields({
             htmlFor="add-child-code"
             className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
           >
-            Class Code (Optional)
+            Class or Invite Code (Optional)
           </label>
-          <button
-            type="button"
-            onClick={() => setChildClassCode(suggestedCode)}
-            className="text-xs font-black text-aegean-cobalt underline"
-          >
-            Use {suggestedCode}
-          </button>
+          {pendingInviteCode ? (
+            <button
+              type="button"
+              onClick={() => setChildClassCode(pendingInviteCode)}
+              className="text-xs font-black text-aegean-cobalt underline"
+            >
+              Use {pendingInviteCode}
+            </button>
+          ) : null}
         </div>
         <input
           id="add-child-code"
           type="text"
           value={childClassCode}
           onChange={(e) => setChildClassCode(e.target.value.toUpperCase())}
-          placeholder={`Leave blank for Family Mode, or ${suggestedCode}`}
+          placeholder="e.g. MYT-4821 or INV-9K2P"
           className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-bold uppercase tracking-wider text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
         />
       </div>
@@ -1593,8 +1693,14 @@ function AddChildFormFields({
             Cancel
           </MythButton>
         ) : null}
-        <MythButton type="submit" variant="olive" size="portal" icon={<Plus className="h-4 w-4" />}>
-          Create Child Profile
+        <MythButton
+          type="submit"
+          variant="olive"
+          size="portal"
+          disabled={submitting}
+          icon={<Plus className="h-4 w-4" />}
+        >
+          {submitting ? 'Creating Profile...' : 'Create Child Profile'}
         </MythButton>
       </div>
     </form>

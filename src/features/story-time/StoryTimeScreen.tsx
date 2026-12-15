@@ -236,11 +236,17 @@ function getCalloutPositionStyle(xPct: number, yPct: number): {
   return { style, alignClass: '-translate-x-1/2' };
 }
 
-export function StoryTimeScreen() {
+export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boolean } = {}) {
   const navigate = useNavigate();
   const soundMuted = usePlatformStore((s) => s.soundMuted);
   const toggleSoundMuted = usePlatformStore((s) => s.toggleSoundMuted);
-  const fables = usePlatformStore((s) => s.cloudFables);
+  const rawFables = usePlatformStore((s) => s.cloudFables);
+  const fables = useMemo(() => {
+    const source = rawFables.length > 0 ? rawFables : AESOP_FABLES;
+    if (!guestPreview) return source;
+    const first = source.find((f) => f.id === 'tortoise-and-hare') ?? source[0];
+    return first ? [first] : [AESOP_FABLES[0]];
+  }, [guestPreview, rawFables]);
 
   const [selectedFableId, setSelectedFableId] = useState<string>(AESOP_FABLES[0].id);
   const [currentNodeKey, setCurrentNodeKey] = useState<string>(
@@ -454,17 +460,33 @@ export function StoryTimeScreen() {
 
   const markStoryCompletedIfFirstTime = useCallback(
     (fable: AesopFable, lastChoiceId?: string | null) => {
-      const { activeChildId, authUser, awardStoryCompletion } = usePlatformStore.getState();
+      if (!guestPreview) {
+        const { activeChildId, authUser, awardStoryCompletion } = usePlatformStore.getState();
 
-      void recordCloudStorySession({
-        childId: activeChildId,
-        userId: authUser?.userId ?? null,
-        storyId: fable.id,
-        lastNodeKey: 'moral',
-        lastChoice: lastChoiceId ?? null,
-        completed: true,
-        sleepTimerMinutes: getSleepTimerMinutes(),
-      });
+        void recordCloudStorySession({
+          childId: activeChildId,
+          userId: authUser?.userId ?? null,
+          storyId: fable.id,
+          lastNodeKey: 'moral',
+          lastChoice: lastChoiceId ?? null,
+          completed: true,
+          sleepTimerMinutes: getSleepTimerMinutes(),
+        });
+
+        if (completedStoriesRef.current.has(fable.id)) {
+          return;
+        }
+
+        completedStoriesRef.current.add(fable.id);
+        setCompletedStoriesInSession(new Set(completedStoriesRef.current));
+        awardStoryCompletion(activeChildId, fable.id, 3);
+        showToast({
+          message: 'Μπράβο! +3 ★',
+          subMessage: 'Ολοκλήρωσες τον μύθο! • Fable completed!',
+          tone: 'gold',
+        });
+        return;
+      }
 
       if (completedStoriesRef.current.has(fable.id)) {
         return;
@@ -472,14 +494,13 @@ export function StoryTimeScreen() {
 
       completedStoriesRef.current.add(fable.id);
       setCompletedStoriesInSession(new Set(completedStoriesRef.current));
-      awardStoryCompletion(activeChildId, fable.id, 3);
       showToast({
-        message: 'Μπράβο! +3 ★',
-        subMessage: 'Ολοκλήρωσες τον μύθο! • Fable completed!',
+        message: 'Μπράβο! • Story Complete',
+        subMessage: 'Sign up free to unlock all 4 fables, mini-games & 3D Village!',
         tone: 'gold',
       });
     },
-    [getSleepTimerMinutes],
+    [getSleepTimerMinutes, guestPreview],
   );
 
   const startNodeAudioRef = useRef<
@@ -576,7 +597,7 @@ export function StoryTimeScreen() {
 
               if (nextNode.nodeType === 'moral' || nextNode.nodeKey === 'moral') {
                 markStoryCompletedIfFirstTime(fable, calmChoice.id);
-              } else {
+              } else if (!guestPreview) {
                 const { activeChildId, authUser } = usePlatformStore.getState();
                 void recordCloudStorySession({
                   childId: activeChildId,
@@ -612,7 +633,7 @@ export function StoryTimeScreen() {
               setCurrentNodeKey(nextNode.nodeKey);
               if (nextNode.nodeType === 'moral' || nextNode.nodeKey === 'moral') {
                 markStoryCompletedIfFirstTime(fable, lastChoiceId);
-              } else {
+              } else if (!guestPreview) {
                 const { activeChildId, authUser } = usePlatformStore.getState();
                 void recordCloudStorySession({
                   childId: activeChildId,
@@ -630,6 +651,10 @@ export function StoryTimeScreen() {
           }
 
           if (node.nodeType === 'moral' || node.nodeKey === 'moral') {
+            if (guestPreview) {
+              setIsPlaying(false);
+              return;
+            }
             autoAdvanceTimeoutRef.current = window.setTimeout(() => {
               autoAdvanceTimeoutRef.current = null;
               if (
@@ -665,6 +690,7 @@ export function StoryTimeScreen() {
       dismissWordCallout,
       getSleepFadeVolume,
       getSleepTimerMinutes,
+      guestPreview,
       markStoryCompletedIfFirstTime,
     ],
   );
@@ -748,7 +774,15 @@ export function StoryTimeScreen() {
     dismissWordCallout();
     playbackTokenRef.current += 1;
     stopGreekAudio();
-    navigate('/kid/home');
+    navigate(guestPreview ? '/welcome' : '/kid/home');
+  }, [clearAutoAdvanceTimer, dismissWordCallout, guestPreview, navigate]);
+
+  const handleGoToWelcome = useCallback(() => {
+    clearAutoAdvanceTimer();
+    dismissWordCallout();
+    playbackTokenRef.current += 1;
+    stopGreekAudio();
+    navigate('/welcome');
   }, [clearAutoAdvanceTimer, dismissWordCallout, navigate]);
 
   const handleSelectFable = (fable: AesopFable, autoStart = false) => {
@@ -788,7 +822,7 @@ export function StoryTimeScreen() {
 
     if (nextNode.nodeType === 'moral' || nextNode.nodeKey === 'moral') {
       markStoryCompletedIfFirstTime(activeFable, choice.id);
-    } else {
+    } else if (!guestPreview) {
       const { activeChildId, authUser } = usePlatformStore.getState();
       void recordCloudStorySession({
         childId: activeChildId,
@@ -815,7 +849,7 @@ export function StoryTimeScreen() {
 
     if (nextNode.nodeType === 'moral' || nextNode.nodeKey === 'moral') {
       markStoryCompletedIfFirstTime(activeFable, lastChoice);
-    } else {
+    } else if (!guestPreview) {
       const { activeChildId, authUser } = usePlatformStore.getState();
       void recordCloudStorySession({
         childId: activeChildId,
@@ -1193,13 +1227,23 @@ export function StoryTimeScreen() {
           <button
             type="button"
             onClick={handleBackHome}
-            aria-label="Αρχική • Home"
-            className="myth-tactile pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[#3B60A8] bg-[#0D1B3E]/80 text-[#F8FAFC] shadow-lg backdrop-blur-md hover:border-olympus-gold"
+            aria-label={guestPreview ? 'Επιστροφή • Back' : 'Αρχική • Home'}
+            className="myth-tactile pointer-events-auto flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#3B60A8] bg-[#0D1B3E]/80 px-2.5 text-[11.5px] font-black text-[#F8FAFC] shadow-lg backdrop-blur-md hover:border-olympus-gold"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            {guestPreview ? <span className="hidden sm:inline">Επιστροφή • Back</span> : null}
           </button>
 
           <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-[#3B60A8]/80 bg-[#0D1B3E]/70 p-1 shadow-lg backdrop-blur-md">
+            {guestPreview ? (
+              <button
+                type="button"
+                onClick={handleGoToWelcome}
+                className="myth-tactile inline-flex h-9 items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2.5 text-[11px] font-black text-aegean-navy shadow-sm sm:px-3 sm:text-[12px]"
+              >
+                <span>Εγγραφή • Sign Up Free</span>
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={handleTogglePlay}
@@ -1262,13 +1306,19 @@ export function StoryTimeScreen() {
                 variant="night"
                 size="sm"
                 icon={<ArrowLeft className="h-4 w-4" />}
-                aria-label="Αρχική • Home"
+                aria-label={guestPreview ? 'Επιστροφή • Back' : 'Αρχική • Home'}
                 onClick={handleBackHome}
                 className="!min-h-[36px] !px-2 sm:!min-h-[42px] sm:!px-3.5"
               >
-                <span className="hidden text-[13.5px] font-black sm:inline sm:text-[14.5px]">
-                  Αρχική
-                </span>
+                {guestPreview ? (
+                  <span className="text-[12.5px] font-black sm:text-[14px]">
+                    Επιστροφή<span className="hidden sm:inline"> • Back</span>
+                  </span>
+                ) : (
+                  <span className="hidden text-[13.5px] font-black sm:inline sm:text-[14.5px]">
+                    Αρχική
+                  </span>
+                )}
               </MythButton>
 
               <div className="hidden min-w-0 sm:block">
@@ -1288,19 +1338,32 @@ export function StoryTimeScreen() {
             </div>
 
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              {/* Mobile & Tablet Fable Switcher Trigger (< xl) */}
-              <MythButton
-                variant="gold"
-                size="sm"
-                icon={<Library className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
-                onClick={() => setFableDrawerOpen(true)}
-                className="!min-h-[36px] !px-2 sm:!min-h-[40px] sm:!px-3 xl:hidden"
-              >
-                <span className="text-[11.5px] font-black sm:hidden">Μύθοι</span>
-                <span className="hidden text-[13px] font-black sm:inline">
-                  Μύθοι ({fables.length})
-                </span>
-              </MythButton>
+              {guestPreview ? (
+                <MythButton
+                  variant="gold"
+                  size="sm"
+                  onClick={handleGoToWelcome}
+                  className="!min-h-[36px] !px-2.5 sm:!min-h-[40px] sm:!px-3.5"
+                >
+                  <span className="text-[11.5px] font-black sm:text-[13px]">
+                    Εγγραφή • Sign Up Free
+                  </span>
+                </MythButton>
+              ) : (
+                /* Mobile & Tablet Fable Switcher Trigger (< xl) */
+                <MythButton
+                  variant="gold"
+                  size="sm"
+                  icon={<Library className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
+                  onClick={() => setFableDrawerOpen(true)}
+                  className="!min-h-[36px] !px-2 sm:!min-h-[40px] sm:!px-3 xl:hidden"
+                >
+                  <span className="text-[11.5px] font-black sm:hidden">Μύθοι</span>
+                  <span className="hidden text-[13px] font-black sm:inline">
+                    Μύθοι ({fables.length})
+                  </span>
+                </MythButton>
+              )}
 
               {/* Bedtime Auto-Play Toggle */}
               <MythButton
@@ -1720,6 +1783,12 @@ export function StoryTimeScreen() {
                       <p className="mt-0.5 shrink-0 line-clamp-1 text-[11.5px] font-bold text-moonlight-muted sm:text-[13px]">
                         “{activeFable.moral}”
                       </p>
+                      {guestPreview ? (
+                        <p className="mt-1 shrink-0 text-[11px] font-extrabold text-olympus-gold sm:text-[12px]">
+                          Create a free account to unlock all 4 fables, Greek mini-games &amp; the 3D
+                          Aegean Village!
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="grid shrink-0 grid-cols-2 gap-2 sm:gap-3">
@@ -1740,24 +1809,45 @@ export function StoryTimeScreen() {
                         </span>
                       </MythButton>
 
-                      <MythButton
-                        variant="gold"
-                        size="portal"
-                        onClick={handleNextFable}
-                        className="!min-h-[42px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
-                      >
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="flex flex-col items-center text-center leading-tight">
-                            <span className="text-[12.5px] font-black text-aegean-navy sm:text-[14.5px]">
-                              Επόμενος Μύθος
+                      {guestPreview ? (
+                        <MythButton
+                          variant="gold"
+                          size="portal"
+                          onClick={handleGoToWelcome}
+                          className="!min-h-[42px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="flex flex-col items-center text-center leading-tight">
+                              <span className="text-[12.5px] font-black text-aegean-navy sm:text-[14.5px]">
+                                Εγγραφή
+                              </span>
+                              <span className="text-[10px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
+                                Sign Up Free
+                              </span>
                             </span>
-                            <span className="text-[10px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
-                              Next Fable
-                            </span>
+                            <ArrowRight className="h-4 w-4 shrink-0 text-aegean-navy" />
                           </span>
-                          <ArrowRight className="h-4 w-4 shrink-0 text-aegean-navy" />
-                        </span>
-                      </MythButton>
+                        </MythButton>
+                      ) : (
+                        <MythButton
+                          variant="gold"
+                          size="portal"
+                          onClick={handleNextFable}
+                          className="!min-h-[42px] w-full !px-2.5 !py-1.5 sm:!min-h-[48px] sm:!px-4"
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="flex flex-col items-center text-center leading-tight">
+                              <span className="text-[12.5px] font-black text-aegean-navy sm:text-[14.5px]">
+                                Επόμενος Μύθος
+                              </span>
+                              <span className="text-[10px] font-extrabold text-aegean-navy/90 sm:text-[11.5px]">
+                                Next Fable
+                              </span>
+                            </span>
+                            <ArrowRight className="h-4 w-4 shrink-0 text-aegean-navy" />
+                          </span>
+                        </MythButton>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -1916,7 +2006,7 @@ export function StoryTimeScreen() {
                 secondaryClassName="text-[11.5px]"
               />
               <span className="rounded-full border border-[#3B60A8] bg-[#0D1B3E] px-2.5 py-0.5 text-[11px] font-extrabold text-moonlight-muted">
-                {fables.length} Ιστορίες
+                {guestPreview ? 'Free Preview (1/4)' : `${fables.length} Ιστορίες`}
               </span>
             </div>
 
@@ -1989,6 +2079,33 @@ export function StoryTimeScreen() {
                   </button>
                 );
               })}
+
+              {guestPreview ? (
+                <div className="row-span-3 flex flex-col justify-between rounded-[18px] border-2 border-olympus-gold-border/70 bg-[#0D1B3E] p-4 text-center">
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-olympus-gold-border bg-olympus-gold px-3 py-0.5 text-[11px] font-black text-aegean-navy">
+                      <Sparkles className="h-3 w-3" />
+                      <span>Full Library • Πλήρης Πρόσβαση</span>
+                    </span>
+                    <h3 className="text-[16px] font-black text-[#F8FAFC]">
+                      Ξεκλείδωσε Όλους τους Μύθους
+                    </h3>
+                    <p className="text-[12.5px] font-bold leading-relaxed text-moonlight-muted">
+                      Create a free Parent or Teacher account to unlock all 4 interactive Aesop&apos;s
+                      Fables, Greek mini-games, the Odyssey Map, and the 3D Aegean Village!
+                    </p>
+                  </div>
+                  <MythButton
+                    variant="gold"
+                    size="portal"
+                    onClick={handleGoToWelcome}
+                    icon={<ArrowRight className="h-4 w-4 text-aegean-navy" />}
+                    className="w-full"
+                  >
+                    Εγγραφή • Sign Up Free
+                  </MythButton>
+                </div>
+              ) : null}
             </div>
           </aside>
         </div>
