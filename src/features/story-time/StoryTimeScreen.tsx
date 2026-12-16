@@ -1472,6 +1472,8 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
                 key={activeImageSrc}
                 src={activeImageSrc}
                 alt={`${activeFable.titleEl} (${activeFable.title})`}
+                decoding="async"
+                {...({ fetchpriority: 'high' } as Record<string, string>)}
                 className={`relative h-full w-full object-cover transition-opacity duration-500 ease-out ${
                   fadeInActive ? 'opacity-100' : 'opacity-0'
                 }`}
@@ -2057,6 +2059,8 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
                     <img
                       src={fable.imageSrc}
                       alt={`${fable.titleEl} (${fable.title})`}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       draggable={false}
                     />
@@ -2259,6 +2263,8 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
                 <img
                   src={fable.imageSrc}
                   alt={fable.titleEl}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover"
                   draggable={false}
                 />

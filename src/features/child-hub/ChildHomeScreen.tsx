@@ -639,7 +639,7 @@ export function ChildHomeScreen() {
             </div>
             <div className="relative order-first shrink-0 overflow-hidden rounded-[12px] sm:order-last sm:rounded-[16px]">
               <img
-                src="/images/mythiko/card_odyssey_map.jpg"
+                src="/images/mythiko/card_odyssey_map.webp"
                 alt="Aegean island map with Greek sailboat and dotted adventure path"
                 className="h-[82px] w-full rounded-[12px] object-cover sm:h-[126px] sm:w-[190px] sm:rounded-[16px] lg:w-[235px]"
                 draggable={false}
@@ -675,7 +675,7 @@ export function ChildHomeScreen() {
             </div>
             <div className="relative order-first shrink-0 overflow-hidden rounded-[12px] sm:order-last sm:rounded-[16px]">
               <img
-                src="/images/mythiko/card_open_world.jpg"
+                src="/images/mythiko/card_open_world.webp"
                 alt="Sunlit Cycladic blue-domed village plaza and olive tree"
                 className="h-[82px] w-full rounded-[12px] object-cover sm:h-[126px] sm:w-[190px] sm:rounded-[16px] lg:w-[235px]"
                 draggable={false}
@@ -711,7 +711,7 @@ export function ChildHomeScreen() {
             </div>
             <div className="relative order-first shrink-0 overflow-hidden rounded-[12px] sm:order-last sm:rounded-[16px]">
               <img
-                src="/images/mythiko/card_story_time.jpg"
+                src="/images/mythiko/card_story_time.webp"
                 alt="Moonlit Greek stone amphitheater with Tortoise and Hare around a lantern"
                 className="h-[82px] w-full rounded-[12px] object-cover sm:h-[126px] sm:w-[190px] sm:rounded-[16px] lg:w-[235px]"
                 draggable={false}
@@ -743,7 +743,7 @@ export function ChildHomeScreen() {
             </div>
             <div className="relative order-first shrink-0 overflow-hidden rounded-[12px] sm:order-last sm:rounded-[16px]">
               <img
-                src="/images/mythiko/card_mini_games.jpg"
+                src="/images/mythiko/card_mini_games.webp"
                 alt="Terracotta ABC Greek amphora, 1-2-3 blocks, and Baby Pegasus puzzle"
                 className="h-[82px] w-full rounded-[12px] object-cover sm:h-[126px] sm:w-[190px] sm:rounded-[16px] lg:w-[235px]"
                 draggable={false}

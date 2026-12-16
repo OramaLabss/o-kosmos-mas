@@ -364,7 +364,7 @@ export function OdysseyMapScreen() {
             }`}
           >
             <img
-              src="/images/mythiko/map_treasure_chest.jpg"
+              src="/images/mythiko/map_treasure_chest.webp"
               alt=""
               className={`h-8 w-8 shrink-0 rounded-lg border border-olympus-gold-border object-cover ${
                 isLocked ? 'opacity-70 grayscale-[35%]' : ''

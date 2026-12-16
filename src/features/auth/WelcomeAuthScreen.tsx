@@ -523,8 +523,12 @@ export function WelcomeAuthScreen() {
               <div className="grid grid-cols-1 sm:grid-cols-12">
                 <div className="relative h-48 sm:col-span-5 sm:h-auto">
                   <img
-                    src="/images/mythiko/fable_tortoise_hare.jpg"
+                    src="/images/mythiko/fable_tortoise_hare.webp"
                     alt="The Tortoise and the Hare illustration"
+                    decoding="async"
+                    {...({ fetchpriority: 'high' } as Record<string, string>)}
+                    width={1280}
+                    height={720}
                     className="h-full w-full object-cover"
                     draggable={false}
                   />

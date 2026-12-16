@@ -13,7 +13,7 @@ export const AESOP_FABLES: AesopFable[] = [
     id: 'tortoise-and-hare',
     title: 'The Tortoise & the Hare',
     titleEl: 'Η Χελώνα και ο Λαγός',
-    imageSrc: '/images/mythiko/fable_tortoise_hare.jpg',
+    imageSrc: '/images/mythiko/fable_tortoise_hare.webp',
     durationLabel: '10m',
     durationSeconds: 600,
     sceneCaption:
@@ -125,7 +125,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Step by steady step, Tortoise followed the golden lanterns lighting the pebbles along the lane. By the big willow tree, she spotted Hare fast asleep with his long ears resting in the grass. Tortoise didn’t make a sound. She whispered, "Sleep tight, my friend," and tiptoed gently on.',
         readPromptWordId: 'word_lagos',
-        imageSrc: '/images/mythiko/fable_tortoise_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_tortoise_adventure.webp',
         hotspots: [
           { id: 'hs-t-adv-chelona', wordId: 'word_chelona', xPct: 34, yPct: 75, accentChapters: [3, 4, 5] },
           { id: 'hs-t-adv-lagos', wordId: 'word_lagos', xPct: 82, yPct: 68, accentChapters: [3, 4] },
@@ -150,7 +150,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Tortoise paused for three slow breaths under the silver olive tree, feeling the cool sea breeze on her cheek. The night crickets chirped a gentle tune that gave her a steady rhythm. Feeling calm and bright, she crept softly past Hare snoozing in the grass.',
         readPromptWordId: 'word_elia',
-        imageSrc: '/images/mythiko/fable_tortoise_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_tortoise_adventure.webp',
         hotspots: [
           { id: 'hs-t-advb-chelona', wordId: 'word_chelona', xPct: 34, yPct: 75, accentChapters: [3] },
           { id: 'hs-t-advb-lagos', wordId: 'word_lagos', xPct: 82, yPct: 68, accentChapters: [3] },
@@ -176,7 +176,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'The lane wound gently down toward the village lights, where whitewashed houses reflected in the calm sea. Suddenly, a fluttering moth tickled Hare’s nose, and he woke up with a start! Looking at the moon high above, he spotted Tortoise far ahead near the harbor and sprinted as fast as his legs could carry him.',
         promptEl: 'Πώς να γιορτάσει η χελώνα στον τερματισμό;',
         promptEn: 'How should Tortoise celebrate at the finish line?',
-        imageSrc: '/images/mythiko/fable_tortoise_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_tortoise_adventure.webp',
         hotspots: [
           { id: 'hs-t-tp-chelona', wordId: 'word_chelona', xPct: 34, yPct: 75, accentChapters: [4] },
           { id: 'hs-t-tp-lagos', wordId: 'word_lagos', xPct: 82, yPct: 68, accentChapters: [4] },
@@ -215,7 +215,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Ακριβώς τη στιγμή που η χελώνα πέρασε την κορδέλα από φύλλα ελιάς, όλα τα ζώα του χωριού χειροκρότησαν με χαρά! Ο λαγός έφτασε λαχανιασμένος ένα λεπτό αργότερα, με τα αυτιά κατεβασμένα. Τότε η καλή χελώνα τού πρόσφερε ένα δροσερό ποτήρι νερό και του είπε: «Έτρεξες υπέροχα, φίλε μου! Αύριο πάμε μαζί περίπατο;»',
         textEn:
           'Just as Tortoise crossed the olive-leaf ribbon, all the village animals cheered! Hare arrived a moment later, puffing and panting with droopy ears. Kind Tortoise handed him a cool cup of water and smiled. "You ran wonderfully, my friend! Shall we walk together tomorrow?"',
-        imageSrc: '/images/mythiko/fable_tortoise_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_tortoise_adventure.webp',
         hotspots: [
           { id: 'hs-t-fa-chelona', wordId: 'word_chelona', xPct: 34, yPct: 75, accentChapters: [5] },
           { id: 'hs-t-fa-lagos', wordId: 'word_lagos', xPct: 82, yPct: 68, accentChapters: [5] },
@@ -238,7 +238,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Η χελώνα πέρασε τον τερματισμό με ήρεμη καρδιά, χωρίς βιασύνη και χωρίς καυχησιά. Όταν έφτασε ο λαγός, την αγκάλιασε και παραδέχτηκε με χαμόγελο πως η ηρεμία της νίκησε τη βιασύνη του. Οι δύο φίλοι κάθισαν στο ζεστό πεζούλι του λιμανιού και μέτρησαν τα αστέρια που έλαμπαν πάνω από τα καράβια.',
         textEn:
           'Tortoise crossed the finish line calmly, with no rushing and no boasting. When Hare arrived, he gave her a big hug and smiled, knowing her steady pace had beaten his hurry. The two friends sat together on the warm harbor wall, counting the stars twinkling above the boats.',
-        imageSrc: '/images/mythiko/fable_tortoise_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_tortoise_adventure.webp',
         hotspots: [
           { id: 'hs-t-fb-chelona', wordId: 'word_chelona', xPct: 34, yPct: 75, accentChapters: [5] },
           { id: 'hs-t-fb-lagos', wordId: 'word_lagos', xPct: 82, yPct: 68, accentChapters: [5] },
@@ -262,7 +262,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Soon the soft night breeze lulled the trees, and tiny waves lapped gently against the shore. Tortoise snuggled into her cozy bed while Hare curled up happily by the window. The golden moon shone softly over all of Mythiko Chorio, whispering sweet dreams.',
         readPromptWordId: 'word_feggari',
-        imageSrc: '/images/mythiko/fable_tortoise_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_tortoise_goodnight.webp',
         hotspots: [
           { id: 'hs-t-gn-chelona', wordId: 'word_chelona', xPct: 38, yPct: 69, accentChapters: [6] },
           { id: 'hs-t-gn-lagos', wordId: 'word_lagos', xPct: 63, yPct: 76, accentChapters: [6] },
@@ -284,7 +284,7 @@ export const AESOP_FABLES: AesopFable[] = [
         sortOrder: 9,
         textEl: 'Η υπομονή και η επιμονή μάς πηγαίνουν πιο μακριά από τη βιασύνη.',
         textEn: 'Nice and steady wins the day.',
-        imageSrc: '/images/mythiko/fable_tortoise_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_tortoise_goodnight.webp',
         hotspots: [
           { id: 'hs-t-m-chelona', wordId: 'word_chelona', xPct: 38, yPct: 69, accentChapters: [7] },
           { id: 'hs-t-m-lagos', wordId: 'word_lagos', xPct: 63, yPct: 76, accentChapters: [7] },
@@ -300,7 +300,7 @@ export const AESOP_FABLES: AesopFable[] = [
     id: 'lion-and-mouse',
     title: 'The Lion & the Mouse',
     titleEl: 'Το Λιοντάρι και το Ποντίκι',
-    imageSrc: '/images/mythiko/fable_lion_mouse.jpg',
+    imageSrc: '/images/mythiko/fable_lion_mouse.webp',
     durationLabel: '10m',
     durationSeconds: 600,
     sceneCaption:
@@ -412,7 +412,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           '"Don’t be scared, dear Lion!" said brave little Mouse, and got straight to work. One by one, he patiently nibbled through the thick rope knots under the bright stars. With each little string that popped open, Lion breathed easier and smiled warmly.',
         readPromptWordId: 'word_pontiki',
-        imageSrc: '/images/mythiko/fable_lion_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_lion_adventure.webp',
         hotspots: [
           { id: 'hs-l-adv-lion', wordId: 'word_liontari', xPct: 49, yPct: 55, accentChapters: [3] },
           { id: 'hs-l-adv-mouse', wordId: 'word_pontiki', xPct: 70, yPct: 74, accentChapters: [3] },
@@ -437,7 +437,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Mouse stood close to Lion’s ear and whispered gently, "Take a deep breath and stay still so the rope doesn’t pull tighter." Strong Lion listened to his tiny friend and relaxed. Soon Mouse was able to untangle and nibble through the hidden knots.',
         readPromptWordId: 'word_pontiki',
-        imageSrc: '/images/mythiko/fable_lion_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_lion_adventure.webp',
         hotspots: [
           { id: 'hs-l-advb-lion', wordId: 'word_liontari', xPct: 49, yPct: 55, accentChapters: [3] },
           { id: 'hs-l-advb-mouse', wordId: 'word_pontiki', xPct: 70, yPct: 74, accentChapters: [3] },
@@ -462,7 +462,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Only one big knot was left, and little Mouse’s tiny teeth were getting tired. Then he looked into Lion’s warm eyes and remembered how kind Lion had been that first afternoon. "I can do this!" he thought, gave one last nibble, and—snap!—the net fell wide open on the grass.',
         promptEl: 'Πού να πάνε μαζί οι δύο νέοι φίλοι;',
         promptEn: 'Where should the two friends go together?',
-        imageSrc: '/images/mythiko/fable_lion_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_lion_adventure.webp',
         hotspots: [
           { id: 'hs-l-tp-lion', wordId: 'word_liontari', xPct: 49, yPct: 55, accentChapters: [4] },
           { id: 'hs-l-tp-mouse', wordId: 'word_pontiki', xPct: 70, yPct: 74, accentChapters: [4] },
@@ -500,7 +500,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Το λιοντάρι έσκυψε απαλά, άγγιξε με τη μύτη του το κεφαλάκι του ποντικιού και είπε συγκινημένο: «Είχες δίκιο, μικρέ μου φίλε· η καρδιά σου είναι πιο δυνατή από κάθε δίχτυ!» Μαζί περπάτησαν ήρεμα μέχρι την πλατεία του φεγγαρόλουστου χωριού, όπου η κουκουβάγια της Αθηνάς τούς χαιρέτησε με χαρά από τη σκεπή.',
         textEn:
           'Lion bowed low, touched noses gently with little Mouse, and said softly, "You were right, little friend—your kind heart is stronger than any net!" Together they strolled into the moonlit village square, where Athena’s Owl waved happily from the rooftop.',
-        imageSrc: '/images/mythiko/fable_lion_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_lion_adventure.webp',
         hotspots: [
           { id: 'hs-l-fa-lion', wordId: 'word_liontari', xPct: 49, yPct: 55, accentChapters: [5] },
           { id: 'hs-l-fa-mouse', wordId: 'word_pontiki', xPct: 70, yPct: 74, accentChapters: [5] },
@@ -523,7 +523,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Το ευγνώμον λιοντάρι σήκωσε προσεκτικά το μικρό ποντίκι στον μαλακό του ώμο και ανέβηκαν ως το ψηλό πεζούλι του λόφου. Από εκεί έβλεπαν όλη τη θάλασσα του Αιγαίου να λαμπυρίζει σαν ασημένιος καθρέφτης κάτω από το φεγγάρι. Το ποντίκι γέλασε ευτυχισμένο, κι από εκείνη τη νύχτα έγιναν αχώριστοι φίλοι για πάντα.',
         textEn:
           'Grateful Lion gently lifted little Mouse onto his soft shoulder and climbed to the top of the hill. From up there, the Aegean Sea sparkled like a silver mirror under the moon. Little Mouse giggled happily, and from that night on they were best friends forever.',
-        imageSrc: '/images/mythiko/fable_lion_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_lion_adventure.webp',
         hotspots: [
           { id: 'hs-l-fb-lion', wordId: 'word_liontari', xPct: 49, yPct: 55, accentChapters: [5] },
           { id: 'hs-l-fb-mouse', wordId: 'word_pontiki', xPct: 70, yPct: 74, accentChapters: [5] },
@@ -547,7 +547,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'The night grew peaceful and still as the olive-tree lantern cast a warm glow across the meadow. Lion rested his head on his paws, and little Mouse snuggled up warmly beside his golden mane. Under the glowing moon and quiet stars, both friends drifted fast asleep.',
         readPromptWordId: 'word_feggari',
-        imageSrc: '/images/mythiko/fable_lion_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_lion_goodnight.webp',
         hotspots: [
           { id: 'hs-l-gn-lion', wordId: 'word_liontari', xPct: 63, yPct: 66, accentChapters: [6] },
           { id: 'hs-l-gn-mouse', wordId: 'word_pontiki', xPct: 76, yPct: 76, accentChapters: [6] },
@@ -569,7 +569,7 @@ export const AESOP_FABLES: AesopFable[] = [
         sortOrder: 9,
         textEl: 'Καμία καλή πράξη, όσο μικρή κι αν είναι, δεν πάει ποτέ χαμένη.',
         textEn: 'No act of kindness, no matter how small, is ever wasted.',
-        imageSrc: '/images/mythiko/fable_lion_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_lion_goodnight.webp',
         hotspots: [
           { id: 'hs-l-m-lion', wordId: 'word_liontari', xPct: 63, yPct: 66, accentChapters: [7] },
           { id: 'hs-l-m-mouse', wordId: 'word_pontiki', xPct: 76, yPct: 76, accentChapters: [7] },
@@ -585,7 +585,7 @@ export const AESOP_FABLES: AesopFable[] = [
     id: 'fox-and-grapes',
     title: 'The Fox & the Grapes',
     titleEl: 'Η Αλεπού και τα Σταφύλια',
-    imageSrc: '/images/mythiko/fable_fox_grapes.jpg',
+    imageSrc: '/images/mythiko/fable_fox_grapes.webp',
     durationLabel: '10m',
     durationSeconds: 600,
     sceneCaption:
@@ -697,7 +697,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           '"Don’t be sad, little Fox," wise Owl said softly, fluffing her feathers. "When something is too high today, we don’t need to call it sour! Every garden hides lovely treats for those who look patiently." With her wing, she pointed down the path around the white stone wall.',
         readPromptWordId: 'word_koukouvagia',
-        imageSrc: '/images/mythiko/fable_fox_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_fox_adventure.webp',
         hotspots: [
           { id: 'hs-f-adv-fox', wordId: 'word_alepou', xPct: 35, yPct: 74, accentChapters: [3] },
           { id: 'hs-f-adv-elia', wordId: 'word_elia', xPct: 13, yPct: 38, accentChapters: [3] },
@@ -722,7 +722,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Instead of grumbling, Fox took a deep breath and decided to explore the quiet garden. She padded softly beside the white stone wall, sniffed the sweet basil, and listened to the leaves rustling. Each step made her feel calmer and more curious about what she might find.',
         readPromptWordId: 'word_stafylia',
-        imageSrc: '/images/mythiko/fable_fox_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_fox_adventure.webp',
         hotspots: [
           { id: 'hs-f-advb-fox', wordId: 'word_alepou', xPct: 35, yPct: 74, accentChapters: [3] },
           { id: 'hs-f-advb-elia', wordId: 'word_elia', xPct: 13, yPct: 38, accentChapters: [3] },
@@ -748,7 +748,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'As Fox turned the corner, the evening breeze brought a lovely, sweet summer smell! Ahead were two cozy spots: on the left, an old olive tree with ripe figs by its roots, and on the right, a low grapevine dipping down into soft green clover.',
         promptEl: 'Ποιο γλυκό κέρασμα να διαλέξει η αλεπού;',
         promptEn: 'Which sweet treat should Fox discover?',
-        imageSrc: '/images/mythiko/fable_fox_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_fox_adventure.webp',
         hotspots: [
           { id: 'hs-f-tp-fox', wordId: 'word_alepou', xPct: 35, yPct: 74, accentChapters: [4] },
           { id: 'hs-f-tp-elia', wordId: 'word_elia', xPct: 13, yPct: 38, accentChapters: [4] },
@@ -787,7 +787,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Δίπλα στην παλιά ελιά, η αλεπού βρήκε δύο ολόγλυκα, ώριμα σύκα που μοσχοβολούσαν μέλι! Κάλεσε αμέσως τη σοφή κουκουβάγια να κατέβει από την κληματαριά για να τα μοιραστούν μαζί. Καθώς γεύονταν το γλυκό κέρασμα κάτω από το φεγγάρι, η αλεπού είπε χαρούμενη: «Πόσο χαίρομαι που δεν θύμωσα!»',
         textEn:
           'By the old olive tree, Fox found two sweet, ripe figs that smelled like honey! She called wise Owl down from the trellis to share them together. Tasting the sweet treat in the moonlight, Fox smiled. "I’m so glad I didn’t get grumpy!"',
-        imageSrc: '/images/mythiko/fable_fox_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_fox_adventure.webp',
         hotspots: [
           { id: 'hs-f-fa-fox', wordId: 'word_alepou', xPct: 35, yPct: 74, accentChapters: [5] },
           { id: 'hs-f-fa-elia', wordId: 'word_elia', xPct: 13, yPct: 38, accentChapters: [5] },
@@ -810,7 +810,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Ανάμεσα στο μαλακό πράσινο τριφύλλι περίμενε ένα ολόκληρο, γλυκό τσαμπί από ώριμα μωβ σταφύλια — ακριβώς στο ύψος της! Η αλεπού χαμογέλασε πλατιά, έκοψε μερικές ρόγες για τη σοφή κουκουβάγια, και ευχαρίστησε τον κήπο για το όμορφο δώρο του. Η περιέργεια και η ηρεμία της τής είχαν δείξει τον καλύτερο δρόμο.',
         textEn:
           'Resting in the soft green clover was a whole sweet bunch of ripe purple grapes—right at her nose! Fox smiled wide, saved a few grapes for wise Owl, and thanked the garden for its lovely gift. Staying calm and curious had shown her the best way.',
-        imageSrc: '/images/mythiko/fable_fox_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_fox_adventure.webp',
         hotspots: [
           { id: 'hs-f-fb-fox', wordId: 'word_alepou', xPct: 35, yPct: 74, accentChapters: [5] },
           { id: 'hs-f-fb-grapes', wordId: 'word_stafylia', xPct: 83, yPct: 70, accentChapters: [5] },
@@ -834,7 +834,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'After wishing each other goodnight, wise Owl flew quietly back to her high branch to watch over the courtyard. Fox wrapped her warm, bushy tail around herself on the cool grass and closed her eyes with a happy smile. The crescent moon shone softly over the vine leaves all night long.',
         readPromptWordId: 'word_feggari',
-        imageSrc: '/images/mythiko/fable_fox_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_fox_goodnight.webp',
         hotspots: [
           { id: 'hs-f-gn-fox', wordId: 'word_alepou', xPct: 34, yPct: 74, accentChapters: [6] },
           { id: 'hs-f-gn-owl', wordId: 'word_koukouvagia', xPct: 67, yPct: 36, accentChapters: [6] },
@@ -855,7 +855,7 @@ export const AESOP_FABLES: AesopFable[] = [
         sortOrder: 9,
         textEl: 'Όταν κάτι είναι δύσκολο, η υπομονή και η περιέργεια κερδίζουν πάντα.',
         textEn: 'When something feels tricky, patience and curiosity always find a way.',
-        imageSrc: '/images/mythiko/fable_fox_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_fox_goodnight.webp',
         hotspots: [
           { id: 'hs-f-m-fox', wordId: 'word_alepou', xPct: 34, yPct: 74, accentChapters: [7] },
           { id: 'hs-f-m-owl', wordId: 'word_koukouvagia', xPct: 67, yPct: 36, accentChapters: [7] },
@@ -871,7 +871,7 @@ export const AESOP_FABLES: AesopFable[] = [
     id: 'ant-and-grasshopper',
     title: 'The Ant & the Grasshopper',
     titleEl: 'Ο Τζίτζικας και το Μυρμήγκι',
-    imageSrc: '/images/mythiko/fable_ant_grasshopper.jpg',
+    imageSrc: '/images/mythiko/fable_ant_grasshopper.webp',
     durationLabel: '10m',
     durationSeconds: 600,
     sceneCaption:
@@ -983,7 +983,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Grasshopper set his lyre carefully on the stone and hopped right over to Ant! "Two friends finish in half the time!" he laughed, and together they carried the two round olives into the cozy pantry. Ant was so happy his eyes twinkled like little stars.',
         readPromptWordId: 'word_tzitzikas',
-        imageSrc: '/images/mythiko/fable_ant_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_ant_adventure.webp',
         hotspots: [
           { id: 'hs-a-adv-ant', wordId: 'word_myrmigki', xPct: 40, yPct: 66, accentChapters: [3] },
           { id: 'hs-a-adv-grass', wordId: 'word_tzitzikas', xPct: 73, yPct: 62, accentChapters: [3] },
@@ -1008,7 +1008,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Grasshopper promised warmly, "Tomorrow at sunrise, I will gather seeds with you! Tonight, let me play my lyre to help you rest." With soft, cheerful notes he played along with Ant’s last steps, and suddenly the work felt as light as a feather.',
         readPromptWordId: 'word_tzitzikas',
-        imageSrc: '/images/mythiko/fable_ant_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_ant_adventure.webp',
         hotspots: [
           { id: 'hs-a-advb-ant', wordId: 'word_myrmigki', xPct: 40, yPct: 66, accentChapters: [3] },
           { id: 'hs-a-advb-grass', wordId: 'word_tzitzikas', xPct: 73, yPct: 62, accentChapters: [3] },
@@ -1033,7 +1033,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'As soon as the last seed was tucked away, a cool night breeze blew softly over the hill. Ant lit a little lantern by his front door and smiled at Grasshopper. "Our pantry is full for all winter—and there is always room for a good friend and his music!"',
         promptEl: 'Πώς να τελειώσει η ήρεμη νύχτα τους;',
         promptEn: 'How should their cozy evening end?',
-        imageSrc: '/images/mythiko/fable_ant_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_ant_adventure.webp',
         hotspots: [
           { id: 'hs-a-tp-ant', wordId: 'word_myrmigki', xPct: 40, yPct: 66, accentChapters: [4] },
           { id: 'hs-a-tp-grass', wordId: 'word_tzitzikas', xPct: 73, yPct: 62, accentChapters: [4] },
@@ -1071,7 +1071,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Το μυρμήγκι έστρωσε ένα ζεστό τραπέζι με φρέσκο χαμομήλι και δύο σταγόνες μέλι για τον φίλο του. Ύστερα ο τζίτζικας πήρε τη ξύλινη λύρα του και έπαιξε το πιο γλυκό νανούρισμα που είχε ακουστεί ποτέ στο Μυθικό Χωριό. Το μυρμήγκι χειροκρότησε σιγανά και ένιωσε την καρδιά του γεμάτη χαρά.',
         textEn:
           'Ant set a cozy table with warm chamomile tea and two drops of golden honey for his friend. Then Grasshopper picked up his wooden lyre and played the sweetest lullaby ever heard in Mythiko Chorio. Ant clapped softly, his heart full of joy.',
-        imageSrc: '/images/mythiko/fable_ant_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_ant_adventure.webp',
         hotspots: [
           { id: 'hs-a-fa-ant', wordId: 'word_myrmigki', xPct: 40, yPct: 66, accentChapters: [5] },
           { id: 'hs-a-fa-grass', wordId: 'word_tzitzikas', xPct: 73, yPct: 62, accentChapters: [5] },
@@ -1094,7 +1094,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Η απαλή μελωδία της λύρας ταξίδεψε σε όλο το λιβάδι, πάνω από τα στάχυα και μέχρι τα ήρεμα νερά της θάλασσας. Τα πουλάκια στις φωλιές τους, τα λουλούδια και τα μικρά ζωάκια άκουγαν μαγεμένα το τραγούδι της φιλίας. Ο τζίτζικας και το μυρμήγκι χαμογέλασαν μαζί, έτοιμοι να συνεργαστούν ξανά με το πρωινό φως.',
         textEn:
           'The soft lyre tune floated across the meadow, over the tall grass and out toward the calm sea. Birds in their nests, flowers, and sleepy woodland friends listened happily to the song of friendship. Grasshopper and Ant smiled together, ready to help each other again at sunrise.',
-        imageSrc: '/images/mythiko/fable_ant_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_ant_adventure.webp',
         hotspots: [
           { id: 'hs-a-fb-ant', wordId: 'word_myrmigki', xPct: 40, yPct: 66, accentChapters: [5] },
           { id: 'hs-a-fb-grass', wordId: 'word_tzitzikas', xPct: 73, yPct: 62, accentChapters: [5] },
@@ -1118,7 +1118,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Little by little, the last note faded into the cool night air, and the doorway lantern dimmed to a soft glow. Ant and Grasshopper snuggled under their cozy blankets, thankful for the help and music they had shared. High above, the bright stars and crescent moon watched quietly over their dreams.',
         readPromptWordId: 'word_asteri',
-        imageSrc: '/images/mythiko/fable_ant_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_ant_goodnight.webp',
         hotspots: [
           { id: 'hs-a-gn-ant', wordId: 'word_myrmigki', xPct: 34, yPct: 72, accentChapters: [6] },
           { id: 'hs-a-gn-grass', wordId: 'word_tzitzikas', xPct: 65, yPct: 72, accentChapters: [6] },
@@ -1140,7 +1140,7 @@ export const AESOP_FABLES: AesopFable[] = [
         sortOrder: 9,
         textEl: 'Υπάρχει καλή ώρα για βοήθεια και όμορφη ώρα για τραγούδι.',
         textEn: 'There is a good time to help and a happy time to sing.',
-        imageSrc: '/images/mythiko/fable_ant_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_ant_goodnight.webp',
         hotspots: [
           { id: 'hs-a-m-ant', wordId: 'word_myrmigki', xPct: 34, yPct: 72, accentChapters: [7] },
           { id: 'hs-a-m-grass', wordId: 'word_tzitzikas', xPct: 65, yPct: 72, accentChapters: [7] },
@@ -1156,7 +1156,7 @@ export const AESOP_FABLES: AesopFable[] = [
     id: 'crow-and-pitcher',
     title: 'The Crow & the Pitcher',
     titleEl: 'Το Κοράκι και η Στάμνα',
-    imageSrc: '/images/mythiko/fable_crow_opening.jpg',
+    imageSrc: '/images/mythiko/fable_crow_opening.webp',
     durationLabel: '10m',
     durationSeconds: 600,
     sceneCaption:
@@ -1215,7 +1215,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'After a long flight over the Aegean islands, a clever little crow landed in a quiet courtyard. The golden sun was setting softly over the sea, and an old olive tree cast cool shade along the stone wall. Beside the wall stood a tall clay pitcher that smelled faintly of fresh rain.',
         readPromptWordId: 'word_koraki',
-        imageSrc: '/images/mythiko/fable_crow_opening.jpg',
+        imageSrc: '/images/mythiko/fable_crow_opening.webp',
         audioId: 'story_crow_intro',
         wordIds: ['word_koraki', 'word_stamna', 'word_ilios'],
         nextNodeKey: 'journey',
@@ -1235,7 +1235,7 @@ export const AESOP_FABLES: AesopFable[] = [
         promptEl: 'Πώς να φτάσει το έξυπνο κοράκι το δροσερό νερό;',
         promptEn: 'How should clever Crow reach the cool water?',
         readPromptWordId: 'word_stamna',
-        imageSrc: '/images/mythiko/fable_crow_opening.jpg',
+        imageSrc: '/images/mythiko/fable_crow_opening.webp',
         audioId: 'story_crow_journey',
         wordIds: ['word_stamna', 'word_nero', 'word_petra'],
         choices: [
@@ -1268,7 +1268,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'With calm patience, Crow picked up a smooth white pebble in his beak and dropped it gently into the pitcher. Plop! The water wiggled and rose one tiny step up. One, two, three, four, five—Crow counted every pebble happily beneath the warm glowing lantern.',
         readPromptWordId: 'word_petra',
-        imageSrc: '/images/mythiko/fable_crow_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_crow_adventure.webp',
         hotspots: [
           { id: 'hs-ca-crow', wordId: 'word_koraki', xPct: 48, yPct: 38, accentChapters: [3, 4, 5] },
           { id: 'hs-ca-pitcher', wordId: 'word_stamna', xPct: 54, yPct: 68, accentChapters: [3, 4, 5] },
@@ -1293,7 +1293,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Crow fluttered up to a low olive branch, took a deep breath, and looked around the courtyard. He remembered that dropping a stone into water makes the water rise higher! Smiling proudly, he hopped back down and started gathering the smoothest pebbles.',
         readPromptWordId: 'word_elia',
-        imageSrc: '/images/mythiko/fable_crow_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_crow_adventure.webp',
         hotspots: [
           { id: 'hs-cb-crow', wordId: 'word_koraki', xPct: 48, yPct: 38, accentChapters: [3, 4, 5] },
           { id: 'hs-cb-pitcher', wordId: 'word_stamna', xPct: 54, yPct: 68, accentChapters: [3, 4, 5] },
@@ -1319,7 +1319,7 @@ export const AESOP_FABLES: AesopFable[] = [
         promptEl: 'Τι να κάνει το κοράκι τώρα που το νερό έφτασε ψηλά;',
         promptEn: 'What should Crow do now that the water reached the top?',
         readPromptWordId: 'word_nero',
-        imageSrc: '/images/mythiko/fable_crow_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_crow_adventure.webp',
         hotspots: [
           { id: 'hs-ct-crow', wordId: 'word_koraki', xPct: 48, yPct: 38, accentChapters: [4] },
           { id: 'hs-ct-water', wordId: 'word_nero', xPct: 54, yPct: 52, accentChapters: [4] },
@@ -1357,7 +1357,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Με την τελευταία πέτρα, το γάργαρο νερό έφτασε ακριβώς στο χείλος της στάμνας! Το κοράκι έσκυψε και ήπιε αργά, νιώθοντας τη δροσιά να γεμίζει την καρδιά του με χαρά. «Τα κατάφερα με υπομονή!» ψιθύρισε ευγνώμων προς το χρυσό φεγγάρι.',
         textEn:
           'With the very last pebble, cool water rose right to the rim of the pitcher! Crow dipped his beak and took a slow, refreshing drink, feeling his heart fill with joy. "I did it with patience!" he whispered happily to the golden moon.',
-        imageSrc: '/images/mythiko/fable_crow_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_crow_adventure.webp',
         hotspots: [
           { id: 'hs-cfa-crow', wordId: 'word_koraki', xPct: 48, yPct: 38, accentChapters: [5] },
           { id: 'hs-cfa-water', wordId: 'word_nero', xPct: 54, yPct: 52, accentChapters: [5] },
@@ -1380,7 +1380,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Μόλις το καθαρό νερό έφτασε στο χείλος, το καλόκαρδο κοράκι κάλεσε το μικρό πουλί να πιουν μαζί. Το πουλάκι τιτίβισε ένα γλυκό «Ευχαριστώ!» και τραγούδησε ένα απαλό βραδινό νανούρισμα. Η χαρά της σκέψης έγινε ακόμα πιο όμορφη όταν μοιράστηκε με έναν φίλο.',
         textEn:
           'As soon as the clear water reached the rim, kind Crow invited the little bird to drink beside him. The little bird chirped a sweet "Efcharisto—thank you!" and sang a soft bedtime lullaby. Figuring things out felt even sweeter when shared with a friend.',
-        imageSrc: '/images/mythiko/fable_crow_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_crow_adventure.webp',
         hotspots: [
           { id: 'hs-cfb-crow', wordId: 'word_koraki', xPct: 48, yPct: 38, accentChapters: [5] },
           { id: 'hs-cfb-water', wordId: 'word_nero', xPct: 54, yPct: 52, accentChapters: [5] },
@@ -1404,7 +1404,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Now the big silver moon shone in the pitcher’s water like a tiny mirror full of stars. Rested and happy, little Crow nestled onto the warm olive branch and closed his eyes. The sea breeze whispered goodnight across all of Mythiko Chorio.',
         readPromptWordId: 'word_feggari',
-        imageSrc: '/images/mythiko/fable_crow_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_crow_goodnight.webp',
         hotspots: [
           { id: 'hs-cg-crow', wordId: 'word_koraki', xPct: 26, yPct: 48, accentChapters: [6, 7] },
           { id: 'hs-cg-pitcher', wordId: 'word_stamna', xPct: 72, yPct: 64, accentChapters: [6, 7] },
@@ -1425,7 +1425,7 @@ export const AESOP_FABLES: AesopFable[] = [
         sortOrder: 9,
         textEl: 'Με λίγη σκέψη και υπομονή, κάθε μικρό βήμα φέρνει μεγάλο αποτέλεσμα.',
         textEn: 'With calm thinking and patience, little steps solve big puzzles.',
-        imageSrc: '/images/mythiko/fable_crow_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_crow_goodnight.webp',
         hotspots: [
           { id: 'hs-cm-crow', wordId: 'word_koraki', xPct: 26, yPct: 48, accentChapters: [7] },
           { id: 'hs-cm-pitcher', wordId: 'word_stamna', xPct: 72, yPct: 64, accentChapters: [7] },
@@ -1441,7 +1441,7 @@ export const AESOP_FABLES: AesopFable[] = [
     id: 'shepherd-and-wolf',
     title: 'The Shepherd Boy & the Wolf',
     titleEl: 'Ο Βοσκός και το Χωριό',
-    imageSrc: '/images/mythiko/fable_shepherd_opening.jpg',
+    imageSrc: '/images/mythiko/fable_shepherd_opening.webp',
     durationLabel: '10m',
     durationSeconds: 600,
     sceneCaption:
@@ -1500,7 +1500,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'High on a green Greek mountain, a cheerful young shepherd watched over his three fluffy white sheep. Down in the valley sat a whitewashed village with blue domes and a shiny bronze bell in a stone arch. Warm sunshine glowed over the olive trees and wildflowers along the hill.',
         readPromptWordId: 'word_voskos',
-        imageSrc: '/images/mythiko/fable_shepherd_opening.jpg',
+        imageSrc: '/images/mythiko/fable_shepherd_opening.webp',
         audioId: 'story_shepherd_intro',
         wordIds: ['word_voskos', 'word_provato', 'word_chorio'],
         nextNodeKey: 'journey',
@@ -1520,7 +1520,7 @@ export const AESOP_FABLES: AesopFable[] = [
         promptEl: 'Τι να κάνει ο μικρός βοσκός στο ήσυχο βουνό;',
         promptEn: 'What should the young shepherd do on the quiet hillside?',
         readPromptWordId: 'word_kambana',
-        imageSrc: '/images/mythiko/fable_shepherd_opening.jpg',
+        imageSrc: '/images/mythiko/fable_shepherd_opening.webp',
         audioId: 'story_shepherd_journey',
         wordIds: ['word_kambana', 'word_provato', 'word_chorio'],
         choices: [
@@ -1553,7 +1553,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'Ding-dong! Kind villagers hurried up the hillside path to help, only to find the sheep munching clover in peace. The village grandfather spoke gently, "When we tell the truth, everyone knows they can trust us." The boy blushed and promised with all his heart to always tell the truth.',
         readPromptWordId: 'word_chorio',
-        imageSrc: '/images/mythiko/fable_shepherd_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_shepherd_adventure.webp',
         hotspots: [
           { id: 'hs-sa-boy', wordId: 'word_voskos', xPct: 24, yPct: 58, accentChapters: [3, 4, 5] },
           { id: 'hs-sa-sheep', wordId: 'word_provato', xPct: 36, yPct: 74, accentChapters: [3, 4, 5] },
@@ -1578,7 +1578,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           '"No, I shouldn’t worry the village without a real reason!" said the thoughtful young shepherd. He counted his sheep gently—one, two, three—and played a sweet tune on his wooden flute. The fluffy sheep wiggled their ears happily in the evening breeze.',
         readPromptWordId: 'word_provato',
-        imageSrc: '/images/mythiko/fable_shepherd_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_shepherd_adventure.webp',
         hotspots: [
           { id: 'hs-sb-boy', wordId: 'word_voskos', xPct: 24, yPct: 58, accentChapters: [3, 4, 5] },
           { id: 'hs-sb-sheep', wordId: 'word_provato', xPct: 36, yPct: 74, accentChapters: [3, 4, 5] },
@@ -1604,7 +1604,7 @@ export const AESOP_FABLES: AesopFable[] = [
         promptEl: 'Πώς να προστατέψει ο βοσκός τα πρόβατά του;',
         promptEn: 'How should the shepherd keep his flock safe?',
         readPromptWordId: 'word_lykos',
-        imageSrc: '/images/mythiko/fable_shepherd_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_shepherd_adventure.webp',
         hotspots: [
           { id: 'hs-st-wolf', wordId: 'word_lykos', xPct: 76, yPct: 60, accentChapters: [4] },
           { id: 'hs-st-boy', wordId: 'word_voskos', xPct: 24, yPct: 58, accentChapters: [4] },
@@ -1642,7 +1642,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Επειδή όλοι ήξεραν πως ο μικρός βοσκός κρατάει τον λόγο του, οι συγχωριανοί ανέβηκαν αμέσως με φωτεινά φαναράκια. Μόλις ο περίεργος λύκος είδε τα ζεστά φώτα, κούνησε την ουρά του και γύρισε ήσυχα στο δάσος. Όλοι αγκάλιασαν τον βοσκό και τον ευχαρίστησαν για την ειλικρίνειά του.',
         textEn:
           'Because everyone knew the young shepherd always told the truth, the villagers hurried right up the hill with bright lanterns. Seeing the warm lights, the curious wolf wagged his tail and trotted quietly back into the woods. Everyone hugged the shepherd and thanked him for being honest.',
-        imageSrc: '/images/mythiko/fable_shepherd_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_shepherd_adventure.webp',
         hotspots: [
           { id: 'hs-sfa-boy', wordId: 'word_voskos', xPct: 24, yPct: 58, accentChapters: [5] },
           { id: 'hs-sfa-sheep', wordId: 'word_provato', xPct: 36, yPct: 74, accentChapters: [5] },
@@ -1665,7 +1665,7 @@ export const AESOP_FABLES: AesopFable[] = [
           'Με ήρεμη φωνή, ο βοσκός οδήγησε τα τρία πρόβατα μέσα στον ζεστό πέτρινο φράχτη και άναψε το μεγάλο φαναράκι της πόρτας. Ο περίεργος λύκος έστριψε ήσυχα πίσω προς το βουνό, ενώ τα πρόβατα μπήκαν ασφαλή στο κρεβατάκι τους από άχυρο. Από το χωριό, οι γονείς του τού έγνεψαν περήφανα.',
         textEn:
           'In a calm voice, the shepherd led his three fluffy sheep inside the warm stone fold and lit the big doorway lantern. The curious wolf trotted quietly back toward the mountain while the sheep settled safely into their soft straw beds. Down in the village, his family waved proudly.',
-        imageSrc: '/images/mythiko/fable_shepherd_adventure.jpg',
+        imageSrc: '/images/mythiko/fable_shepherd_adventure.webp',
         hotspots: [
           { id: 'hs-sfb-boy', wordId: 'word_voskos', xPct: 24, yPct: 58, accentChapters: [5] },
           { id: 'hs-sfb-sheep', wordId: 'word_provato', xPct: 36, yPct: 74, accentChapters: [5] },
@@ -1689,7 +1689,7 @@ export const AESOP_FABLES: AesopFable[] = [
         textEn:
           'The three white sheep curled up fast asleep beneath the old olive tree. Wrapped warmly in his wool blanket beside the glowing lantern, the young shepherd gazed at the golden moon shining over the village. The night was filled with stars, peace, and sweet dreams.',
         readPromptWordId: 'word_kalinichta',
-        imageSrc: '/images/mythiko/fable_shepherd_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_shepherd_goodnight.webp',
         hotspots: [
           { id: 'hs-sg-sheep', wordId: 'word_provato', xPct: 28, yPct: 72, accentChapters: [6, 7] },
           { id: 'hs-sg-boy', wordId: 'word_voskos', xPct: 60, yPct: 68, accentChapters: [6, 7] },
@@ -1710,7 +1710,7 @@ export const AESOP_FABLES: AesopFable[] = [
         sortOrder: 9,
         textEl: 'Η αλήθεια χτίζει εμπιστοσύνη και κρατά όλους τους φίλους κοντά.',
         textEn: 'Honesty builds trust and keeps friends close when it matters most.',
-        imageSrc: '/images/mythiko/fable_shepherd_goodnight.jpg',
+        imageSrc: '/images/mythiko/fable_shepherd_goodnight.webp',
         hotspots: [
           { id: 'hs-sm-sheep', wordId: 'word_provato', xPct: 28, yPct: 72, accentChapters: [7] },
           { id: 'hs-sm-boy', wordId: 'word_voskos', xPct: 60, yPct: 68, accentChapters: [7] },

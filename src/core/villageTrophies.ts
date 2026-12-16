@@ -43,7 +43,7 @@ export const VILLAGE_TROPHIES: readonly VillageTrophyDef[] = [
     starCost: 8,
     meshKind: 'amphora',
     accentHex: '#D97706',
-    imageSrc: '/images/mythiko/map_treasure_chest.jpg',
+    imageSrc: '/images/mythiko/map_treasure_chest.webp',
     shelfSlot: [-2.45, 0, -5.85],
   },
   {
@@ -56,7 +56,7 @@ export const VILLAGE_TROPHIES: readonly VillageTrophyDef[] = [
     starCost: 6,
     meshKind: 'golden_lyre',
     accentHex: '#FBBF24',
-    imageSrc: '/images/mythiko/fable_ant_grasshopper.jpg',
+    imageSrc: '/images/mythiko/fable_ant_grasshopper.webp',
     shelfSlot: [-1.45, 0, -5.85],
   },
   {
@@ -82,7 +82,7 @@ export const VILLAGE_TROPHIES: readonly VillageTrophyDef[] = [
     starCost: 6,
     meshKind: 'agora_amphora',
     accentHex: '#B45309',
-    imageSrc: '/images/mythiko/card_mini_games.jpg',
+    imageSrc: '/images/mythiko/card_mini_games.webp',
     shelfSlot: [0.55, 0, -5.85],
   },
   {
@@ -134,7 +134,7 @@ export const VILLAGE_TROPHIES: readonly VillageTrophyDef[] = [
     starCost: 16,
     meshKind: 'odyssey_ship',
     accentHex: '#166534',
-    imageSrc: '/images/mythiko/map_harbor_town.jpg',
+    imageSrc: '/images/mythiko/map_harbor_town.webp',
     shelfSlot: [4.55, 0, -5.85],
   },
 ];
