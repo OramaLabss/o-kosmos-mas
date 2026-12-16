@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Flame, Layers, Sparkles } from 'lucide-react';
 import { MythBadge, MythCard } from '../../../components/ui/MythPrimitives';
+import { WORD_EMOJI_MAP } from '../../../core/islandQuests';
 import {
   buildAgoraMemoryDeck,
   calculateMiniGameStars,
@@ -225,12 +226,23 @@ export function AgoraMemoryGame({ words, levelId, onComplete }: AgoraMemoryGameP
                   : 'border-aegean-cobalt bg-cycladic-white shadow-none'
               }`}
             >
-              <img
-                src={card.word.imageUrl ?? '/images/mythiko/temple_crest.png'}
-                alt={card.word.wordEn}
-                className="h-10 w-full max-w-[110px] shrink-0 rounded-lg border border-aegean-border bg-cycladic-white object-cover sm:h-14 sm:rounded-xl [@media(max-height:520px)]:h-8"
-                draggable={false}
-              />
+              {card.word.imageUrl ? (
+                <img
+                  src={card.word.imageUrl}
+                  alt={card.word.wordEn}
+                  className="h-10 w-full max-w-[110px] shrink-0 rounded-lg border border-aegean-border bg-cycladic-white object-cover sm:h-14 sm:rounded-xl [@media(max-height:520px)]:h-8"
+                  draggable={false}
+                />
+              ) : (
+                <div className="flex h-10 w-full max-w-[110px] shrink-0 items-center justify-center rounded-lg border border-olympus-gold-border/60 bg-gradient-to-br from-[#FFFBEB] via-[#FFFFFF] to-[#E6F4FE] sm:h-14 sm:rounded-xl [@media(max-height:520px)]:h-8">
+                  <span
+                    className="text-[24px] leading-none sm:text-[32px] [@media(max-height:520px)]:text-[20px]"
+                    aria-hidden="true"
+                  >
+                    {WORD_EMOJI_MAP[card.word.id] ?? '🏛️'}
+                  </span>
+                </div>
+              )}
               <div className="w-full min-w-0 leading-tight">
                 <div className="truncate text-[12px] font-black text-aegean-navy sm:text-[14px] [@media(max-height:520px)]:text-[11.5px]">
                   {card.word.wordEl}

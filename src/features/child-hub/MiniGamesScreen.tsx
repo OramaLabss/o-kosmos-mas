@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Headphones,
@@ -16,7 +16,14 @@ import {
   MythButton,
 } from '../../components/ui/MythPrimitives';
 import type { GreekAudioId } from '../../core/greekAudioCatalog';
-import type { MiniGameResult, MiniGameType } from '../../core/types';
+import {
+  filterWordsByTheme,
+  VOCAB_THEMES,
+  type VocabThemeDef,
+  type VocabThemeKey,
+} from '../../core/islandQuests';
+import { DEFAULT_VOCABULARY_WORDS } from '../../core/miniGamesEngine';
+import type { MiniGameResult, MiniGameType, VocabularyWord } from '../../core/types';
 import { playGreekAudio, playTactileSfx } from '../../services/mythAudio';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
@@ -63,6 +70,15 @@ function parseGameParam(raw: string | null): MiniGameType {
   return 'listen_match';
 }
 
+const VALID_THEME_KEYS = new Set<VocabThemeKey>(VOCAB_THEMES.map((t) => t.key));
+
+function parseThemeParam(raw: string | null): VocabThemeKey {
+  if (raw && VALID_THEME_KEYS.has(raw as VocabThemeKey)) {
+    return raw as VocabThemeKey;
+  }
+  return 'all';
+}
+
 function isCompactViewport(): boolean {
   if (typeof window === 'undefined') return false;
   return window.innerWidth < 900 || window.innerHeight < 580;
@@ -80,9 +96,28 @@ export function MiniGamesScreen() {
   const activeChild = children.find((c) => c.id === activeChildId) ?? children[0];
 
   const activeGame = parseGameParam(searchParams.get('game'));
+  const selectedTheme = parseThemeParam(searchParams.get('theme'));
+  const activeThemeDef = VOCAB_THEMES.find((t) => t.key === selectedTheme) ?? VOCAB_THEMES[0];
   const activeTab = GAME_TABS.find((t) => t.id === activeGame) ?? GAME_TABS[0];
   const ActiveGameIcon = activeTab.icon;
   const levelParam = searchParams.get('level') ?? undefined;
+
+  // Ensure all 86 catalog words are available even if cloud catalog has fewer entries
+  const vocabularyWords = useMemo<VocabularyWord[]>(() => {
+    const byId = new Map<GreekAudioId, VocabularyWord>();
+    for (const w of DEFAULT_VOCABULARY_WORDS) {
+      byId.set(w.id, w);
+    }
+    for (const w of cloudVocabularyWords) {
+      byId.set(w.id, w);
+    }
+    return Array.from(byId.values());
+  }, [cloudVocabularyWords]);
+
+  const themedWords = useMemo(
+    () => filterWordsByTheme(vocabularyWords, selectedTheme),
+    [vocabularyWords, selectedTheme],
+  );
 
   const [sessionEarnedStars, setSessionEarnedStars] = useState(0);
   const [navHidden, setNavHidden] = useState<boolean>(() => isCompactViewport());
@@ -100,6 +135,17 @@ export function MiniGamesScreen() {
     if (isCompactViewport()) {
       setNavHidden(true);
     }
+  };
+
+  const handleSelectTheme = (theme: VocabThemeDef) => {
+    playTactileSfx('pop');
+    const nextParams = new URLSearchParams(searchParams);
+    if (theme.key === 'all') {
+      nextParams.delete('theme');
+    } else {
+      nextParams.set('theme', theme.key);
+    }
+    setSearchParams(nextParams, { replace: true });
   };
 
   const handleGameComplete = (result: MiniGameResult) => {
@@ -142,6 +188,12 @@ export function MiniGamesScreen() {
                 <ActiveGameIcon className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" aria-hidden="true" />
                 <span className="truncate">{activeTab.el}</span>
               </MythBadge>
+              {selectedTheme !== 'all' ? (
+                <MythBadge tone="gold" className="hidden min-w-0 truncate py-1 text-[12px] sm:inline-flex">
+                  <span aria-hidden="true">{activeThemeDef.emoji}</span>
+                  <span className="truncate">{activeThemeDef.labelEl}</span>
+                </MythBadge>
+              ) : null}
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
@@ -281,13 +333,45 @@ export function MiniGamesScreen() {
                   );
                 })}
               </nav>
+
+              {/* Curriculum Theme Pill Bar (All 86 Words + 8 Island Themes) */}
+              <div
+                role="tablist"
+                aria-label="Greek vocabulary theme filter"
+                className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5"
+              >
+                {VOCAB_THEMES.map((theme) => {
+                  const isActive = selectedTheme === theme.key;
+                  return (
+                    <button
+                      key={theme.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => handleSelectTheme(theme)}
+                      className={`myth-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[12.5px] font-extrabold ${
+                        isActive ? 'myth-btn-cobalt' : 'myth-btn-white'
+                      }`}
+                    >
+                      <span aria-hidden="true" className="text-[15px] leading-none">
+                        {theme.emoji}
+                      </span>
+                      <span>{theme.labelEl}</span>
+                      <span className={isActive ? 'text-cycladic-white/85' : 'text-aegean-navy-muted'}>
+                        • {theme.labelEn}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </>
           ) : null}
 
           {/* Active Mini-Game Stage */}
           {activeGame === 'listen_match' ? (
             <ListenAndMatchGame
-              words={cloudVocabularyWords}
+              key={`listen_match-${selectedTheme}`}
+              words={themedWords}
               levelId={levelParam}
               onComplete={handleGameComplete}
             />
@@ -295,7 +379,8 @@ export function MiniGamesScreen() {
 
           {activeGame === 'letter_builder' ? (
             <GreekLetterBuilderGame
-              words={cloudVocabularyWords}
+              key={`letter_builder-${selectedTheme}`}
+              words={themedWords}
               levelId={levelParam}
               onComplete={handleGameComplete}
             />
@@ -303,7 +388,8 @@ export function MiniGamesScreen() {
 
           {activeGame === 'agora_memory' ? (
             <AgoraMemoryGame
-              words={cloudVocabularyWords}
+              key={`agora_memory-${selectedTheme}`}
+              words={themedWords}
               levelId={levelParam}
               onComplete={handleGameComplete}
             />

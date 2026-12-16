@@ -29,6 +29,11 @@ export const WORD_IMAGE_MAP: Partial<Record<GreekAudioId, string>> = {
   word_asteri: '/images/mythiko/card_mini_games.jpg',
   word_elia: '/images/mythiko/scene_hills_left.png',
   word_ilios: '/images/mythiko/scene_santorini_corner.png',
+  word_koraki: '/images/mythiko/fable_crow_opening.jpg',
+  word_stamna: '/images/mythiko/fable_crow_adventure.jpg',
+  word_voskos: '/images/mythiko/fable_shepherd_opening.jpg',
+  word_provato: '/images/mythiko/fable_shepherd_opening.jpg',
+  word_lykos: '/images/mythiko/fable_shepherd_adventure.jpg',
 };
 
 const WORD_CATEGORY_MAP: Partial<Record<GreekAudioId, VocabularyWord['category']>> = {
@@ -113,15 +118,42 @@ export function buildListenMatchRounds(
   roundCount = 5,
   seed?: number,
 ): ListenMatchRound[] {
-  const pool = words.filter((w) => Boolean(w.imageUrl || WORD_IMAGE_MAP[w.id]));
-  const usable = pool.length >= 4 ? pool : DEFAULT_VOCABULARY_WORDS.filter((w) => Boolean(w.imageUrl));
+  const source = (words.length > 0 ? words : DEFAULT_VOCABULARY_WORDS).map((w) => ({
+    ...w,
+    imageUrl: w.imageUrl ?? WORD_IMAGE_MAP[w.id] ?? null,
+  }));
+
+  const illustrated = source.filter((w) => Boolean(w.imageUrl));
+  const distinctIllustrated = new Set(illustrated.map((w) => w.imageUrl)).size;
+
+  // Prefer illustrated-only words on the full catalog (preserving classic photo rounds),
+  // while allowing themed subsets whose words use emoji cards (imageUrl === null).
+  const candidatePool =
+    illustrated.length >= 12 && distinctIllustrated >= 6 ? illustrated : source;
+
+  const distinctVisualKeys = new Set(candidatePool.map((w) => w.imageUrl ?? w.id)).size;
+  const usable =
+    distinctVisualKeys >= 3
+      ? candidatePool
+      : DEFAULT_VOCABULARY_WORDS.filter((w) => Boolean(w.imageUrl));
+
   const shuffledTargets = seededShuffle(usable, seed).slice(0, Math.min(roundCount, usable.length));
 
   return shuffledTargets.map((target, idx) => {
-    const distractors = seededShuffle(
-      usable.filter((w) => w.id !== target.id && (w.imageUrl ?? WORD_IMAGE_MAP[w.id]) !== (target.imageUrl ?? WORD_IMAGE_MAP[target.id])),
+    const seenVisualKeys = new Set<string>([target.imageUrl ?? target.id]);
+    const distractors: VocabularyWord[] = [];
+    const shuffledPool = seededShuffle(
+      usable.filter((w) => w.id !== target.id),
       seed !== undefined ? seed + idx * 31 + 7 : undefined,
-    ).slice(0, 2);
+    );
+
+    for (const candidate of shuffledPool) {
+      const visualKey = candidate.imageUrl ?? candidate.id;
+      if (seenVisualKeys.has(visualKey)) continue;
+      seenVisualKeys.add(visualKey);
+      distractors.push(candidate);
+      if (distractors.length >= 2) break;
+    }
 
     const choices = seededShuffle(
       [target, ...distractors],
@@ -130,14 +162,8 @@ export function buildListenMatchRounds(
 
     return {
       roundIndex: idx,
-      target: {
-        ...target,
-        imageUrl: target.imageUrl ?? WORD_IMAGE_MAP[target.id] ?? null,
-      },
-      choices: choices.map((c) => ({
-        ...c,
-        imageUrl: c.imageUrl ?? WORD_IMAGE_MAP[c.id] ?? null,
-      })),
+      target,
+      choices,
     };
   });
 }
@@ -206,18 +232,24 @@ export function buildAgoraMemoryDeck(
   pairCount = 6,
   seed?: number,
 ): AgoraMemoryCard[] {
-  const pool = (words.length > 0 ? words : DEFAULT_VOCABULARY_WORDS).filter(
-    (w) => Boolean(w.imageUrl || WORD_IMAGE_MAP[w.id]),
-  );
+  const source = (words.length > 0 ? words : DEFAULT_VOCABULARY_WORDS).map((w) => ({
+    ...w,
+    imageUrl: w.imageUrl ?? WORD_IMAGE_MAP[w.id] ?? null,
+  }));
 
-  // Deduplicate by imageUrl so every pair has a visually distinct illustration!
-  const seenImages = new Set<string>();
+  const illustrated = source.filter((w) => Boolean(w.imageUrl));
+  const distinctIllustrated = new Set(illustrated.map((w) => w.imageUrl)).size;
+  const pool = distinctIllustrated >= pairCount ? illustrated : source;
+
+  // Deduplicate by imageUrl when present (so shared cover photos appear once),
+  // or by word.id when imageUrl is null (for emoji-backed themed words).
+  const seenVisualKeys = new Set<string>();
   const visuallyDistinct: VocabularyWord[] = [];
   for (const item of seededShuffle(pool, seed)) {
-    const img = item.imageUrl ?? WORD_IMAGE_MAP[item.id];
-    if (!img || seenImages.has(img)) continue;
-    seenImages.add(img);
-    visuallyDistinct.push({ ...item, imageUrl: img });
+    const visualKey = item.imageUrl ?? item.id;
+    if (seenVisualKeys.has(visualKey)) continue;
+    seenVisualKeys.add(visualKey);
+    visuallyDistinct.push(item);
     if (visuallyDistinct.length >= pairCount) break;
   }
 

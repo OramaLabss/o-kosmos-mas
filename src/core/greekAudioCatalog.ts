@@ -50,6 +50,76 @@ export type GreekAudioId =
   | 'word_stafylia'
   | 'word_myrmigki'
   | 'word_tzitzikas'
+  // Island 1: Greetings & Alphabet
+  | 'word_kalimera'
+  | 'word_kalispera'
+  | 'word_kalinichta'
+  | 'word_efcharisto'
+  | 'word_parakalo'
+  | 'word_yia_sou'
+  | 'word_alfa'
+  // Island 2: Numbers 1-10
+  | 'word_ena'
+  | 'word_dyo'
+  | 'word_tria'
+  | 'word_tessera'
+  | 'word_pente'
+  | 'word_exi'
+  | 'word_epta'
+  | 'word_okto'
+  | 'word_ennea'
+  | 'word_deka'
+  // Island 3: Family & Home
+  | 'word_mama'
+  | 'word_bampas'
+  | 'word_giagia'
+  | 'word_pappous'
+  | 'word_aderfos'
+  | 'word_aderfi'
+  | 'word_trapezi'
+  // Island 4: Aegean Animals
+  | 'word_skilos'
+  | 'word_gata'
+  | 'word_psari'
+  | 'word_pouli'
+  | 'word_alogo'
+  | 'word_provato'
+  | 'word_katsika'
+  | 'word_petalouda'
+  // Island 5: Colours & Shapes
+  | 'word_mple'
+  | 'word_kokkino'
+  | 'word_kitrino'
+  | 'word_prasino'
+  | 'word_aspro'
+  | 'word_kyklos'
+  | 'word_trigono'
+  | 'word_tetragono'
+  // Island 6: Agora Food & Fruit
+  | 'word_milo'
+  | 'word_psomi'
+  | 'word_nero'
+  | 'word_gala'
+  | 'word_meli'
+  | 'word_portokali'
+  | 'word_tyri'
+  | 'word_karpouzi'
+  // Island 7: Nature & Weather
+  | 'word_vrochi'
+  | 'word_anemos'
+  | 'word_synnefo'
+  | 'word_louloudi'
+  | 'word_vouno'
+  | 'word_dentro'
+  | 'word_chioni'
+  // Island 8 & New Fables (Crow & Pitcher, Shepherd & Wolf)
+  | 'word_koraki'
+  | 'word_stamna'
+  | 'word_petra'
+  | 'word_voskos'
+  | 'word_lykos'
+  | 'word_kambana'
+  | 'word_chorio'
   // Interactive Aesop's Fables (7-chapter bedtime narration)
   | 'story_tortoise_intro'
   | 'story_tortoise_journey'
@@ -86,7 +156,25 @@ export type GreekAudioId =
   | 'story_ant_finale_a'
   | 'story_ant_finale_b'
   | 'story_ant_epilogue'
-  | 'story_ant_moral';
+  | 'story_ant_moral'
+  | 'story_crow_intro'
+  | 'story_crow_journey'
+  | 'story_crow_choice_a'
+  | 'story_crow_choice_b'
+  | 'story_crow_turning_point'
+  | 'story_crow_finale_a'
+  | 'story_crow_finale_b'
+  | 'story_crow_epilogue'
+  | 'story_crow_moral'
+  | 'story_shepherd_intro'
+  | 'story_shepherd_journey'
+  | 'story_shepherd_choice_a'
+  | 'story_shepherd_choice_b'
+  | 'story_shepherd_turning_point'
+  | 'story_shepherd_finale_a'
+  | 'story_shepherd_finale_b'
+  | 'story_shepherd_epilogue'
+  | 'story_shepherd_moral';
 
 export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
   // UI & Navigation
@@ -432,6 +520,84 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
     sfx: 'pop',
   },
 
+  // Island 1: Greetings & Alphabet
+  word_kalimera: { id: 'word_kalimera', src: '/audio/el/words/kalimera.mp3', el: 'Καλημέρα', en: 'Good Morning', phonetic: 'ka-lee-MEH-ra', category: 'word', sfx: 'sparkle' },
+  word_kalispera: { id: 'word_kalispera', src: '/audio/el/words/kalispera.mp3', el: 'Καλησπέρα', en: 'Good Evening', phonetic: 'ka-lee-SPEH-ra', category: 'word', sfx: 'pop' },
+  word_kalinichta: { id: 'word_kalinichta', src: '/audio/el/words/kalinichta.mp3', el: 'Καληνύχτα', en: 'Good Night', phonetic: 'ka-lee-NEEH-ta', category: 'word', sfx: 'sparkle' },
+  word_efcharisto: { id: 'word_efcharisto', src: '/audio/el/words/efcharisto.mp3', el: 'Ευχαριστώ', en: 'Thank You', phonetic: 'ef-ha-ree-STO', category: 'word', sfx: 'sparkle' },
+  word_parakalo: { id: 'word_parakalo', src: '/audio/el/words/parakalo.mp3', el: 'Παρακαλώ', en: 'Please', phonetic: 'pa-ra-ka-LO', category: 'word', sfx: 'pop' },
+  word_yia_sou: { id: 'word_yia_sou', src: '/audio/el/words/yia_sou.mp3', el: 'Γεια σου', en: 'Hello', phonetic: 'YAH-soo', category: 'word', sfx: 'pop' },
+  word_alfa: { id: 'word_alfa', src: '/audio/el/words/alfa.mp3', el: 'Άλφα', en: 'Alpha', phonetic: 'AHL-fa', category: 'word', sfx: 'pop' },
+
+  // Island 2: Numbers 1-10
+  word_ena: { id: 'word_ena', src: '/audio/el/words/ena.mp3', el: 'Ένα', en: 'One (1)', phonetic: 'EH-na', category: 'word', sfx: 'pop' },
+  word_dyo: { id: 'word_dyo', src: '/audio/el/words/dyo.mp3', el: 'Δύο', en: 'Two (2)', phonetic: 'THEE-o', category: 'word', sfx: 'pop' },
+  word_tria: { id: 'word_tria', src: '/audio/el/words/tria.mp3', el: 'Τρία', en: 'Three (3)', phonetic: 'TREE-a', category: 'word', sfx: 'pop' },
+  word_tessera: { id: 'word_tessera', src: '/audio/el/words/tessera.mp3', el: 'Τέσσερα', en: 'Four (4)', phonetic: 'TEH-seh-ra', category: 'word', sfx: 'pop' },
+  word_pente: { id: 'word_pente', src: '/audio/el/words/pente.mp3', el: 'Πέντε', en: 'Five (5)', phonetic: 'PEN-deh', category: 'word', sfx: 'pop' },
+  word_exi: { id: 'word_exi', src: '/audio/el/words/exi.mp3', el: 'Έξι', en: 'Six (6)', phonetic: 'EK-see', category: 'word', sfx: 'pop' },
+  word_epta: { id: 'word_epta', src: '/audio/el/words/epta.mp3', el: 'Επτά', en: 'Seven (7)', phonetic: 'ep-TAH', category: 'word', sfx: 'pop' },
+  word_okto: { id: 'word_okto', src: '/audio/el/words/okto.mp3', el: 'Οκτώ', en: 'Eight (8)', phonetic: 'ok-TO', category: 'word', sfx: 'pop' },
+  word_ennea: { id: 'word_ennea', src: '/audio/el/words/ennea.mp3', el: 'Εννέα', en: 'Nine (9)', phonetic: 'eh-NEH-a', category: 'word', sfx: 'pop' },
+  word_deka: { id: 'word_deka', src: '/audio/el/words/deka.mp3', el: 'Δέκα', en: 'Ten (10)', phonetic: 'THEH-ka', category: 'word', sfx: 'sparkle' },
+
+  // Island 3: Family & Home
+  word_mama: { id: 'word_mama', src: '/audio/el/words/mama.mp3', el: 'Μαμά', en: 'Mum', phonetic: 'ma-MAH', category: 'word', sfx: 'pop' },
+  word_bampas: { id: 'word_bampas', src: '/audio/el/words/bampas.mp3', el: 'Μπαμπάς', en: 'Dad', phonetic: 'ba-BAS', category: 'word', sfx: 'pop' },
+  word_giagia: { id: 'word_giagia', src: '/audio/el/words/giagia.mp3', el: 'Γιαγιά', en: 'Grandma', phonetic: 'ya-YAH', category: 'word', sfx: 'pop' },
+  word_pappous: { id: 'word_pappous', src: '/audio/el/words/pappous.mp3', el: 'Παππούς', en: 'Grandpa', phonetic: 'pa-POOS', category: 'word', sfx: 'pop' },
+  word_aderfos: { id: 'word_aderfos', src: '/audio/el/words/aderfos.mp3', el: 'Αδερφός', en: 'Brother', phonetic: 'a-ther-FOS', category: 'word', sfx: 'pop' },
+  word_aderfi: { id: 'word_aderfi', src: '/audio/el/words/aderfi.mp3', el: 'Αδερφή', en: 'Sister', phonetic: 'a-ther-FEE', category: 'word', sfx: 'pop' },
+  word_trapezi: { id: 'word_trapezi', src: '/audio/el/words/trapezi.mp3', el: 'Τραπέζι', en: 'Table', phonetic: 'tra-PEH-zee', category: 'word', sfx: 'pop' },
+
+  // Island 4: Aegean Animals
+  word_skilos: { id: 'word_skilos', src: '/audio/el/words/skilos.mp3', el: 'Σκύλος', en: 'Dog', phonetic: 'SKEE-los', category: 'word', sfx: 'pop' },
+  word_gata: { id: 'word_gata', src: '/audio/el/words/gata.mp3', el: 'Γάτα', en: 'Cat', phonetic: 'GAH-ta', category: 'word', sfx: 'pop' },
+  word_psari: { id: 'word_psari', src: '/audio/el/words/psari.mp3', el: 'Ψάρι', en: 'Fish', phonetic: 'PSAH-ree', category: 'word', sfx: 'splash' },
+  word_pouli: { id: 'word_pouli', src: '/audio/el/words/pouli.mp3', el: 'Πουλί', en: 'Bird', phonetic: 'poo-LEE', category: 'word', sfx: 'pop' },
+  word_alogo: { id: 'word_alogo', src: '/audio/el/words/alogo.mp3', el: 'Άλογο', en: 'Horse', phonetic: 'AH-lo-go', category: 'word', sfx: 'pop' },
+  word_provato: { id: 'word_provato', src: '/audio/el/words/provato.mp3', el: 'Πρόβατο', en: 'Sheep', phonetic: 'PRO-va-to', category: 'word', sfx: 'pop' },
+  word_katsika: { id: 'word_katsika', src: '/audio/el/words/katsika.mp3', el: 'Κατσίκα', en: 'Goat', phonetic: 'ka-TSEE-ka', category: 'word', sfx: 'pop' },
+  word_petalouda: { id: 'word_petalouda', src: '/audio/el/words/petalouda.mp3', el: 'Πεταλούδα', en: 'Butterfly', phonetic: 'pe-ta-LOO-tha', category: 'word', sfx: 'sparkle' },
+
+  // Island 5: Colours & Shapes
+  word_mple: { id: 'word_mple', src: '/audio/el/words/mple.mp3', el: 'Μπλε', en: 'Blue', phonetic: 'BLEH', category: 'word', sfx: 'pop' },
+  word_kokkino: { id: 'word_kokkino', src: '/audio/el/words/kokkino.mp3', el: 'Κόκκινο', en: 'Red', phonetic: 'KO-kee-no', category: 'word', sfx: 'pop' },
+  word_kitrino: { id: 'word_kitrino', src: '/audio/el/words/kitrino.mp3', el: 'Κίτρινο', en: 'Yellow', phonetic: 'KEE-tree-no', category: 'word', sfx: 'pop' },
+  word_prasino: { id: 'word_prasino', src: '/audio/el/words/prasino.mp3', el: 'Πράσινο', en: 'Green', phonetic: 'PRAH-see-no', category: 'word', sfx: 'pop' },
+  word_aspro: { id: 'word_aspro', src: '/audio/el/words/aspro.mp3', el: 'Άσπρο', en: 'White', phonetic: 'AH-spro', category: 'word', sfx: 'pop' },
+  word_kyklos: { id: 'word_kyklos', src: '/audio/el/words/kyklos.mp3', el: 'Κύκλος', en: 'Circle', phonetic: 'KEE-klos', category: 'word', sfx: 'pop' },
+  word_trigono: { id: 'word_trigono', src: '/audio/el/words/trigono.mp3', el: 'Τρίγωνο', en: 'Triangle', phonetic: 'TREE-go-no', category: 'word', sfx: 'pop' },
+  word_tetragono: { id: 'word_tetragono', src: '/audio/el/words/tetragono.mp3', el: 'Τετράγωνο', en: 'Square', phonetic: 'te-TRAH-go-no', category: 'word', sfx: 'pop' },
+
+  // Island 6: Agora Food & Fruit
+  word_milo: { id: 'word_milo', src: '/audio/el/words/milo.mp3', el: 'Μήλο', en: 'Apple', phonetic: 'MEE-lo', category: 'word', sfx: 'pop' },
+  word_psomi: { id: 'word_psomi', src: '/audio/el/words/psomi.mp3', el: 'Ψωμί', en: 'Bread', phonetic: 'pso-MEE', category: 'word', sfx: 'pop' },
+  word_nero: { id: 'word_nero', src: '/audio/el/words/nero.mp3', el: 'Νερό', en: 'Water', phonetic: 'ne-RO', category: 'word', sfx: 'splash' },
+  word_gala: { id: 'word_gala', src: '/audio/el/words/gala.mp3', el: 'Γάλα', en: 'Milk', phonetic: 'GAH-la', category: 'word', sfx: 'pop' },
+  word_meli: { id: 'word_meli', src: '/audio/el/words/meli.mp3', el: 'Μέλι', en: 'Honey', phonetic: 'MEH-lee', category: 'word', sfx: 'sparkle' },
+  word_portokali: { id: 'word_portokali', src: '/audio/el/words/portokali.mp3', el: 'Πορτοκάλι', en: 'Orange', phonetic: 'por-to-KAH-lee', category: 'word', sfx: 'pop' },
+  word_tyri: { id: 'word_tyri', src: '/audio/el/words/tyri.mp3', el: 'Τυρί', en: 'Cheese', phonetic: 'tee-REE', category: 'word', sfx: 'pop' },
+  word_karpouzi: { id: 'word_karpouzi', src: '/audio/el/words/karpouzi.mp3', el: 'Καρπούζι', en: 'Watermelon', phonetic: 'kar-POO-zee', category: 'word', sfx: 'pop' },
+
+  // Island 7: Nature & Weather
+  word_vrochi: { id: 'word_vrochi', src: '/audio/el/words/vrochi.mp3', el: 'Βροχή', en: 'Rain', phonetic: 'vro-HEE', category: 'word', sfx: 'splash' },
+  word_anemos: { id: 'word_anemos', src: '/audio/el/words/anemos.mp3', el: 'Άνεμος', en: 'Wind', phonetic: 'AH-ne-mos', category: 'word', sfx: 'pop' },
+  word_synnefo: { id: 'word_synnefo', src: '/audio/el/words/synnefo.mp3', el: 'Σύννεφο', en: 'Cloud', phonetic: 'SEE-ne-fo', category: 'word', sfx: 'pop' },
+  word_louloudi: { id: 'word_louloudi', src: '/audio/el/words/louloudi.mp3', el: 'Λουλούδι', en: 'Flower', phonetic: 'loo-LOO-thee', category: 'word', sfx: 'sparkle' },
+  word_vouno: { id: 'word_vouno', src: '/audio/el/words/vouno.mp3', el: 'Βουνό', en: 'Mountain', phonetic: 'voo-NO', category: 'word', sfx: 'pop' },
+  word_dentro: { id: 'word_dentro', src: '/audio/el/words/dentro.mp3', el: 'Δέντρο', en: 'Tree', phonetic: 'THEN-dro', category: 'word', sfx: 'pop' },
+  word_chioni: { id: 'word_chioni', src: '/audio/el/words/chioni.mp3', el: 'Χιόνι', en: 'Snow', phonetic: 'HYO-nee', category: 'word', sfx: 'sparkle' },
+
+  // Island 8 & New Fables
+  word_koraki: { id: 'word_koraki', src: '/audio/el/words/koraki.mp3', el: 'Κοράκι', en: 'Crow', phonetic: 'ko-RAH-kee', category: 'word', sfx: 'pop' },
+  word_stamna: { id: 'word_stamna', src: '/audio/el/words/stamna.mp3', el: 'Στάμνα', en: 'Pitcher', phonetic: 'STAHM-na', category: 'word', sfx: 'pop' },
+  word_petra: { id: 'word_petra', src: '/audio/el/words/petra.mp3', el: 'Πέτρα', en: 'Stone / Pebble', phonetic: 'PEH-tra', category: 'word', sfx: 'pop' },
+  word_voskos: { id: 'word_voskos', src: '/audio/el/words/voskos.mp3', el: 'Βοσκός', en: 'Shepherd', phonetic: 'vos-KOS', category: 'word', sfx: 'pop' },
+  word_lykos: { id: 'word_lykos', src: '/audio/el/words/lykos.mp3', el: 'Λύκος', en: 'Wolf', phonetic: 'LEE-kos', category: 'word', sfx: 'pop' },
+  word_kambana: { id: 'word_kambana', src: '/audio/el/words/kambana.mp3', el: 'Καμπάνα', en: 'Bell', phonetic: 'kam-BAH-na', category: 'word', sfx: 'sparkle' },
+  word_chorio: { id: 'word_chorio', src: '/audio/el/words/chorio.mp3', el: 'Χωριό', en: 'Village', phonetic: 'ho-ree-O', category: 'word', sfx: 'pop' },
+
   // Aesop's Fables Stories (7-chapter bedtime narration)
   story_tortoise_intro: {
     id: 'story_tortoise_intro',
@@ -688,6 +854,28 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
     en: 'There is a good time for helpful work and a joyful time for song.',
     category: 'story',
   },
+
+  // Fable #5: The Crow & the Pitcher (Το Κοράκι και η Στάμνα)
+  story_crow_intro: { id: 'story_crow_intro', src: '/audio/el/stories/crow_intro.mp3', el: 'Σε μια ζεστή κυκλαδίτικη αυλή, ένα έξυπνο κοράκι βρήκε μια ψηλή πήλινη στάμνα.', en: 'In a warm Cycladic courtyard, a clever crow found a tall clay pitcher.', category: 'story' },
+  story_crow_journey: { id: 'story_crow_journey', src: '/audio/el/stories/crow_journey.mp3', el: 'Το δροσερό νερό βρισκόταν πολύ χαμηλά στον πάτο της στάμνας.', en: 'The cool water sat very low at the bottom of the pitcher.', category: 'story' },
+  story_crow_choice_a: { id: 'story_crow_choice_a', src: '/audio/el/stories/crow_choice_a.mp3', el: 'Το κοράκι μάζεψε απαλά μικρές λείες πέτρες από την αυλή.', en: 'Crow gently gathered smooth little pebbles from the courtyard.', category: 'story' },
+  story_crow_choice_b: { id: 'story_crow_choice_b', src: '/audio/el/stories/crow_choice_b.mp3', el: 'Το κοράκι σταμάτησε κάτω από την ελιά και σκέφτηκε ήρεμα.', en: 'Crow paused beneath the olive tree and thought calmly.', category: 'story' },
+  story_crow_turning_point: { id: 'story_crow_turning_point', src: '/audio/el/stories/crow_turning_point.mp3', el: 'Κάθε πέτρα που έπεφτε στη στάμνα ανέβαζε το νερό όλο και πιο ψηλά!', en: 'Every pebble dropped into the pitcher lifted the water higher and higher!', category: 'story' },
+  story_crow_finale_a: { id: 'story_crow_finale_a', src: '/audio/el/stories/crow_finale_a.mp3', el: 'Το καθαρό νερό έφτασε στο χείλος κι το κοράκι ήπιε δροσερό νερό.', en: 'Clear water reached the rim and Crow took a cool refreshing drink.', category: 'story' },
+  story_crow_finale_b: { id: 'story_crow_finale_b', src: '/audio/el/stories/crow_finale_b.mp3', el: 'Το κοράκι μοιράστηκε το δροσερό νερό με ένα μικρό πουλί της αυλής.', en: 'Crow shared the cool water with a little courtyard songbird.', category: 'story' },
+  story_crow_epilogue: { id: 'story_crow_epilogue', src: '/audio/el/stories/crow_epilogue.mp3', el: 'Κάτω από το ασημένιο φεγγάρι, το κοράκι ξεκουράστηκε ήρεμα στην ελιά.', en: 'Beneath the silver moon, Crow rested peacefully on the olive branch.', category: 'story' },
+  story_crow_moral: { id: 'story_crow_moral', src: '/audio/el/stories/crow_moral.mp3', el: 'Με λίγη σκέψη και υπομονή, κάθε μικρό βήμα φέρνει μεγάλο αποτέλεσμα.', en: 'With calm thinking and patience, little steps solve big puzzles.', category: 'story' },
+
+  // Fable #6: The Shepherd Boy & the Wolf (Ο Βοσκός και το Χωριό)
+  story_shepherd_intro: { id: 'story_shepherd_intro', src: '/audio/el/stories/shepherd_intro.mp3', el: 'Πάνω στο πράσινο βουνό, ένας μικρός βοσκός πρόσεχε τα άσπρα πρόβατά του.', en: 'High on the green mountain, a young shepherd watched over his white sheep.', category: 'story' },
+  story_shepherd_journey: { id: 'story_shepherd_journey', src: '/audio/el/stories/shepherd_journey.mp3', el: 'Ο βοσκός σκέφτηκε να χτυπήσει την καμπάνα του χωριού για αστείο.', en: 'The shepherd wondered about ringing the village bell as a playful joke.', category: 'story' },
+  story_shepherd_choice_a: { id: 'story_shepherd_choice_a', src: '/audio/el/stories/shepherd_choice_a.mp3', el: 'Ο βοσκός έμαθε πως η εμπιστοσύνη του χωριού είναι πολύτιμος θησαυρός.', en: 'The shepherd learned that the village’s trust is a precious treasure.', category: 'story' },
+  story_shepherd_choice_b: { id: 'story_shepherd_choice_b', src: '/audio/el/stories/shepherd_choice_b.mp3', el: 'Ο βοσκός μέτρησε ήρεμα τα πρόβατα και έπαιξε απαλή φλογέρα.', en: 'The shepherd counted his sheep calmly and played a gentle flute melody.', category: 'story' },
+  story_shepherd_turning_point: { id: 'story_shepherd_turning_point', src: '/audio/el/stories/shepherd_turning_point.mp3', el: 'Στο σούρουπο, ένας περίεργος γκρίζος λύκος φάνηκε πίσω από τις ελιές.', en: 'At twilight, a curious grey wolf peeked from behind the olive trees.', category: 'story' },
+  story_shepherd_finale_a: { id: 'story_shepherd_finale_a', src: '/audio/el/stories/shepherd_finale_a.mp3', el: 'Οι συγχωριανοί άκουσαν τη φωνή του και ήρθαν με ζεστά φαναράκια.', en: 'The villagers heard his honest call and arrived with warm glowing lanterns.', category: 'story' },
+  story_shepherd_finale_b: { id: 'story_shepherd_finale_b', src: '/audio/el/stories/shepherd_finale_b.mp3', el: 'Όλα τα πρόβατα μπήκαν ασφαλή στο μαντρί κάτω από το φεγγάρι.', en: 'All the fluffy sheep walked safely into the sheepfold beneath the moon.', category: 'story' },
+  story_shepherd_epilogue: { id: 'story_shepherd_epilogue', src: '/audio/el/stories/shepherd_epilogue.mp3', el: 'Το χωριό κοιμήθηκε γαλήνια, κι ο βοσκός χαμογέλασε κάτω από τα αστέρια.', en: 'The village slept peacefully, and the shepherd smiled beneath the stars.', category: 'story' },
+  story_shepherd_moral: { id: 'story_shepherd_moral', src: '/audio/el/stories/shepherd_moral.mp3', el: 'Η αλήθεια χτίζει εμπιστοσύνη και κρατά όλους τους φίλους κοντά.', en: 'Honesty builds trust and keeps friends close when it matters most.', category: 'story' },
 };
 
 export const WEEKLY_PRACTICE_WORDS: GreekAudioId[] = [

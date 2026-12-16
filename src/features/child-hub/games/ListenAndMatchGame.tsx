@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Flame, HelpCircle, Sparkles, Volume2 } from 'lucide-react';
 import { MythBadge, MythButton, MythCard } from '../../../components/ui/MythPrimitives';
+import { WORD_EMOJI_MAP } from '../../../core/islandQuests';
 import { buildListenMatchRounds, calculateMiniGameStars } from '../../../core/miniGamesEngine';
 import type { MiniGameResult, VocabularyWord } from '../../../core/types';
 import { playGreekAudio } from '../../../services/mythAudio';
@@ -240,12 +241,26 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
                       : 'myth-tactile myth-card-clickable'
                 }`}
               >
-                <img
-                  src={choice.imageUrl ?? '/images/mythiko/temple_crest.png'}
-                  alt={roundSolved ? choice.wordEn : 'Greek vocabulary illustration'}
-                  className="h-20 w-24 shrink-0 rounded-xl border-2 border-aegean-border bg-olympus-cream object-cover sm:h-28 sm:w-full sm:max-w-[180px] sm:rounded-2xl [@media(max-height:500px)]:h-20"
-                  draggable={false}
-                />
+                {choice.imageUrl ? (
+                  <img
+                    src={choice.imageUrl}
+                    alt={roundSolved ? choice.wordEn : 'Greek vocabulary illustration'}
+                    className="h-20 w-24 shrink-0 rounded-xl border-2 border-aegean-border bg-olympus-cream object-cover sm:h-28 sm:w-full sm:max-w-[180px] sm:rounded-2xl [@media(max-height:500px)]:h-20"
+                    draggable={false}
+                  />
+                ) : (
+                  <div className="flex h-20 w-24 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-olympus-gold-border/70 bg-gradient-to-br from-[#FFFBEB] via-[#FFFFFF] to-[#E6F4FE] px-2 text-center sm:h-28 sm:w-full sm:max-w-[180px] sm:gap-1 sm:rounded-2xl [@media(max-height:500px)]:h-20">
+                    <span
+                      className="text-[34px] leading-none sm:text-[46px] [@media(max-height:500px)]:text-[28px]"
+                      aria-hidden="true"
+                    >
+                      {WORD_EMOJI_MAP[choice.id] ?? '🏛️'}
+                    </span>
+                    <span className="line-clamp-1 w-full text-[11px] font-extrabold text-aegean-navy-muted sm:text-[12px]">
+                      {choice.wordEn}
+                    </span>
+                  </div>
+                )}
 
                 {/* Reserved Fixed-Height Label Area (0px layout shift on reveal) */}
                 <div className="flex h-[56px] min-w-0 flex-1 flex-col items-start justify-center sm:w-full sm:flex-none sm:items-center [@media(max-height:500px)]:h-[48px]">

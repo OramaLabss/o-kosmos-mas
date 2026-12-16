@@ -9,7 +9,7 @@ import {
 import { STORY_WORD_TIMINGS } from '../storyWordTimings';
 
 describe('Story Read-Along Karaoke Word Timing Engine', () => {
-  it('has exact millisecond WordBoundary timings for all 36 story chapters across all 4 fables', () => {
+  it('has exact millisecond WordBoundary timings for all 54 story chapters across all 6 fables', () => {
     let chapterCount = 0;
     for (const fable of AESOP_FABLES) {
       for (const node of Object.values(fable.nodes)) {
@@ -27,7 +27,7 @@ describe('Story Read-Along Karaoke Word Timing Engine', () => {
         expect(matchedCount / bodyWords.length).toBeGreaterThanOrEqual(0.95);
       }
     }
-    expect(chapterCount).toBe(36);
+    expect(chapterCount).toBe(54);
   });
 
   it('tracks active word index in real time and detects prompt/moral transition', () => {

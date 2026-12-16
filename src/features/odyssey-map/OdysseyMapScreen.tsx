@@ -2,11 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   Calendar,
   Check,
+  CheckCircle2,
   Compass,
   Gamepad2,
   Gift,
+  HelpCircle,
   Lock,
   Play,
   Sparkles,
@@ -24,7 +27,8 @@ import {
   MythModal,
 } from '../../components/ui/MythPrimitives';
 import { SchoolLogoAvatar } from '../../components/ui/SchoolBrandBadge';
-import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../../core/greekAudioCatalog';
+import { type GreekAudioId } from '../../core/greekAudioCatalog';
+import { ISLAND_QUESTS, type IslandQuestOption } from '../../core/islandQuests';
 import { CURRICULUM_LEVELS, resolveLevelState } from '../../core/levelRelease';
 import type { CurriculumLevel, LevelAvailability } from '../../core/types';
 import { playGreekAudio, stopGreekAudio } from '../../services/mythAudio';
@@ -85,128 +89,6 @@ const STEPPING_STONES: Array<{ x: number; y: number; rot: number; w: number; h: 
   { x: 1034, y: 332, rot: 32, w: 30, h: 18 },
   { x: 1072, y: 392, rot: 22, w: 30, h: 18 },
 ];
-
-interface ChallengeOption {
-  el: string;
-  en: string;
-}
-
-interface MiniChallenge {
-  wordAudioId: GreekAudioId;
-  questionEl: string;
-  question: string;
-  options: [ChallengeOption, ChallengeOption, ChallengeOption];
-  correctIndex: 0 | 1 | 2;
-  hintEl: string;
-  hint: string;
-}
-
-const LEVEL_CHALLENGES: Record<string, MiniChallenge> = {
-  'level-1': {
-    wordAudioId: 'word_karavi',
-    questionEl: 'Τρία Καράβια φτάνουν στο λιμάνι και έρχονται άλλα 2. Πόσα Καράβια είναι;',
-    question: 'Three Καράβια (ships) dock at dawn, and 2 more sail in. How many ships in the harbor?',
-    options: [
-      { el: '4 Καράβια', en: '4 ships' },
-      { el: '5 Καράβια', en: '5 ships' },
-      { el: '6 Καράβια', en: '6 ships' },
-    ],
-    correctIndex: 1,
-    hintEl: 'Η Κουκουβάγια ψιθυρίζει: Μέτρησε 3, και μετά άλλα 2 — 4, 5!',
-    hint: "Athena's Owl whispers: Count 3, then count 2 more — 4, 5!",
-  },
-  'level-2': {
-    wordAudioId: 'word_elia',
-    questionEl: 'Άκουσε τη λέξη «Ελιά». Ποια ελληνική λέξη αρχίζει με το ίδιο γράμμα «Ε»;',
-    question: 'Listen to «Ελιά» (Olive Tree). Which Greek word starts with the same «Ε» sound?',
-    options: [
-      { el: 'Ελιά — Ε', en: 'Olive Tree (starts with E)' },
-      { el: 'Πήγασος — Π', en: 'Pegasus (starts with P)' },
-      { el: 'Δελφίνι — Δ', en: 'Dolphin (starts with D)' },
-    ],
-    correctIndex: 0,
-    hintEl: 'Η Κουκουβάγια ψιθυρίζει: Άκουσε τον ήχο «Ε» στην αρχή της λέξης Ελιά!',
-    hint: 'Athena’s Owl whispers: Listen to the crisp “Eh” sound at the start of Ελιά!',
-  },
-  'level-3': {
-    wordAudioId: 'word_delfini',
-    questionEl: 'Τέσσερα Δελφίνια πηδούν στα κύματα και έρχονται άλλα 4. Πόσα Δελφίνια παίζουν;',
-    question: 'Four playful Δελφίνια (dolphins) leap over waves, and 4 more join. How many dolphins in all?',
-    options: [
-      { el: '7 Δελφίνια', en: '7 dolphins' },
-      { el: '8 Δελφίνια', en: '8 dolphins' },
-      { el: '9 Δελφίνια', en: '9 dolphins' },
-    ],
-    correctIndex: 1,
-    hintEl: 'Η Κουκουβάγια ψιθυρίζει: Το διπλό του 4 κάνει 8!',
-    hint: "Athena's Owl whispers: Double 4 makes 8!",
-  },
-  'level-4': {
-    wordAudioId: 'word_amforeas',
-    questionEl: 'Ένα πλακάκι δίπλα στον Αμφορέα έχει 4 ίσες πλευρές και 4 γωνίες. Ποιο σχήμα είναι;',
-    question: 'A Cycladic tile beside the Αμφορέας (Amphora) has 4 equal sides and 4 square corners. Which shape?',
-    options: [
-      { el: 'Τρίγωνο', en: 'Triangle' },
-      { el: 'Κύκλος', en: 'Circle' },
-      { el: 'Τετράγωνο', en: 'Square' },
-    ],
-    correctIndex: 2,
-    hintEl: 'Η Κουκουβάγια ψιθυρίζει: Το Τρίγωνο έχει 3 πλευρές, το Τετράγωνο έχει 4 ίσες πλευρές!',
-    hint: "Athena's Owl whispers: Triangles have 3 sides, and squares have 4 equal sides!",
-  },
-  'level-5': {
-    wordAudioId: 'word_koukouvagia',
-    questionEl: 'Συμπλήρωσε το μοτίβο: Κουκουβάγια, Αστέρι, Κουκουβάγια, Αστέρι, Κουκουβάγια, ___',
-    question: 'Complete the Greek pattern: Κουκουβάγια (Owl), Αστέρι (Star), Κουκουβάγια, Αστέρι, Κουκουβάγια, ___',
-    options: [
-      { el: 'Αστέρι', en: 'Star' },
-      { el: 'Αμφορέας', en: 'Amphora' },
-      { el: 'Ελιά', en: 'Olive Tree' },
-    ],
-    correctIndex: 0,
-    hintEl: 'Η Κουκουβάγια ψιθυρίζει: Το μοτίβο αλλάζει σειρά — Κουκουβάγια και μετά Αστέρι!',
-    hint: "Athena's Owl whispers: The pattern takes turns — Κουκουβάγια then Αστέρι!",
-  },
-  'level-6': {
-    wordAudioId: 'word_pigasos',
-    questionEl: 'Ο Πήγασος κι ένας φίλος μοιράζονται εξίσου 1 πίτα μελιού. Πόσο παίρνει ο καθένας;',
-    question: 'Πήγασος (Pegasus) and a friend share 1 warm honey pita equally. What fraction does each get?',
-    options: [
-      { el: 'Μισό (1/2)', en: 'One Half (1/2)' },
-      { el: 'Τέταρτο (1/4)', en: 'One Quarter (1/4)' },
-      { el: 'Δύο Ολόκληρα', en: 'Two Wholes' },
-    ],
-    correctIndex: 0,
-    hintEl: 'Η Κουκουβάγια ψιθυρίζει: Όταν χωρίζουμε 1 στα 2 ίσα μέρη, έχουμε μισό!',
-    hint: "Athena's Owl whispers: Sharing 1 whole into 2 equal pieces makes one half!",
-  },
-  'level-7': {
-    wordAudioId: 'word_ilios',
-    questionEl: 'Ο Ήλιος ξεκινά στις 8 η ώρα και ξεκουράζεται 2 ώρες μετά. Τι ώρα είναι;',
-    question: 'Ήλιος (Sun) begins his chariot ride at 8 o’clock and rests 2 hours later. What time is it?',
-    options: [
-      { el: '9 η ώρα', en: '9 o’clock' },
-      { el: '10 η ώρα', en: '10 o’clock' },
-      { el: '11 η ώρα', en: '11 o’clock' },
-    ],
-    correctIndex: 1,
-    hintEl: 'Η Κουκουβάγια ψιθυρίζει: Ξεκίνα από το 8 και μέτρα 2 ώρες μπροστά: 9, 10!',
-    hint: "Athena's Owl whispers: Start at 8 and count forward 2 hours: 9, 10!",
-  },
-  'level-8': {
-    wordAudioId: 'word_thalassa',
-    questionEl: 'Στη Θάλασσα της Ιθάκης, ο Οδυσσέας μετράει 6 σύκα και 5 ελιές. Πόσα έχει συνολικά;',
-    question: 'Across the Θάλασσα (Sea) to Ithaca, Odysseus packs 6 figs and 5 olives. How many snacks in all?',
-    options: [
-      { el: '10 καρπούς', en: '10 snacks' },
-      { el: '11 καρπούς', en: '11 snacks' },
-      { el: '12 καρπούς', en: '12 snacks' },
-    ],
-    correctIndex: 1,
-    hintEl: 'Η Κουκουβάγια ψιθυρίζει: 5 + 5 κάνει 10, άρα 6 + 5 κάνει 11!',
-    hint: "Athena's Owl whispers: 5 + 5 is 10, so 6 + 5 is one more: 11!",
-  },
-};
 
 function formatScheduledDate(iso: string | null): string {
   if (!iso) return 'Upcoming';
@@ -308,13 +190,30 @@ export function OdysseyMapScreen() {
 
   const [selectedLevelId, setSelectedLevelId] = useState<string>(defaultSelectedId);
   const [challengeLevel, setChallengeLevel] = useState<CurriculumLevel | null>(null);
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [wrongIndices, setWrongIndices] = useState<number[]>([]);
+  const [stepHadMistake, setStepHadMistake] = useState(false);
+  const [mistakes, setMistakes] = useState(0);
   const [showHint, setShowHint] = useState(false);
+  const [stepSolved, setStepSolved] = useState(false);
   const [challengeCompleted, setChallengeCompleted] = useState(false);
+  const [earnedStarsOnComplete, setEarnedStarsOnComplete] = useState<1 | 2 | 3>(3);
 
   useEffect(() => {
     setSelectedLevelId(defaultSelectedId);
   }, [defaultSelectedId]);
+
+  const activeQuest = challengeLevel ? ISLAND_QUESTS[challengeLevel.id] ?? null : null;
+  const currentStep = activeQuest?.steps[stepIndex] ?? null;
+
+  // Auto-play the step's Neural Greek audio whenever a new step opens (unless muted)
+  useEffect(() => {
+    if (!challengeLevel || challengeCompleted || soundMuted || !currentStep) return;
+    const timer = window.setTimeout(() => {
+      playGreekAudio(currentStep.audioId);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [challengeLevel, stepIndex, challengeCompleted, soundMuted, currentStep]);
 
   if (!activeChild) return null;
 
@@ -327,15 +226,20 @@ export function OdysseyMapScreen() {
 
   const selectedItem =
     resolvedLevels.find((r) => r.level.id === selectedLevelId) ?? resolvedLevels[0];
+  const selectedQuest = selectedItem ? ISLAND_QUESTS[selectedItem.level.id] ?? null : null;
   const isSelectedLocked =
     selectedItem?.state === 'teacher_locked' || selectedItem?.state === 'sequence_locked';
 
   const openChallenge = (level: CurriculumLevel) => {
-    playGreekAudio('ui_pame');
     setChallengeLevel(level);
-    setSelectedOption(null);
+    setStepIndex(0);
+    setWrongIndices([]);
+    setStepHadMistake(false);
+    setMistakes(0);
     setShowHint(false);
+    setStepSolved(false);
     setChallengeCompleted(false);
+    setEarnedStarsOnComplete(3);
   };
 
   const handleNodeTap = (item: ResolvedLevelItem) => {
@@ -362,27 +266,56 @@ export function OdysseyMapScreen() {
     setSelectedLevelId(item.level.id);
   };
 
-  const handleAnswerSelect = (optionIdx: number) => {
-    if (!challengeLevel || challengeCompleted) return;
-    const challenge = LEVEL_CHALLENGES[challengeLevel.id];
-    setSelectedOption(optionIdx);
+  const handleAnswerSelect = (optionIdx: number, option: IslandQuestOption) => {
+    if (
+      !challengeLevel ||
+      !activeQuest ||
+      !currentStep ||
+      stepSolved ||
+      challengeCompleted ||
+      wrongIndices.includes(optionIdx)
+    ) {
+      return;
+    }
 
-    if (optionIdx === challenge.correctIndex) {
+    if (option.isCorrect) {
       setShowHint(false);
-      setChallengeCompleted(true);
+      setStepSolved(true);
       playGreekAudio('ui_bravo');
-      completeLevel(activeChild.id, challengeLevel.id, 3);
-      showToast({
-        message: 'Μπράβο! +3 ★',
-        subMessage: challengeLevel.rewardGiftLabel
-          ? `${challengeLevel.title} • Gift Unlocked: ${challengeLevel.rewardGiftLabel}`
-          : `${challengeLevel.title} • ${challengeLevel.islandName}`,
-        tone: 'olive',
-      });
     } else {
       setShowHint(true);
+      setWrongIndices((prev) => [...prev, optionIdx]);
+      if (!stepHadMistake) {
+        setStepHadMistake(true);
+        setMistakes((prev) => prev + 1);
+      }
       playGreekAudio('ui_prospathise_xana');
     }
+  };
+
+  const handleAdvanceStep = () => {
+    if (!challengeLevel || !activeQuest) return;
+    if (stepIndex < activeQuest.steps.length - 1) {
+      setStepIndex((prev) => prev + 1);
+      setWrongIndices([]);
+      setStepHadMistake(false);
+      setShowHint(false);
+      setStepSolved(false);
+      return;
+    }
+
+    const earned: 1 | 2 | 3 = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+    setEarnedStarsOnComplete(earned);
+    setChallengeCompleted(true);
+    playGreekAudio('ui_telos_paichnidiou');
+    completeLevel(activeChild.id, challengeLevel.id, earned);
+    showToast({
+      message: `Μπράβο! +${earned} ★`,
+      subMessage: challengeLevel.rewardGiftLabel
+        ? `${challengeLevel.title} • Gift Unlocked: ${challengeLevel.rewardGiftLabel}`
+        : `${challengeLevel.title} • ${challengeLevel.islandName}`,
+      tone: 'olive',
+    });
   };
 
   const handleToggleMute = () => {
@@ -568,11 +501,6 @@ export function OdysseyMapScreen() {
       </div>
     );
   };
-
-  const activeChallenge = challengeLevel ? LEVEL_CHALLENGES[challengeLevel.id] : null;
-  const activeChallengeWord = activeChallenge
-    ? GREEK_AUDIO_CATALOG[activeChallenge.wordAudioId]
-    : null;
 
   const hasLockedTerm3 = resolvedLevels.some(
     (r) =>
@@ -1069,10 +997,10 @@ export function OdysseyMapScreen() {
               {/* Active Level Callout Card (Crisp White, Cobalt Border & Solid Bottom Shadow) */}
               {selectedItem ? (
                 <div
-                  className="absolute top-5 z-30 w-[348px] -translate-x-1/2 transition-all duration-200"
+                  className="absolute top-4 z-30 w-[396px] -translate-x-1/2 transition-all duration-200"
                   style={{ left: `${calloutLeftPct}%` }}
                 >
-                  <div className="relative rounded-[24px] border-[3px] border-aegean-cobalt bg-cycladic-white p-4 shadow-[0_6px_0_#072F63]">
+                  <div className="relative rounded-[24px] border-[3px] border-aegean-cobalt bg-cycladic-white p-3.5 shadow-[0_6px_0_#072F63]">
                     <div className="flex items-start gap-3">
                       <MythAvatar
                         name={activeChild.displayName}
@@ -1083,7 +1011,7 @@ export function OdysseyMapScreen() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="rounded-full bg-olympus-gold px-2.5 py-0.5 text-[11px] font-black text-aegean-navy">
-                            Επ. {selectedItem.level.levelIndex} • Lvl {selectedItem.level.levelIndex}
+                            {selectedQuest?.emoji ? `${selectedQuest.emoji} ` : ''}Επ. {selectedItem.level.levelIndex} • Lvl {selectedItem.level.levelIndex}
                           </span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
@@ -1101,16 +1029,34 @@ export function OdysseyMapScreen() {
                                   : 'Έτοιμο • Ready'}
                           </span>
                         </div>
-                        <h2 className="mt-1 truncate text-[19px] font-black leading-tight text-aegean-navy">
+                        <h2 className="mt-1 truncate text-[18px] font-black leading-tight text-aegean-navy">
                           {selectedItem.level.titleEl}
                         </h2>
-                        <p className="truncate text-[13px] font-extrabold text-aegean-cobalt">
+                        <p className="truncate text-[12.5px] font-extrabold text-aegean-cobalt">
                           {selectedItem.level.levelIndex}. {selectedItem.level.title}
                         </p>
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between gap-2.5">
+                    {/* Tappable Greek Curriculum Vocabulary Chips for this Island */}
+                    {selectedQuest ? (
+                      <div className="mt-2.5 rounded-2xl border border-aegean-border bg-aegean-mist/75 p-2">
+                        <div className="mb-1.5 text-[10.5px] font-extrabold uppercase tracking-wide text-aegean-navy-muted">
+                          Λέξεις Νησιού • Tap to Hear Greek
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {selectedQuest.wordIds.slice(0, 6).map((wordId) => (
+                            <GreekWordChip
+                              key={wordId}
+                              audioId={wordId}
+                              className="!px-2.5 !py-1 !text-[12px]"
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <div className="mt-2.5 flex items-center justify-between gap-2.5">
                       <div className="min-w-0 text-[11px] font-bold text-aegean-navy-muted">
                         <div className="truncate">{selectedItem.level.islandNameEl}</div>
                         <div className="truncate">{selectedItem.level.skillTopic}</div>
@@ -1210,63 +1156,80 @@ export function OdysseyMapScreen() {
 
       {/* Mobile Pinned Bottom Action Card */}
       {selectedItem ? (
-        <div className="relative z-30 shrink-0 border-t-2 border-aegean-border bg-cycladic-white/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-xs md:hidden">
-          <div className="mx-auto flex max-w-md items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="rounded-full bg-olympus-gold px-2.5 py-0.5 text-[11px] font-black text-aegean-navy">
-                  Επ. {selectedItem.level.levelIndex}
-                </span>
-                <span
-                  className={`truncate text-[11.5px] font-extrabold ${
-                    isSelectedLocked ? 'text-locked-text' : 'text-olive-green'
-                  }`}
-                >
-                  {isSelectedLocked
-                    ? 'Δασκάλα • Locked'
-                    : selectedItem.state === 'completed'
-                      ? 'Ξανά • Replay'
-                      : isSchoolLinked
-                        ? 'Ανοιχτό • Unlocked'
-                        : 'Έτοιμο • Ready'}
-                </span>
+        <div className="relative z-30 shrink-0 border-t-2 border-aegean-border bg-cycladic-white/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xs md:hidden">
+          <div className="mx-auto flex max-w-md flex-col gap-2">
+            {selectedQuest ? (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {selectedQuest.wordIds.slice(0, 6).map((wordId) => (
+                  <GreekWordChip
+                    key={wordId}
+                    audioId={wordId}
+                    className="shrink-0 !px-2.5 !py-1"
+                  />
+                ))}
               </div>
-              <div className="mt-0.5 truncate text-[16px] font-black text-aegean-navy">
-                {selectedItem.level.titleEl}
+            ) : null}
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-olympus-gold px-2.5 py-0.5 text-[11px] font-black text-aegean-navy">
+                    {selectedQuest?.emoji ? `${selectedQuest.emoji} ` : ''}Επ. {selectedItem.level.levelIndex}
+                  </span>
+                  <span
+                    className={`truncate text-[11.5px] font-extrabold ${
+                      isSelectedLocked ? 'text-locked-text' : 'text-olive-green'
+                    }`}
+                  >
+                    {isSelectedLocked
+                      ? 'Δασκάλα • Locked'
+                      : selectedItem.state === 'completed'
+                        ? 'Ξανά • Replay'
+                        : isSchoolLinked
+                          ? 'Ανοιχτό • Unlocked'
+                          : 'Έτοιμο • Ready'}
+                  </span>
+                </div>
+                <div className="mt-0.5 truncate text-[16px] font-black text-aegean-navy">
+                  {selectedItem.level.titleEl}
+                </div>
+                <div className="truncate text-[12px] font-bold text-aegean-navy-muted">
+                  {selectedItem.level.title} • {selectedItem.level.skillTopicEl}
+                </div>
               </div>
-              <div className="truncate text-[12px] font-bold text-aegean-navy-muted">
-                {selectedItem.level.title} • {selectedItem.level.skillTopicEl}
-              </div>
-            </div>
 
-            <MythButton
-              variant="olive"
-              size="kid"
-              disabled={isSelectedLocked}
-              onClick={() => openChallenge(selectedItem.level)}
-              className="shrink-0 !px-5"
-            >
-              {isSelectedLocked ? 'Locked' : 'Πάμε! • PLAY'}
-            </MythButton>
+              <MythButton
+                variant="olive"
+                size="kid"
+                disabled={isSelectedLocked}
+                onClick={() => openChallenge(selectedItem.level)}
+                className="shrink-0 !px-5"
+              >
+                {isSelectedLocked ? 'Locked' : 'Πάμε! • PLAY'}
+              </MythButton>
+            </div>
           </div>
         </div>
       ) : null}
 
-      {/* Interactive Bilingual Greek Mini-Challenge Modal */}
+      {/* 4-Step Interactive Greek Island Quest Modal */}
       <MythModal
-        open={Boolean(challengeLevel && activeChallenge)}
-        onClose={() => setChallengeLevel(null)}
+        open={Boolean(challengeLevel && activeQuest && currentStep)}
+        onClose={() => {
+          stopGreekAudio();
+          setChallengeLevel(null);
+        }}
         ariaLabelledBy="challenge-modal-title"
         maxWidthClass="max-w-lg"
         panelClassName="p-5 sm:p-7"
       >
-        {challengeLevel && activeChallenge ? (
+        {challengeLevel && activeQuest && currentStep ? (
           <>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <MythBadge tone="gold">
-                    Επίπεδο {challengeLevel.levelIndex} • Level {challengeLevel.levelIndex}
+                    {activeQuest.emoji} Επίπεδο {challengeLevel.levelIndex} • Level{' '}
+                    {challengeLevel.levelIndex}
                   </MythBadge>
                   <span className="text-xs font-extrabold text-aegean-navy-muted">
                     {challengeLevel.islandNameEl} • {challengeLevel.islandName}
@@ -1282,8 +1245,11 @@ export function OdysseyMapScreen() {
               </div>
               <button
                 type="button"
-                onClick={() => setChallengeLevel(null)}
-                aria-label="Close level challenge"
+                onClick={() => {
+                  stopGreekAudio();
+                  setChallengeLevel(null);
+                }}
+                aria-label="Close level quest"
                 className="myth-tactile myth-btn-white flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
               >
                 <X className="h-5 w-5" />
@@ -1292,95 +1258,164 @@ export function OdysseyMapScreen() {
 
             {!challengeCompleted ? (
               <div className="mt-4">
-                <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist p-4">
-                  {/* Audio Speaker Replay Button for the Featured Greek Word */}
-                  {activeChallengeWord ? (
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => playGreekAudio(activeChallenge.wordAudioId)}
-                        className="myth-tactile myth-btn-gold inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-left"
-                        aria-label={`Hear Greek word ${activeChallengeWord.el} (${activeChallengeWord.en})`}
-                      >
-                        <Volume2 className="h-4 w-4 shrink-0 text-aegean-navy" />
-                        <span className="text-[13.5px] font-black text-aegean-navy">
-                          {activeChallengeWord.el}
-                        </span>
-                        <span className="text-[12px] font-extrabold text-aegean-navy/90">
-                          • {activeChallengeWord.en}
-                        </span>
-                        {activeChallengeWord.phonetic ? (
-                          <span className="text-[11px] font-bold italic text-aegean-navy/85">
-                            ({activeChallengeWord.phonetic})
-                          </span>
-                        ) : null}
-                      </button>
-                      <span className="text-[11.5px] font-extrabold text-aegean-navy-muted">
-                        Άκουσε τη λέξη • Tap to hear
-                      </span>
-                    </div>
-                  ) : null}
+                {/* Step Progress Indicator + Animated Progress Bar */}
+                <div className="mb-3">
+                  <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold text-aegean-navy">
+                    <span>
+                      Βήμα {stepIndex + 1}/{activeQuest.steps.length} • Step {stepIndex + 1} of{' '}
+                      {activeQuest.steps.length}
+                    </span>
+                    <span className="text-aegean-navy-muted">
+                      {mistakes === 0 ? '3 ★ Pace' : mistakes <= 2 ? '2 ★ Pace' : '1 ★ Pace'}
+                    </span>
+                  </div>
+                  <div
+                    className="h-3 w-full overflow-hidden rounded-full border border-aegean-border bg-aegean-mist"
+                    role="progressbar"
+                    aria-valuenow={stepIndex + (stepSolved ? 1 : 0)}
+                    aria-valuemin={0}
+                    aria-valuemax={activeQuest.steps.length}
+                  >
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        stepSolved ? 'bg-olive-green' : 'bg-olympus-gold'
+                      }`}
+                      style={{
+                        width: `${Math.round(
+                          ((stepIndex + (stepSolved ? 1 : 0.25)) / activeQuest.steps.length) * 100,
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
 
-                  <p className="text-[17.5px] font-black leading-snug text-aegean-navy">
-                    {activeChallenge.questionEl}
+                {/* Question + Prominent Listen in Greek Button */}
+                <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <MythButton
+                      variant="cobalt"
+                      size="portal"
+                      icon={<Volume2 className="h-5 w-5 shrink-0 stroke-[2.6]" />}
+                      onClick={() => playGreekAudio(currentStep.audioId)}
+                      className="flex-1 justify-center sm:flex-none"
+                    >
+                      Άκουσε • Listen in Greek
+                    </MythButton>
+                    <MythButton
+                      variant="white"
+                      size="sm"
+                      disabled={stepSolved}
+                      icon={<HelpCircle className="h-4 w-4 stroke-[2.5]" />}
+                      onClick={() => setShowHint((prev) => !prev)}
+                      className="min-h-[42px]"
+                    >
+                      Βοήθεια • Hint
+                    </MythButton>
+                  </div>
+
+                  <p className="text-[17px] font-black leading-snug text-aegean-navy">
+                    {currentStep.promptEl}
                   </p>
-                  <p className="mt-1.5 text-[13.5px] font-bold leading-snug text-aegean-navy-muted">
-                    {activeChallenge.question}
+                  <p className="mt-1 text-[13px] font-bold leading-snug text-aegean-navy-muted">
+                    {currentStep.promptEn}
                   </p>
                 </div>
 
-                {showHint ? (
+                {showHint && !stepSolved ? (
                   <div
                     role="status"
                     className="mt-3 rounded-2xl border-2 border-olympus-gold-border bg-olympus-cream px-4 py-3"
                   >
                     <p className="text-sm font-black text-aegean-navy">
-                      🦉 {activeChallenge.hintEl}
+                      🦉 {currentStep.hintEl}
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-aegean-navy-muted">
-                      {activeChallenge.hint}
+                      {currentStep.hintEn}
                     </p>
                   </div>
                 ) : null}
 
-                <div className="mt-4 flex flex-col gap-3">
-                  {activeChallenge.options.map((option, idx) => {
-                    const isWrongTry =
-                      selectedOption === idx && idx !== activeChallenge.correctIndex;
+                {/* 3 Tactile Answer Options */}
+                <div className="mt-3.5 flex flex-col gap-2.5">
+                  {currentStep.options.map((option, idx) => {
+                    const isWrongTry = wrongIndices.includes(idx);
+                    const isWinner = stepSolved && option.isCorrect;
+                    const isDisabled = isWrongTry || (stepSolved && !option.isCorrect);
+                    const buttonVariant = isWinner ? 'olive' : isWrongTry ? 'white' : 'cobalt';
+
                     return (
                       <MythButton
-                        key={option.el}
-                        variant={isWrongTry ? 'white' : 'cobalt'}
+                        key={`${currentStep.id}-${option.el}`}
+                        variant={buttonVariant}
                         size="kid"
-                        onClick={() => handleAnswerSelect(idx)}
-                        className="w-full justify-start text-left"
+                        disabled={isDisabled}
+                        onClick={() => handleAnswerSelect(idx, option)}
+                        className={`w-full justify-start text-left ${
+                          isWrongTry ? 'opacity-65' : ''
+                        }`}
                       >
-                        <BilingualLabel
-                          el={option.el}
-                          en={option.en}
-                          primary="el"
-                          dark={!isWrongTry}
-                          primaryClassName="text-[16.5px]"
-                          secondaryClassName="text-[12px]"
-                        />
+                        <span className="flex items-center gap-3">
+                          <span className="text-2xl leading-none" aria-hidden="true">
+                            {option.emoji}
+                          </span>
+                          <BilingualLabel
+                            el={option.el}
+                            en={option.en}
+                            primary="el"
+                            dark={!isWrongTry}
+                            primaryClassName="text-[16.5px]"
+                            secondaryClassName="text-[12px]"
+                          />
+                        </span>
                       </MythButton>
                     );
                   })}
                 </div>
 
-                {/* Launch Full 5-Round Greek Mini-Game for this Island Level */}
+                {/* Instant Step Feedback & Advance Strip */}
+                {stepSolved ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-olive-green bg-olive-tint px-4 py-3"
+                  >
+                    <div className="flex items-center gap-2 text-sm font-black text-aegean-navy">
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-olive-green" />
+                      <span>Μπράβο! Υπέροχα! • Great job!</span>
+                    </div>
+                    <MythButton
+                      variant="olive"
+                      size="portal"
+                      icon={<ArrowRight className="h-4 w-4 stroke-[2.6]" />}
+                      onClick={handleAdvanceStep}
+                    >
+                      {stepIndex < activeQuest.steps.length - 1
+                        ? 'Επόμενο Βήμα • Next'
+                        : 'Δες Αστέρια • Finish'}
+                    </MythButton>
+                  </div>
+                ) : wrongIndices.length > 0 ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="mt-3 rounded-2xl border-2 border-olympus-gold-border bg-olympus-cream px-3.5 py-2 text-xs font-extrabold text-aegean-navy"
+                  >
+                    Καλή προσπάθεια! Πάτα «Άκουσε» και δοκίμασε ξανά • Good try! Listen &amp; try another.
+                  </div>
+                ) : null}
+
+                {/* Launch Full 5-Round Greek Mini-Game for this Island Theme */}
                 <div className="mt-4 border-t-2 border-aegean-border/60 pt-3">
                   <MythButton
                     variant="gold"
                     size="portal"
                     icon={<Gamepad2 className="h-5 w-5" />}
                     onClick={() => {
-                      const gameByIndex = ['listen_match', 'letter_builder', 'agora_memory'] as const;
-                      const pickedGame =
-                        gameByIndex[(challengeLevel.levelIndex - 1) % gameByIndex.length];
                       stopGreekAudio();
                       setChallengeLevel(null);
-                      navigate(`/kid/games?game=${pickedGame}&level=${challengeLevel.id}`);
+                      navigate(
+                        `/kid/games?theme=${activeQuest.themeKey}&game=${activeQuest.recommendedMiniGame}&level=${challengeLevel.id}`,
+                      );
                     }}
                     className="w-full justify-center"
                   >
@@ -1396,9 +1431,32 @@ export function OdysseyMapScreen() {
               </div>
             ) : (
               <div className="mt-5 text-center">
+                {/* 1-3 Earned Stars Display */}
+                <div className="mb-3 flex items-center justify-center gap-2">
+                  {[1, 2, 3].map((starNum) => {
+                    const lit = starNum <= earnedStarsOnComplete;
+                    return (
+                      <div
+                        key={starNum}
+                        className={`flex h-12 w-12 items-center justify-center rounded-2xl border-2 ${
+                          lit
+                            ? 'border-olympus-gold-border bg-olympus-gold text-aegean-navy'
+                            : 'border-aegean-border bg-aegean-mist text-locked-text opacity-45'
+                        }`}
+                      >
+                        <Star
+                          className={`h-7 w-7 ${
+                            lit ? 'fill-aegean-navy text-aegean-navy' : 'text-locked-text'
+                          }`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
                 <div className="mx-auto inline-flex items-center gap-2 rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-5 py-2 text-lg font-black text-aegean-navy">
                   <Sparkles className="h-5 w-5" />
-                  <span>+3 ★ Κέρδισες! • Earned!</span>
+                  <span>+{earnedStarsOnComplete} ★ Κέρδισες! • Earned!</span>
                 </div>
 
                 <h3 className="mt-3 text-2xl font-black text-aegean-navy">
@@ -1428,40 +1486,65 @@ export function OdysseyMapScreen() {
                   </div>
                 ) : null}
 
-                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <div className="mt-5 flex flex-col gap-2.5">
                   <MythButton
-                    variant="gold"
+                    variant="cobalt"
                     size="kid"
-                    icon={<Gift className="h-5 w-5" />}
+                    icon={<Gamepad2 className="h-5 w-5" />}
                     onClick={() => {
                       stopGreekAudio();
-                      navigate('/kid/village');
+                      setChallengeLevel(null);
+                      navigate(
+                        `/kid/games?theme=${activeQuest.themeKey}&game=${activeQuest.recommendedMiniGame}`,
+                      );
                     }}
-                    className="flex-1"
+                    className="w-full"
                   >
                     <BilingualLabel
-                      el="Άνοιξε το Χωριό"
-                      en="Open Village"
-                      primary="el"
-                      primaryClassName="text-[15.5px]"
-                      secondaryClassName="text-[11.5px] !text-aegean-navy/90"
-                    />
-                  </MythButton>
-                  <MythButton
-                    variant="olive"
-                    size="kid"
-                    onClick={() => setChallengeLevel(null)}
-                    className="flex-1"
-                  >
-                    <BilingualLabel
-                      el="Μείνε στον Χάρτη"
-                      en="Stay on Map"
+                      el="Εξάσκηση στα Παιχνίδια"
+                      en="Practice Theme in Mini-Games"
                       primary="el"
                       dark
                       primaryClassName="text-[15.5px]"
                       secondaryClassName="text-[11.5px]"
                     />
                   </MythButton>
+
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <MythButton
+                      variant="gold"
+                      size="portal"
+                      icon={<Gift className="h-5 w-5" />}
+                      onClick={() => {
+                        stopGreekAudio();
+                        navigate('/kid/village');
+                      }}
+                      className="flex-1"
+                    >
+                      <BilingualLabel
+                        el="Άνοιξε το Χωριό"
+                        en="Open Village"
+                        primary="el"
+                        primaryClassName="text-[14.5px]"
+                        secondaryClassName="text-[11.5px] !text-aegean-navy/90"
+                      />
+                    </MythButton>
+                    <MythButton
+                      variant="olive"
+                      size="portal"
+                      onClick={() => setChallengeLevel(null)}
+                      className="flex-1"
+                    >
+                      <BilingualLabel
+                        el="Μείνε στον Χάρτη"
+                        en="Stay on Map"
+                        primary="el"
+                        dark
+                        primaryClassName="text-[14.5px]"
+                        secondaryClassName="text-[11.5px]"
+                      />
+                    </MythButton>
+                  </div>
                 </div>
               </div>
             )}

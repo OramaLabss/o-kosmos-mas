@@ -143,6 +143,16 @@ export async function fetchSharedCatalog(
       moral: 'story_ant_moral',
       accent: '#34D399',
     },
+    'crow-and-pitcher': {
+      intro: 'story_crow_intro',
+      moral: 'story_crow_moral',
+      accent: '#38BDF8',
+    },
+    'shepherd-and-wolf': {
+      intro: 'story_shepherd_intro',
+      moral: 'story_shepherd_moral',
+      accent: '#F59E0B',
+    },
   };
 
   const fables: AesopFable[] = (storiesRes.data ?? [])
