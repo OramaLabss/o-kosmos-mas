@@ -99,6 +99,33 @@ export interface InvitePreview {
   error?: string;
 }
 
+export type WeeklyQuestType = 'story' | 'mini_game' | 'odyssey_level';
+
+export interface WeeklyQuest {
+  id: string;
+  classroomId: string;
+  questType: WeeklyQuestType;
+  /** story id (e.g. 'tortoise-and-hare'), mini-game type (e.g. 'listen_match'), or level id (e.g. 'level-3') */
+  targetId: string;
+  titleEl: string;
+  titleEn: string;
+  teacherNote?: string | null;
+  startsOn: string; // YYYY-MM-DD
+  endsOn: string; // YYYY-MM-DD
+  createdAt: string;
+}
+
+export interface SchoolStaffMember {
+  userId: string;
+  displayName: string;
+  role: 'school_admin' | 'teacher';
+  status: 'active' | 'revoked';
+  joinedAt: string;
+  classCount: number;
+  studentCount: number;
+  isSelf: boolean;
+}
+
 export interface Classroom {
   id: string;
   schoolId?: string | null;

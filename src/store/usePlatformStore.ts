@@ -19,6 +19,8 @@ import type {
   ReleaseStatus,
   SchoolSummary,
   VocabularyWord,
+  WeeklyQuest,
+  WeeklyQuestType,
 } from '../core/types';
 import {
   createCloudChildProfile,
@@ -42,6 +44,15 @@ import {
   upsertCloudLevelRelease,
   type AuthSessionSummary,
 } from '../services/platformSupabase';
+import {
+  checkParentPin,
+  createCloudWeeklyQuest,
+  deleteCloudWeeklyQuest,
+  fetchActiveWeeklyQuests,
+  fetchParentPinStatus,
+  saveParentPin,
+  type ParentPinResult,
+} from '../services/accountServices';
 
 const LEGACY_DEMO_STORAGE_KEY = 'mythiko-chorio-platform-v1';
 const PREFS_STORAGE_KEY = 'mythiko-chorio-prefs-v2';
@@ -117,6 +128,9 @@ export interface AccountDataSlice {
   cloudFamilyId: string | null;
   teacherOwnsCloudClassroom: boolean;
   parentGateUnlocked: boolean;
+  /** null = unknown/not loaded, false = parent must create a PIN, true = PIN exists server-side */
+  parentPinSet: boolean | null;
+  weeklyQuests: WeeklyQuest[];
 }
 
 export const EMPTY_ACCOUNT_STATE: AccountDataSlice = {
@@ -134,6 +148,8 @@ export const EMPTY_ACCOUNT_STATE: AccountDataSlice = {
   cloudFamilyId: null,
   teacherOwnsCloudClassroom: false,
   parentGateUnlocked: false,
+  parentPinSet: null,
+  weeklyQuests: [],
 };
 
 export interface PlatformStoreState extends AccountDataSlice {
@@ -209,6 +225,24 @@ export interface PlatformStoreState extends AccountDataSlice {
   unlockParentGate: () => void;
   lockParentGate: () => void;
   resetAccountState: () => void;
+
+  refreshParentPinStatus: () => Promise<void>;
+  /** Server-verified PIN check. Unlocks the Parent Gate on success. */
+  verifyParentPin: (pin: string) => Promise<ParentPinResult>;
+  /** Create (first time) or change (requires currentPin) the Parent PIN. */
+  setParentPin: (newPin: string, currentPin?: string) => Promise<ParentPinResult>;
+
+  refreshWeeklyQuests: () => Promise<void>;
+  createWeeklyQuest: (input: {
+    questType: WeeklyQuestType;
+    targetId: string;
+    titleEl: string;
+    titleEn: string;
+    teacherNote?: string;
+    startsOn?: string;
+    endsOn?: string;
+  }) => Promise<{ ok: boolean; quest?: WeeklyQuest; error?: string }>;
+  deleteWeeklyQuest: (questId: string) => Promise<boolean>;
 }
 
 export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
@@ -284,6 +318,11 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
         laurelEvents: snap.laurelEvents,
         classStoryPosts: snap.classStoryPosts,
       }));
+
+      await Promise.all([
+        get().refreshWeeklyQuests(),
+        snap.accountRole === 'parent' ? get().refreshParentPinStatus() : Promise.resolve(),
+      ]);
     } finally {
       set({ cloudSyncing: false });
     }
@@ -911,5 +950,53 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
 
   resetAccountState: () => {
     set({ ...EMPTY_ACCOUNT_STATE });
+  },
+
+  refreshParentPinStatus: async () => {
+    if (!get().authUser || get().accountRole !== 'parent') return;
+    const res = await fetchParentPinStatus();
+    if (res.ok) set({ parentPinSet: Boolean(res.pinSet) });
+  },
+
+  verifyParentPin: async (pin) => {
+    const res = await checkParentPin(pin);
+    if (res.ok) set({ parentGateUnlocked: true, parentPinSet: true });
+    else if (res.pinSet === false) set({ parentPinSet: false });
+    return res;
+  },
+
+  setParentPin: async (newPin, currentPin) => {
+    const res = await saveParentPin(newPin, currentPin);
+    if (res.ok) set({ parentPinSet: true, parentGateUnlocked: true });
+    return res;
+  },
+
+  refreshWeeklyQuests: async () => {
+    const cid = get().classroom?.id;
+    if (!cid || !get().authUser) {
+      set({ weeklyQuests: [] });
+      return;
+    }
+    const quests = await fetchActiveWeeklyQuests(cid);
+    // Ignore stale responses if the teacher switched class meanwhile
+    if (get().classroom?.id === cid) set({ weeklyQuests: quests });
+  },
+
+  createWeeklyQuest: async (input) => {
+    const { authUser, classroom } = get();
+    if (!authUser || !classroom) return { ok: false, error: 'Select a classroom first.' };
+    const res = await createCloudWeeklyQuest({
+      ...input,
+      classroomId: classroom.id,
+      createdByUserId: authUser.userId,
+    });
+    if (res.ok) await get().refreshWeeklyQuests();
+    return res;
+  },
+
+  deleteWeeklyQuest: async (questId) => {
+    const ok = await deleteCloudWeeklyQuest(questId);
+    if (ok) set((s) => ({ weeklyQuests: s.weeklyQuests.filter((q) => q.id !== questId) }));
+    return ok;
   },
 }));

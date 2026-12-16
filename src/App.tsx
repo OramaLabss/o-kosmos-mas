@@ -12,6 +12,7 @@ import { MythCrest, ParentGateModal } from './components/ui/MythPrimitives';
 import { MythToastContainer } from './components/ui/MythToast';
 import type { AccountRole } from './core/types';
 import { AuthCallbackScreen } from './features/auth/AuthCallbackScreen';
+import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { WelcomeAuthScreen } from './features/auth/WelcomeAuthScreen';
 import { ChildHomeScreen } from './features/child-hub/ChildHomeScreen';
 import { MiniGamesScreen } from './features/child-hub/MiniGamesScreen';
@@ -70,7 +71,6 @@ function OpenWorldLoadingFallback() {
 function ProtectedParentRoute() {
   const navigate = useNavigate();
   const parentGateUnlocked = usePlatformStore((s) => s.parentGateUnlocked);
-  const expectedPin = usePlatformStore((s) => s.family.parentPin);
   const unlockParentGate = usePlatformStore((s) => s.unlockParentGate);
 
   if (parentGateUnlocked) {
@@ -81,7 +81,6 @@ function ProtectedParentRoute() {
     <div className="h-dvh w-full bg-aegean-mist">
       <ParentGateModal
         open
-        expectedPin={expectedPin}
         title="Parent Corner Gate"
         onSuccess={() => unlockParentGate()}
         onClose={() => navigate('/profiles', { replace: true })}
@@ -211,8 +210,10 @@ function AnimatedRoutes() {
   const isImmediatePublicRoute =
     location.pathname === '/preview/story' ||
     location.pathname === '/auth/callback' ||
+    location.pathname === '/auth/reset' ||
     displayLocation.pathname === '/preview/story' ||
-    displayLocation.pathname === '/auth/callback';
+    displayLocation.pathname === '/auth/callback' ||
+    displayLocation.pathname === '/auth/reset';
 
   if (!authInitialized && !isImmediatePublicRoute) {
     return <CycladicLoadingScreen />;
@@ -237,6 +238,7 @@ function AnimatedRoutes() {
           />
           <Route path="/invite/:code" element={<InviteRouteGuard />} />
           <Route path="/auth/callback" element={<AuthCallbackScreen />} />
+          <Route path="/auth/reset" element={<ResetPasswordScreen />} />
           <Route path="/preview/story" element={<StoryTimeScreen guestPreview />} />
 
           {/* Parent-only Routes */}

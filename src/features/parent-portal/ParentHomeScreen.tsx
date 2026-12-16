@@ -6,8 +6,11 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Compass,
   Home,
+  KeyRound,
   Link2,
+  Lock,
   LogOut,
   Moon,
   Plus,
@@ -104,6 +107,8 @@ export function ParentHomeScreen() {
   const children = usePlatformStore((s) => s.children);
   const activeChildId = usePlatformStore((s) => s.activeChildId);
   const classroom = usePlatformStore((s) => s.classroom);
+  const weeklyQuests = usePlatformStore((s) => s.weeklyQuests);
+  const parentPinSet = usePlatformStore((s) => s.parentPinSet);
   const hasLinkedSchool = Boolean(classroom && children.some((c) => Boolean(c.classroomId)));
   const pendingInviteCode = usePlatformStore((s) => s.pendingInviteCode);
   const laurelEvents = usePlatformStore((s) => s.laurelEvents);
@@ -113,6 +118,7 @@ export function ParentHomeScreen() {
   const linkChildToClassCode = usePlatformStore((s) => s.linkChildToClassCode);
   const unlinkChildFromClass = usePlatformStore((s) => s.unlinkChildFromClass);
   const updateFamilySettings = usePlatformStore((s) => s.updateFamilySettings);
+  const setParentPin = usePlatformStore((s) => s.setParentPin);
   const lockParentGate = usePlatformStore((s) => s.lockParentGate);
   const signOutAndReset = usePlatformStore((s) => s.signOutAndReset);
 
@@ -160,6 +166,12 @@ export function ParentHomeScreen() {
 
   // Class Story filter
   const [storyFilter, setStoryFilter] = useState<'all' | 'posts' | 'laurels'>('all');
+
+  // Parent Gate PIN form state
+  const [currentPinInput, setCurrentPinInput] = useState('');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [confirmPinInput, setConfirmPinInput] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
 
   const nextScheduled = useMemo(
     () => (classroom ? getNextScheduledRelease(classroom.releases) : null),
@@ -305,6 +317,64 @@ export function ParentHomeScreen() {
       subMessage: 'All earned stars and Laurel Points are kept safe.',
       tone: 'cobalt',
     });
+  };
+
+  const handleSaveParentPinSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (savingPin) return;
+
+    if (parentPinSet === true && !/^\d{4}$/.test(currentPinInput)) {
+      showToast({
+        message: 'Current PIN required',
+        subMessage: 'Enter your current 4-digit Parent Gate PIN.',
+        tone: 'danger',
+      });
+      return;
+    }
+
+    if (!/^\d{4}$/.test(newPinInput)) {
+      showToast({
+        message: '4-digit PIN required',
+        subMessage: 'Your new Parent Gate PIN must be exactly 4 digits.',
+        tone: 'danger',
+      });
+      return;
+    }
+
+    if (newPinInput !== confirmPinInput) {
+      showToast({
+        message: 'PINs do not match',
+        subMessage: 'Please enter the same 4-digit PIN in both fields.',
+        tone: 'danger',
+      });
+      return;
+    }
+
+    setSavingPin(true);
+    try {
+      const res = await setParentPin(
+        newPinInput,
+        parentPinSet ? currentPinInput : undefined,
+      );
+      if (!res.ok) {
+        showToast({
+          message: 'Could not update Parent Gate PIN',
+          subMessage: res.error ?? 'Please check your current PIN and try again.',
+          tone: 'danger',
+        });
+        return;
+      }
+      setCurrentPinInput('');
+      setNewPinInput('');
+      setConfirmPinInput('');
+      showToast({
+        message: 'Parent Gate PIN saved!',
+        subMessage: 'Your 4-digit Parent Hub lock is active and stored securely.',
+        tone: 'olive',
+      });
+    } finally {
+      setSavingPin(false);
+    }
   };
 
   const navItems: {
@@ -463,6 +533,75 @@ export function ParentHomeScreen() {
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' ? (
             <div className="flex flex-col gap-6">
+              {hasLinkedSchool && weeklyQuests.length > 0 ? (
+                <section aria-labelledby="parent-weekly-quest-heading">
+                  <MythCard
+                    interactive={false}
+                    className="border-olympus-gold-border bg-olympus-cream p-5 sm:p-6"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-olympus-gold-border bg-olympus-gold text-aegean-navy">
+                          <Compass className="h-5 w-5" strokeWidth={2.5} />
+                        </span>
+                        <div>
+                          <h2
+                            id="parent-weekly-quest-heading"
+                            className="text-[18px] sm:text-[20px] font-black text-aegean-navy"
+                          >
+                            This Week&apos;s Class Quest • Αποστολή Εβδομάδας
+                          </h2>
+                          <p className="text-xs font-bold text-aegean-navy-muted">
+                            Pinned by {classroom?.teacherDisplayName ?? 'your teacher'} for{' '}
+                            {classroom?.className ?? 'class'}
+                          </p>
+                        </div>
+                      </div>
+                      <MythBadge tone="gold" className="tabular-nums">
+                        {weeklyQuests.length} Active {weeklyQuests.length === 1 ? 'Quest' : 'Quests'}
+                      </MythBadge>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {weeklyQuests.map((quest) => {
+                        const typeLabel =
+                          quest.questType === 'story'
+                            ? "Aesop's Fable"
+                            : quest.questType === 'mini_game'
+                              ? 'Greek Mini-Game'
+                              : 'Odyssey Island';
+                        return (
+                          <div
+                            key={quest.id}
+                            className="flex flex-col justify-between gap-2 rounded-2xl border-2 border-olympus-gold-border/70 bg-cycladic-white p-4"
+                          >
+                            <div>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <MythBadge tone="cobalt">{typeLabel}</MythBadge>
+                                <span className="text-xs font-extrabold text-aegean-navy-muted tabular-nums">
+                                  Due {quest.endsOn}
+                                </span>
+                              </div>
+                              <p className="mt-2 text-[16px] font-black text-aegean-navy">
+                                {quest.titleEn}{' '}
+                                <span className="text-sm font-extrabold text-aegean-cobalt">
+                                  • {quest.titleEl}
+                                </span>
+                              </p>
+                              {quest.teacherNote ? (
+                                <p className="mt-1 text-xs font-bold text-aegean-navy-muted">
+                                  Teacher note: “{quest.teacherNote}”
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </MythCard>
+                </section>
+              ) : null}
+
               <section aria-labelledby="children-heading">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 id="children-heading" className="text-[19px] sm:text-[21px] font-black text-aegean-navy">
@@ -1421,6 +1560,113 @@ export function ParentHomeScreen() {
                     ))}
                   </div>
                 </div>
+              </MythCard>
+
+              <MythCard interactive={false} className="flex flex-col gap-5 p-5 sm:p-6 lg:col-span-2">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-[20px] font-black text-aegean-navy flex items-center gap-2">
+                      <KeyRound className="h-5 w-5 text-aegean-cobalt" />
+                      Parent Gate PIN • Κωδικός Γονέα
+                    </h2>
+                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                      Protect Parent Hub controls and school settings with a 4-digit numeric PIN.
+                    </p>
+                  </div>
+                  <MythBadge tone={parentPinSet ? 'olive' : 'gold'}>
+                    <Lock className="h-3.5 w-3.5" />
+                    {parentPinSet ? 'PIN Active ✓' : 'Not Set Yet'}
+                  </MythBadge>
+                </div>
+
+                <form
+                  onSubmit={(e) => void handleSaveParentPinSubmit(e)}
+                  className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:items-end"
+                >
+                  {parentPinSet === true ? (
+                    <div>
+                      <label
+                        htmlFor="parent-current-pin"
+                        className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                      >
+                        Current 4-Digit PIN
+                      </label>
+                      <input
+                        id="parent-current-pin"
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        required
+                        value={currentPinInput}
+                        onChange={(e) =>
+                          setCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                        }
+                        placeholder="••••"
+                        className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-base font-black tracking-[0.25em] text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                      />
+                    </div>
+                  ) : null}
+
+                  <div>
+                    <label
+                      htmlFor="parent-new-pin"
+                      className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                    >
+                      New 4-Digit PIN
+                    </label>
+                    <input
+                      id="parent-new-pin"
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      required
+                      value={newPinInput}
+                      onChange={(e) =>
+                        setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                      }
+                      placeholder="••••"
+                      className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-base font-black tracking-[0.25em] text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="parent-confirm-pin"
+                      className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                    >
+                      Confirm New 4-Digit PIN
+                    </label>
+                    <input
+                      id="parent-confirm-pin"
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      required
+                      value={confirmPinInput}
+                      onChange={(e) =>
+                        setConfirmPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                      }
+                      placeholder="••••"
+                      className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-base font-black tracking-[0.25em] text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3 flex justify-end">
+                    <MythButton
+                      type="submit"
+                      variant="cobalt"
+                      size="portal"
+                      disabled={savingPin}
+                      icon={<Lock className="h-4 w-4" />}
+                    >
+                      {savingPin
+                        ? 'Saving PIN...'
+                        : parentPinSet
+                          ? 'Update Parent PIN'
+                          : 'Set Parent PIN'}
+                    </MythButton>
+                  </div>
+                </form>
               </MythCard>
 
               <div className="lg:col-span-2">

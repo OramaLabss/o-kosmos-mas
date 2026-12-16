@@ -59,7 +59,6 @@ export function ProfileSwitchScreen() {
   const children = usePlatformStore((s) => s.children);
   const classroom = usePlatformStore((s) => s.classroom);
   const hasLinkedSchool = Boolean(classroom && children.some((c) => Boolean(c.classroomId)));
-  const family = usePlatformStore((s) => s.family);
   const pendingInviteCode = usePlatformStore((s) => s.pendingInviteCode);
   const selectChild = usePlatformStore((s) => s.selectChild);
   const addChild = usePlatformStore((s) => s.addChild);
@@ -543,7 +542,6 @@ export function ProfileSwitchScreen() {
 
       <ParentGateModal
         open={gateTarget !== null}
-        expectedPin={family.parentPin}
         title={gateTarget === 'add-child' ? 'Add Child • Parent Gate' : 'Parent Corner Gate'}
         onSuccess={handleGateSuccess}
         onClose={() => setGateTarget(null)}

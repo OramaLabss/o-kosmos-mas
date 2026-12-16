@@ -3,6 +3,7 @@ import { Lock, Volume2, X } from 'lucide-react';
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../../core/greekAudioCatalog';
 import type { GreekWearable, MythicCompanion } from '../../core/types';
 import { playGreekAudio, playTactileSfx } from '../../services/mythAudio';
+import { usePlatformStore } from '../../store/usePlatformStore';
 
 export type MythButtonVariant = 'cobalt' | 'gold' | 'olive' | 'white' | 'navy' | 'night' | 'danger';
 export type MythButtonSize = 'kid' | 'portal' | 'sm';
@@ -506,40 +507,131 @@ export function MythModal({
 
 export function ParentGateModal({
   open,
-  expectedPin,
+  expectedPin: _expectedPin,
   title = 'Parent Corner Gate',
   onSuccess,
   onClose,
 }: {
   open: boolean;
-  expectedPin: string;
+  expectedPin?: string;
   title?: string;
   onSuccess: () => void;
   onClose: () => void;
 }) {
+  const parentPinSet = usePlatformStore((s) => s.parentPinSet);
+  const verifyParentPin = usePlatformStore((s) => s.verifyParentPin);
+  const setParentPin = usePlatformStore((s) => s.setParentPin);
+  const refreshParentPinStatus = usePlatformStore((s) => s.refreshParentPinStatus);
+
   const [pin, setPin] = useState('');
+  const [firstPin, setFirstPin] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const isSetupMode = parentPinSet === false;
+
+  useEffect(() => {
+    if (open) {
+      if (parentPinSet === null) {
+        void refreshParentPinStatus();
+      }
+    } else {
+      setPin('');
+      setFirstPin(null);
+      setError(null);
+      setBusy(false);
+    }
+  }, [open, parentPinSet, refreshParentPinStatus]);
+
+  const resetState = () => {
+    setPin('');
+    setFirstPin(null);
+    setError(null);
+    setBusy(false);
+  };
 
   const handleClose = () => {
-    setPin('');
-    setError(null);
+    resetState();
     onClose();
   };
 
-  const handleDigit = (digit: string) => {
+  const handleDigit = async (digit: string) => {
+    if (busy || pin.length >= 4) return;
     setError(null);
     const next = (pin + digit).slice(0, 4);
     setPin(next);
-    if (next.length === 4) {
-      if (next === expectedPin) {
+    if (next.length < 4) return;
+
+    if (isSetupMode) {
+      if (firstPin === null) {
+        setFirstPin(next);
         setPin('');
+        return;
+      }
+      if (next !== firstPin) {
+        setError("PINs didn't match. Please try again.");
+        setFirstPin(null);
+        setPin('');
+        return;
+      }
+      setBusy(true);
+      try {
+        const res = await setParentPin(next);
+        if (res.ok) {
+          resetState();
+          onSuccess();
+        } else {
+          setError(res.error || 'Could not save Parent PIN. Please try again.');
+          setFirstPin(null);
+          setPin('');
+        }
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await verifyParentPin(next);
+      if (res.ok) {
+        resetState();
         onSuccess();
       } else {
-        setError(`Incorrect PIN (Demo PIN: ${expectedPin})`);
+        const baseError = res.error || 'Incorrect PIN. Please try again.';
+        const showAttempts =
+          typeof res.attemptsRemaining === 'number' &&
+          res.attemptsRemaining > 0 &&
+          !baseError.toLowerCase().includes('attempt');
+        setError(
+          showAttempts
+            ? `${baseError} (${res.attemptsRemaining} ${res.attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining)`
+            : baseError,
+        );
         setPin('');
       }
+    } finally {
+      setBusy(false);
     }
   };
+
+  const handleClear = () => {
+    if (busy) return;
+    setPin('');
+    setError(null);
+  };
+
+  const handleBackspace = () => {
+    if (busy) return;
+    setError(null);
+    setPin((prev) => prev.slice(0, -1));
+  };
+
+  const subtitle = isSetupMode
+    ? firstPin === null
+      ? 'Create Your 4-Digit Parent PIN • Δημιούργησε PIN'
+      : 'Confirm Your 4-Digit PIN'
+    : 'Enter your 4-digit Parent PIN to continue.';
 
   return (
     <MythModal open={open} onClose={handleClose} ariaLabelledBy="parent-gate-title" maxWidthClass="max-w-sm">
@@ -565,10 +657,7 @@ export function ParentGateModal({
         </button>
       </div>
 
-      <p className="mt-3 text-sm font-bold text-aegean-navy-muted">
-        Enter your 4-digit Parent PIN to continue.{' '}
-        <span className="text-aegean-cobalt">(Demo PIN: {expectedPin})</span>
-      </p>
+      <p className="mt-3 text-sm font-bold text-aegean-navy-muted">{subtitle}</p>
 
       <div className="mt-4 flex justify-center gap-3" aria-label={`Entered ${pin.length} of 4 digits`}>
         {[0, 1, 2, 3].map((idx) => (
@@ -590,30 +679,25 @@ export function ParentGateModal({
           <p role="alert" className="text-sm font-extrabold text-danger">
             {error}
           </p>
+        ) : busy ? (
+          <p className="text-sm font-bold text-aegean-navy-muted">Checking PIN...</p>
         ) : null}
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-3">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-          <MythButton key={d} variant="white" size="portal" onClick={() => handleDigit(d)}>
+          <MythButton key={d} variant="white" size="portal" disabled={busy} onClick={() => void handleDigit(d)}>
             {d}
           </MythButton>
         ))}
-        <MythButton variant="white" size="portal" onClick={() => setPin('')}>
+        <MythButton variant="white" size="portal" disabled={busy} onClick={handleClear}>
           Clear
         </MythButton>
-        <MythButton variant="white" size="portal" onClick={() => handleDigit('0')}>
+        <MythButton variant="white" size="portal" disabled={busy} onClick={() => void handleDigit('0')}>
           0
         </MythButton>
-        <MythButton
-          variant="gold"
-          size="portal"
-          onClick={() => {
-            setPin('');
-            onSuccess();
-          }}
-        >
-          Demo
+        <MythButton variant="white" size="portal" disabled={busy} aria-label="Backspace" onClick={handleBackspace}>
+          ⌫
         </MythButton>
       </div>
     </MythModal>

@@ -8,7 +8,9 @@ import {
   Building2,
   Calendar,
   Check,
+  Compass,
   Copy,
+  Download,
   GraduationCap,
   ImagePlus,
   KeyRound,
@@ -19,10 +21,14 @@ import {
   MessageSquarePlus,
   Pencil,
   Plus,
+  Printer,
   QrCode,
   RefreshCw,
+  RotateCcw,
   Send,
   Share2,
+  ShieldCheck,
+  ShieldOff,
   Sparkles,
   Star,
   Trash2,
@@ -33,6 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
+import { PrintableInviteSheetModal } from '../../components/ui/PrintableInviteSheetModal';
 import {
   SchoolBrandPill,
   SchoolCoBrandBanner,
@@ -53,7 +60,21 @@ import {
 } from '../../components/ui/MythPrimitives';
 import type { GreekAudioId } from '../../core/greekAudioCatalog';
 import { CURRICULUM_LEVELS } from '../../core/levelRelease';
-import type { ClassroomStudentSummary, LaurelSkill } from '../../core/types';
+import {
+  buildTermProgressCsv,
+  downloadTermProgressCsv,
+  openPrintableTermReport,
+} from '../../core/termReportExport';
+import type {
+  ClassroomStudentSummary,
+  LaurelSkill,
+  SchoolStaffMember,
+  WeeklyQuestType,
+} from '../../core/types';
+import {
+  fetchSchoolStaff,
+  updateSchoolMemberStatus,
+} from '../../services/accountServices';
 import { playTactileSfx } from '../../services/mythAudio';
 import {
   fetchClassroomAnalytics,
@@ -62,10 +83,36 @@ import {
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
 
-type TeacherTab = 'releases' | 'class' | 'story' | 'codes' | 'curriculum';
+type TeacherTab = 'releases' | 'class' | 'quests' | 'story' | 'codes' | 'staff' | 'curriculum';
 type TermFilter = 1 | 2 | 3 | 'all';
 
-const VALID_TABS: TeacherTab[] = ['releases', 'class', 'story', 'codes', 'curriculum'];
+const VALID_TABS: TeacherTab[] = [
+  'releases',
+  'class',
+  'quests',
+  'story',
+  'codes',
+  'staff',
+  'curriculum',
+];
+
+const MINI_GAME_QUEST_OPTIONS: {
+  id: string;
+  titleEl: string;
+  titleEn: string;
+}[] = [
+  { id: 'listen_match', titleEl: 'Ακούω & Βρίσκω', titleEn: 'Listen & Match' },
+  { id: 'letter_builder', titleEl: 'Φτιάξε τη Λέξη', titleEn: 'Letter Builder' },
+  { id: 'agora_memory', titleEl: 'Μνήμη της Αγοράς', titleEn: 'Agora Memory' },
+];
+
+function getIsoDateOffset(daysFromToday = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromToday);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
 const ALLOWED_SCHOOL_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAX_SCHOOL_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -159,6 +206,8 @@ export function TeacherPortalScreen() {
   const children = usePlatformStore((s) => s.children);
   const classStoryPosts = usePlatformStore((s) => s.classStoryPosts);
   const laurelEvents = usePlatformStore((s) => s.laurelEvents);
+  const weeklyQuests = usePlatformStore((s) => s.weeklyQuests);
+  const cloudFables = usePlatformStore((s) => s.cloudFables);
 
   const createSchool = usePlatformStore((s) => s.createSchool);
   const updateSchoolBranding = usePlatformStore((s) => s.updateSchoolBranding);
@@ -166,6 +215,8 @@ export function TeacherPortalScreen() {
   const createTeacherClassroom = usePlatformStore((s) => s.createTeacherClassroom);
   const selectClassroom = usePlatformStore((s) => s.selectClassroom);
   const createParentInvite = usePlatformStore((s) => s.createParentInvite);
+  const createWeeklyQuest = usePlatformStore((s) => s.createWeeklyQuest);
+  const deleteWeeklyQuest = usePlatformStore((s) => s.deleteWeeklyQuest);
   const signOutAndReset = usePlatformStore((s) => s.signOutAndReset);
   const setClassReleaseStatus = usePlatformStore((s) => s.setClassReleaseStatus);
   const awardLaurelPoints = usePlatformStore((s) => s.awardLaurelPoints);
@@ -278,6 +329,29 @@ export function TeacherPortalScreen() {
   const [showStoryModal, setShowStoryModal] = useState(false);
   const [storyDraft, setStoryDraft] = useState('');
 
+  // Printable QR Flyer modal target
+  const [qrFlyerTarget, setQrFlyerTarget] = useState<{
+    inviteCode: string;
+    inviteUrl: string;
+    childHintName?: string | null;
+  } | null>(null);
+
+  // Weekly Quests form state
+  const [questType, setQuestType] = useState<WeeklyQuestType>('story');
+  const [questTargetId, setQuestTargetId] = useState<string>(
+    () => cloudFables[0]?.id ?? 'tortoise-and-hare',
+  );
+  const [questNote, setQuestNote] = useState('');
+  const [questEndsOn, setQuestEndsOn] = useState(() => getIsoDateOffset(6));
+  const [savingQuest, setSavingQuest] = useState(false);
+  const [deletingQuestId, setDeletingQuestId] = useState<string | null>(null);
+
+  // School Staff management state
+  const [staffMembers, setStaffMembers] = useState<SchoolStaffMember[]>([]);
+  const [loadingStaff, setLoadingStaff] = useState(false);
+  const [staffError, setStaffError] = useState<string | null>(null);
+  const [updatingStaffUserId, setUpdatingStaffUserId] = useState<string | null>(null);
+
   useEffect(() => {
     if (classroom) {
       setSelectedTerm(classroom.activeTerm);
@@ -289,6 +363,73 @@ export function TeacherPortalScreen() {
 
   const activeClassroomId = classroom?.id ?? null;
   const activeStudents = useMemo(() => classroom?.students ?? [], [classroom]);
+  const activeSchoolId = school?.id ?? null;
+
+  const loadStaff = useCallback(
+    async (showFeedback = false) => {
+      if (!activeSchoolId) return;
+      setLoadingStaff(true);
+      setStaffError(null);
+      try {
+        const res = await fetchSchoolStaff(activeSchoolId);
+        if (!res.ok) {
+          setStaffError(res.error ?? 'Could not load school staff.');
+          return;
+        }
+        setStaffMembers(res.staff);
+        if (showFeedback) {
+          showToast({
+            message: 'School staff refreshed',
+            subMessage: `${res.staff.length} ${res.staff.length === 1 ? 'member' : 'members'} loaded.`,
+            tone: 'olive',
+          });
+        }
+      } finally {
+        setLoadingStaff(false);
+      }
+    },
+    [activeSchoolId],
+  );
+
+  useEffect(() => {
+    if (activeTab === 'staff' && activeSchoolId) {
+      void loadStaff(false);
+    }
+  }, [activeTab, activeSchoolId, loadStaff]);
+
+  const questTargetOptions = useMemo(() => {
+    if (questType === 'story') {
+      return cloudFables.map((f) => ({
+        id: f.id,
+        titleEl: f.titleEl,
+        titleEn: f.title,
+        label: `${f.title} • ${f.titleEl}`,
+      }));
+    }
+    if (questType === 'mini_game') {
+      return MINI_GAME_QUEST_OPTIONS.map((g) => ({
+        id: g.id,
+        titleEl: g.titleEl,
+        titleEn: g.titleEn,
+        label: `${g.titleEn} • ${g.titleEl}`,
+      }));
+    }
+    return CURRICULUM_LEVELS.map((lvl) => ({
+      id: lvl.id,
+      titleEl: lvl.titleEl,
+      titleEn: lvl.title,
+      label: `Level ${lvl.levelIndex}: ${lvl.title} • ${lvl.titleEl}`,
+    }));
+  }, [questType, cloudFables]);
+
+  useEffect(() => {
+    if (
+      questTargetOptions.length > 0 &&
+      !questTargetOptions.some((opt) => opt.id === questTargetId)
+    ) {
+      setQuestTargetId(questTargetOptions[0].id);
+    }
+  }, [questTargetOptions, questTargetId]);
 
   const loadAnalytics = useCallback(
     async (showFeedback = false) => {
@@ -1235,6 +1376,131 @@ export function TeacherPortalScreen() {
     setShowStoryModal(false);
   };
 
+  const handleCreateQuestSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (savingQuest) return;
+    const selected =
+      questTargetOptions.find((opt) => opt.id === questTargetId) ?? questTargetOptions[0];
+    if (!selected) return;
+
+    setSavingQuest(true);
+    try {
+      const res = await createWeeklyQuest({
+        questType,
+        targetId: selected.id,
+        titleEl: selected.titleEl,
+        titleEn: selected.titleEn,
+        teacherNote: questNote.trim() || undefined,
+        startsOn: getIsoDateOffset(0),
+        endsOn: questEndsOn || getIsoDateOffset(6),
+      });
+      if (!res.ok) {
+        showToast({
+          message: 'Could not pin Weekly Quest',
+          subMessage: res.error ?? 'Please try again.',
+          tone: 'danger',
+        });
+        return;
+      }
+      setQuestNote('');
+      showToast({
+        message: 'Weekly Quest pinned!',
+        subMessage: `${selected.titleEn} (${selected.titleEl}) is live for ${classroom.className}.`,
+        tone: 'olive',
+      });
+    } finally {
+      setSavingQuest(false);
+    }
+  };
+
+  const handleDeleteQuest = async (questId: string) => {
+    if (deletingQuestId) return;
+    setDeletingQuestId(questId);
+    try {
+      const ok = await deleteWeeklyQuest(questId);
+      if (ok) {
+        showToast({
+          message: 'Weekly Quest removed',
+          subMessage: 'Students and parents will no longer see this quest.',
+          tone: 'cobalt',
+        });
+      } else {
+        showToast({
+          message: 'Could not remove quest',
+          subMessage: 'Please try again.',
+          tone: 'danger',
+        });
+      }
+    } finally {
+      setDeletingQuestId(null);
+    }
+  };
+
+  const handleToggleStaffStatus = async (member: SchoolStaffMember) => {
+    if (updatingStaffUserId || member.isSelf) return;
+    const nextStatus = member.status === 'active' ? 'revoked' : 'active';
+    setUpdatingStaffUserId(member.userId);
+    try {
+      const res = await updateSchoolMemberStatus(school.id, member.userId, nextStatus);
+      if (!res.ok) {
+        showToast({
+          message: 'Could not update staff access',
+          subMessage: res.error ?? 'Please try again.',
+          tone: 'danger',
+        });
+        return;
+      }
+      showToast({
+        message:
+          nextStatus === 'revoked'
+            ? `Revoked access for ${member.displayName}`
+            : `Restored access for ${member.displayName}`,
+        subMessage:
+          nextStatus === 'revoked'
+            ? 'They can no longer access school classrooms.'
+            : 'They can now access school classrooms again.',
+        tone: nextStatus === 'revoked' ? 'gold' : 'olive',
+      });
+      await loadStaff(false);
+    } finally {
+      setUpdatingStaffUserId(null);
+    }
+  };
+
+  const handleExportCsv = () => {
+    if (!analytics) return;
+    const csv = buildTermProgressCsv({
+      schoolName: school.name,
+      className: classroom.className,
+      teacherDisplayName: classroom.teacherDisplayName,
+      activeTerm: classroom.activeTerm,
+      students: analytics.students,
+    });
+    const safeSlug = classroom.className
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const filename = `${safeSlug || 'classroom'}-term-${classroom.activeTerm}-progress.csv`;
+    downloadTermProgressCsv(filename, csv);
+    showToast({
+      message: 'Term Progress CSV exported!',
+      subMessage: filename,
+      tone: 'olive',
+    });
+  };
+
+  const handlePrintTermReport = () => {
+    if (!analytics) return;
+    openPrintableTermReport({
+      schoolName: school.name,
+      schoolLogoUrl: school.logoUrl,
+      className: classroom.className,
+      teacherDisplayName: classroom.teacherDisplayName,
+      activeTerm: classroom.activeTerm,
+      analytics,
+    });
+  };
+
   const navItems: {
     id: TeacherTab;
     label: string;
@@ -1250,6 +1516,13 @@ export function TeacherPortalScreen() {
       icon: Users,
     },
     {
+      id: 'quests',
+      label: 'Weekly Quests',
+      mobileLabel: 'Quests',
+      icon: Compass,
+      badge: weeklyQuests.length,
+    },
+    {
       id: 'story',
       label: 'Class Story',
       mobileLabel: 'Story',
@@ -1257,6 +1530,7 @@ export function TeacherPortalScreen() {
       badge: classStoryPosts.length,
     },
     { id: 'codes', label: 'Parent Codes', mobileLabel: 'Codes', icon: QrCode },
+    { id: 'staff', label: 'School Staff', mobileLabel: 'Staff', icon: ShieldCheck },
     { id: 'curriculum', label: 'Curriculum', mobileLabel: 'Units', icon: GraduationCap },
   ];
 
@@ -1778,6 +2052,24 @@ export function TeacherPortalScreen() {
                     <MythButton
                       variant="white"
                       size="sm"
+                      disabled={!analytics || loadingAnalytics}
+                      icon={<Download className="h-3.5 w-3.5" />}
+                      onClick={handleExportCsv}
+                    >
+                      Export CSV
+                    </MythButton>
+                    <MythButton
+                      variant="gold"
+                      size="sm"
+                      disabled={!analytics || loadingAnalytics}
+                      icon={<Printer className="h-3.5 w-3.5" />}
+                      onClick={handlePrintTermReport}
+                    >
+                      Print Report
+                    </MythButton>
+                    <MythButton
+                      variant="white"
+                      size="sm"
                       disabled={loadingAnalytics}
                       icon={
                         <RefreshCw
@@ -1950,6 +2242,188 @@ export function TeacherPortalScreen() {
             </div>
           ) : null}
 
+          {/* WEEKLY QUESTS TAB */}
+          {activeTab === 'quests' ? (
+            <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-5">
+                <MythCard interactive={false} className="p-5 sm:p-6">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-olympus-gold-border bg-olympus-gold text-aegean-navy">
+                      <Compass className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h2 className="text-[20px] font-black text-aegean-navy">
+                        This Week&apos;s Quest • Αποστολή Εβδομάδας
+                      </h2>
+                      <p className="mt-0.5 text-sm font-bold text-aegean-navy-muted">
+                        Pin a featured Aesop&apos;s Fable, Greek Mini-Game, or Odyssey Island to Kid Home and Parent Hub.
+                      </p>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => void handleCreateQuestSubmit(e)}
+                    className="mt-4 flex flex-col gap-3.5"
+                  >
+                    <div>
+                      <label
+                        htmlFor="quest-type-select"
+                        className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                      >
+                        Quest Type
+                      </label>
+                      <select
+                        id="quest-type-select"
+                        value={questType}
+                        onChange={(e) => setQuestType(e.target.value as WeeklyQuestType)}
+                        className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                      >
+                        <option value="story">Aesop&apos;s Fable (Παραμύθι Αισώπου)</option>
+                        <option value="mini_game">Greek Mini-Game (Μικρό Παιχνίδι)</option>
+                        <option value="odyssey_level">Odyssey Island (Νησί Οδύσσειας)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="quest-target-select"
+                        className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                      >
+                        Select Activity
+                      </label>
+                      <select
+                        id="quest-target-select"
+                        value={questTargetId}
+                        onChange={(e) => setQuestTargetId(e.target.value)}
+                        className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                      >
+                        {questTargetOptions.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="quest-teacher-note"
+                        className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                      >
+                        Teacher Note (Optional)
+                      </label>
+                      <input
+                        id="quest-teacher-note"
+                        type="text"
+                        value={questNote}
+                        onChange={(e) => setQuestNote(e.target.value)}
+                        placeholder="e.g. Read together before bedtime!"
+                        className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="quest-end-date"
+                        className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                      >
+                        End Date
+                      </label>
+                      <input
+                        id="quest-end-date"
+                        type="date"
+                        required
+                        value={questEndsOn}
+                        onChange={(e) => setQuestEndsOn(e.target.value)}
+                        className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-sm font-extrabold text-aegean-navy tabular-nums focus:border-aegean-cobalt focus:outline-none"
+                      />
+                    </div>
+
+                    <MythButton
+                      type="submit"
+                      variant="gold"
+                      size="portal"
+                      disabled={savingQuest}
+                      icon={<Sparkles className="h-4 w-4" />}
+                      className="mt-1 w-full"
+                    >
+                      {savingQuest ? 'Pinning Quest...' : 'Pin Weekly Quest'}
+                    </MythButton>
+                  </form>
+                </MythCard>
+              </div>
+
+              <div className="flex flex-col gap-3.5 lg:col-span-7">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[20px] font-black text-aegean-navy">
+                    Active Weekly Quests ({weeklyQuests.length})
+                  </h2>
+                  <MythBadge tone="gold" className="tabular-nums">
+                    {classroom.className}
+                  </MythBadge>
+                </div>
+
+                {weeklyQuests.length === 0 ? (
+                  <MythCard interactive={false} className="p-6 text-center">
+                    <p className="text-base font-black text-aegean-navy">
+                      No active weekly quests pinned
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                      Use the form on the left to highlight this week&apos;s fable, mini-game, or Odyssey island.
+                    </p>
+                  </MythCard>
+                ) : (
+                  weeklyQuests.map((q) => {
+                    const typeLabel =
+                      q.questType === 'story'
+                        ? "Aesop's Fable"
+                        : q.questType === 'mini_game'
+                          ? 'Greek Mini-Game'
+                          : 'Odyssey Island';
+                    return (
+                      <MythCard
+                        interactive={false}
+                        key={q.id}
+                        className="flex flex-col justify-between gap-3 border-olympus-gold-border bg-olympus-cream p-5 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <MythBadge tone="cobalt">{typeLabel}</MythBadge>
+                            <span className="text-xs font-extrabold text-aegean-navy-muted tabular-nums">
+                              {q.startsOn} → {q.endsOn}
+                            </span>
+                          </div>
+                          <p className="mt-2 text-[17px] font-black text-aegean-navy">
+                            {q.titleEl}{' '}
+                            <span className="text-sm font-extrabold text-aegean-cobalt">
+                              • {q.titleEn}
+                            </span>
+                          </p>
+                          {q.teacherNote ? (
+                            <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                              “{q.teacherNote}”
+                            </p>
+                          ) : null}
+                        </div>
+
+                        <MythButton
+                          variant="white"
+                          size="sm"
+                          disabled={deletingQuestId === q.id}
+                          icon={<Trash2 className="h-3.5 w-3.5" />}
+                          onClick={() => void handleDeleteQuest(q.id)}
+                          className="shrink-0 self-start sm:self-center"
+                        >
+                          {deletingQuestId === q.id ? 'Removing...' : 'Remove'}
+                        </MythButton>
+                      </MythCard>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          ) : null}
+
           {/* CLASS STORY TAB */}
           {activeTab === 'story' ? (
             <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -2070,6 +2544,20 @@ export function TeacherPortalScreen() {
                         onClick={() => void handleCopyClassCode()}
                       >
                         {copiedCode ? `Copied ${classroom.classCode}` : `Copy ${classroom.classCode}`}
+                      </MythButton>
+                      <MythButton
+                        variant="gold"
+                        size="portal"
+                        icon={<Printer className="h-4 w-4" />}
+                        onClick={() =>
+                          setQrFlyerTarget({
+                            inviteCode: classroom.classCode,
+                            inviteUrl: shareableClassUrl,
+                            childHintName: null,
+                          })
+                        }
+                      >
+                        Print QR Flyer
                       </MythButton>
                     </div>
                   </div>
@@ -2202,7 +2690,7 @@ export function TeacherPortalScreen() {
                             </p>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-2">
+                          <div className="flex flex-wrap shrink-0 items-center gap-2">
                             <MythButton
                               variant="white"
                               size="sm"
@@ -2210,6 +2698,24 @@ export function TeacherPortalScreen() {
                               onClick={() => void handleCopyPersonalInvite(inv.id, inv.inviteCode)}
                             >
                               {isCopied ? 'Copied!' : 'Copy /invite Link'}
+                            </MythButton>
+                            <MythButton
+                              variant="gold"
+                              size="sm"
+                              icon={<Printer className="h-3.5 w-3.5" />}
+                              onClick={() => {
+                                const inviteUrl =
+                                  typeof window !== 'undefined'
+                                    ? `${window.location.origin}/invite/${inv.inviteCode}`
+                                    : `/invite/${inv.inviteCode}`;
+                                setQrFlyerTarget({
+                                  inviteCode: inv.inviteCode,
+                                  inviteUrl,
+                                  childHintName: inv.childHintName ?? null,
+                                });
+                              }}
+                            >
+                              Print QR Flyer
                             </MythButton>
                           </div>
                         </div>
@@ -2265,6 +2771,137 @@ export function TeacherPortalScreen() {
               </MythCard>
 
               <CloudAccountGdprPanel role="teacher" />
+            </section>
+          ) : null}
+
+          {/* SCHOOL STAFF TAB */}
+          {activeTab === 'staff' ? (
+            <section className="flex flex-col gap-6">
+              <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                <div>
+                  <h2 className="text-[20px] font-black text-aegean-navy">
+                    School Staff &amp; Colleague Invites
+                  </h2>
+                  <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                    Share your School Join Code with fellow teachers at {school.name} so they can create their own classrooms.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="inline-flex items-center gap-2.5 rounded-[16px] border-2 border-olympus-gold-border bg-olympus-cream px-3.5 py-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+                      Join Code
+                    </span>
+                    <span className="font-mono text-base font-black text-aegean-navy tabular-nums">
+                      {school.teacherJoinCode}
+                    </span>
+                    <MythButton
+                      variant="cobalt"
+                      size="sm"
+                      icon={copiedSchoolCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      onClick={() => void handleCopySchoolJoinCode()}
+                    >
+                      {copiedSchoolCode ? 'Copied!' : 'Copy'}
+                    </MythButton>
+                  </div>
+                  <MythButton
+                    variant="white"
+                    size="sm"
+                    disabled={loadingStaff}
+                    icon={
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${loadingStaff ? 'animate-spin' : ''}`}
+                      />
+                    }
+                    onClick={() => void loadStaff(true)}
+                  >
+                    Refresh
+                  </MythButton>
+                </div>
+              </MythCard>
+
+              <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-lg font-black text-aegean-navy">
+                    Educator Team ({staffMembers.length})
+                  </h3>
+                  <MythBadge tone={school.role === 'school_admin' ? 'gold' : 'cobalt'}>
+                    Your Role: {school.role === 'school_admin' ? 'School Admin' : 'Teacher'}
+                  </MythBadge>
+                </div>
+
+                {loadingStaff && staffMembers.length === 0 ? (
+                  <p className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/40 p-6 text-center text-sm font-bold text-aegean-navy-muted">
+                    Loading school staff...
+                  </p>
+                ) : staffError ? (
+                  <div className="rounded-2xl border-2 border-danger/30 bg-red-50 p-5 text-sm font-bold text-danger">
+                    {staffError}
+                  </div>
+                ) : staffMembers.length === 0 ? (
+                  <p className="rounded-2xl border-2 border-dashed border-aegean-border bg-aegean-mist/40 p-6 text-center text-sm font-bold text-aegean-navy-muted">
+                    No staff members found for {school.name}.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {staffMembers.map((member) => {
+                      const isRevoked = member.status === 'revoked';
+                      const isUpdating = updatingStaffUserId === member.userId;
+                      return (
+                        <div
+                          key={member.userId}
+                          className="flex flex-col justify-between gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist/45 p-4 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-base font-black text-aegean-navy">
+                                {member.displayName}
+                              </span>
+                              {member.isSelf ? (
+                                <MythBadge tone="cobalt">You</MythBadge>
+                              ) : null}
+                              <MythBadge tone={member.role === 'school_admin' ? 'gold' : 'cobalt'}>
+                                {member.role === 'school_admin' ? 'School Admin' : 'Teacher'}
+                              </MythBadge>
+                              <MythBadge tone={isRevoked ? 'locked' : 'olive'}>
+                                {isRevoked ? 'Revoked' : 'Active'}
+                              </MythBadge>
+                            </div>
+                            <p className="mt-1 text-xs font-bold text-aegean-navy-muted tabular-nums">
+                              {member.classCount} {member.classCount === 1 ? 'Class' : 'Classes'} •{' '}
+                              {member.studentCount}{' '}
+                              {member.studentCount === 1 ? 'Student' : 'Students'}
+                            </p>
+                          </div>
+
+                          {school.role === 'school_admin' && !member.isSelf ? (
+                            <MythButton
+                              variant={isRevoked ? 'olive' : 'danger'}
+                              size="sm"
+                              disabled={isUpdating}
+                              icon={
+                                isRevoked ? (
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ShieldOff className="h-3.5 w-3.5" />
+                                )
+                              }
+                              onClick={() => void handleToggleStaffStatus(member)}
+                              className="shrink-0 self-start sm:self-center"
+                            >
+                              {isUpdating
+                                ? 'Updating...'
+                                : isRevoked
+                                  ? 'Restore Access'
+                                  : 'Revoke Access'}
+                            </MythButton>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </MythCard>
             </section>
           ) : null}
 
@@ -2368,7 +3005,7 @@ export function TeacherPortalScreen() {
       {/* Mobile Bottom Tab Bar (< md, pinned at bottom) */}
       <nav
         aria-label="Teacher Portal mobile navigation"
-        className="shrink-0 z-30 flex items-center justify-around gap-1.5 border-t-2 border-[#2A4E7E] bg-aegean-navy px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
+        className="shrink-0 z-30 flex items-center gap-1.5 overflow-x-auto border-t-2 border-[#2A4E7E] bg-aegean-navy px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -2378,12 +3015,12 @@ export function TeacherPortalScreen() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`myth-tactile relative flex min-h-[46px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px] px-1 py-1 text-[11px] font-black ${
+              className={`myth-tactile relative flex min-h-[46px] min-w-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px] px-1.5 py-1 text-[10.5px] font-black ${
                 isActive ? 'myth-btn-gold' : 'myth-btn-navy'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" strokeWidth={2.5} />
-              <span>{item.mobileLabel}</span>
+              <span className="truncate">{item.mobileLabel}</span>
             </button>
           );
         })}
@@ -2844,6 +3481,17 @@ export function TeacherPortalScreen() {
         ) : null}
       </MythModal>
       {schoolBrandingModal}
+      <PrintableInviteSheetModal
+        open={Boolean(qrFlyerTarget)}
+        onClose={() => setQrFlyerTarget(null)}
+        schoolName={school.name}
+        schoolLogoUrl={school.logoUrl}
+        className={classroom.className}
+        teacherDisplayName={classroom.teacherDisplayName}
+        inviteCode={qrFlyerTarget?.inviteCode ?? classroom.classCode}
+        inviteUrl={qrFlyerTarget?.inviteUrl ?? shareableClassUrl}
+        childHintName={qrFlyerTarget?.childHintName ?? null}
+      />
     </div>
   );
 }
