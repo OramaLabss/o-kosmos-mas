@@ -1,6 +1,7 @@
 import { Compass, Home, Landmark } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { GreekAudioId } from '../../core/greekAudioCatalog';
+import { getPrefetchProps } from '../../core/routePrefetch';
 import { playGreekAudio } from '../../services/mythAudio';
 
 interface NavTab {
@@ -35,6 +36,7 @@ export function KidBottomNav() {
             <button
               key={tab.path}
               type="button"
+              {...getPrefetchProps(tab.path)}
               onClick={() => {
                 playGreekAudio(tab.audioId);
                 navigate(tab.path);

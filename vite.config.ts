@@ -164,6 +164,13 @@ export default defineConfig(({ mode }) => ({
   ],
   build: {
     chunkSizeWarningLimit: 850,
+    modulePreload: {
+      resolveDependencies(_filename, deps) {
+        return deps.filter(
+          (dep) => !dep.includes('three-core') && !dep.includes('r3f-vendor'),
+        );
+      },
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {

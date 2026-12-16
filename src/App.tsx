@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -8,9 +8,14 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom';
+import {
+  DelayedSuspenseFallback,
+  PageTransitionShell,
+} from './components/layout/PageTransitionShell';
 import { CookieConsentBanner } from './components/ui/CookieConsentBanner';
 import { MythCrest, ParentGateModal } from './components/ui/MythPrimitives';
 import { MythToastContainer } from './components/ui/MythToast';
+import { ROUTE_LOADERS, scheduleIdlePrefetch } from './core/routePrefetch';
 import type { AccountRole } from './core/types';
 import { AuthCallbackScreen } from './features/auth/AuthCallbackScreen';
 import { WelcomeAuthScreen } from './features/auth/WelcomeAuthScreen';
@@ -24,85 +29,24 @@ import { useCookieConsentStore } from './store/useCookieConsentStore';
 import { usePlatformStore } from './store/usePlatformStore';
 import { showToast } from './store/useToastStore';
 
-// Route-level code-split screens (loaded on demand per school tier, portal, or legal route)
-const OpenWorldVillageScreen = lazy(
-  () => import('./features/open-world/OpenWorldVillageScreen'),
-);
-const ParentHomeScreen = lazy(() =>
-  import('./features/parent-portal/ParentHomeScreen').then((m) => ({
-    default: m.ParentHomeScreen,
-  })),
-);
-const TeacherPortalScreen = lazy(() =>
-  import('./features/teacher-portal/TeacherPortalScreen').then((m) => ({
-    default: m.TeacherPortalScreen,
-  })),
-);
-const StoryTimeScreen = lazy(() =>
-  import('./features/story-time/StoryTimeScreen').then((m) => ({
-    default: m.StoryTimeScreen,
-  })),
-);
-const AlphabetHomeworkScreen = lazy(() =>
-  import('./features/alphabet/AlphabetHomeworkScreen').then((m) => ({
-    default: m.AlphabetHomeworkScreen,
-  })),
-);
-const MiddleSchoolHubScreen = lazy(() =>
-  import('./features/middle-school/MiddleSchoolHubScreen').then((m) => ({
-    default: m.MiddleSchoolHubScreen,
-  })),
-);
-const GcseHubScreen = lazy(() =>
-  import('./features/gcse/GcseHubScreen').then((m) => ({
-    default: m.GcseHubScreen,
-  })),
-);
-const ChildHomeScreen = lazy(() =>
-  import('./features/child-hub/ChildHomeScreen').then((m) => ({
-    default: m.ChildHomeScreen,
-  })),
-);
-const OdysseyMapScreen = lazy(() =>
-  import('./features/odyssey-map/OdysseyMapScreen').then((m) => ({
-    default: m.OdysseyMapScreen,
-  })),
-);
-const MiniGamesScreen = lazy(() =>
-  import('./features/child-hub/MiniGamesScreen').then((m) => ({
-    default: m.MiniGamesScreen,
-  })),
-);
-const ProfileSwitchScreen = lazy(() =>
-  import('./features/profiles/ProfileSwitchScreen').then((m) => ({
-    default: m.ProfileSwitchScreen,
-  })),
-);
-const ResetPasswordScreen = lazy(() =>
-  import('./features/auth/ResetPasswordScreen').then((m) => ({
-    default: m.ResetPasswordScreen,
-  })),
-);
-const PrivacyPolicyScreen = lazy(() =>
-  import('./features/legal/PrivacyPolicyScreen').then((m) => ({
-    default: m.PrivacyPolicyScreen,
-  })),
-);
-const TermsOfUseScreen = lazy(() =>
-  import('./features/legal/TermsOfUseScreen').then((m) => ({
-    default: m.TermsOfUseScreen,
-  })),
-);
-const CookiePolicyScreen = lazy(() =>
-  import('./features/legal/CookiePolicyScreen').then((m) => ({
-    default: m.CookiePolicyScreen,
-  })),
-);
-const SchoolPrivacySummaryScreen = lazy(() =>
-  import('./features/legal/SchoolPrivacySummaryScreen').then((m) => ({
-    default: m.SchoolPrivacySummaryScreen,
-  })),
-);
+// Route-level code-split screens wired through shared ROUTE_LOADERS so prefetchRoute()
+// warms the exact same ES module cache before navigation commits.
+const OpenWorldVillageScreen = lazy(ROUTE_LOADERS.OpenWorldVillageScreen);
+const ParentHomeScreen = lazy(ROUTE_LOADERS.ParentHomeScreen);
+const TeacherPortalScreen = lazy(ROUTE_LOADERS.TeacherPortalScreen);
+const StoryTimeScreen = lazy(ROUTE_LOADERS.StoryTimeScreen);
+const AlphabetHomeworkScreen = lazy(ROUTE_LOADERS.AlphabetHomeworkScreen);
+const MiddleSchoolHubScreen = lazy(ROUTE_LOADERS.MiddleSchoolHubScreen);
+const GcseHubScreen = lazy(ROUTE_LOADERS.GcseHubScreen);
+const ChildHomeScreen = lazy(ROUTE_LOADERS.ChildHomeScreen);
+const OdysseyMapScreen = lazy(ROUTE_LOADERS.OdysseyMapScreen);
+const MiniGamesScreen = lazy(ROUTE_LOADERS.MiniGamesScreen);
+const ProfileSwitchScreen = lazy(ROUTE_LOADERS.ProfileSwitchScreen);
+const ResetPasswordScreen = lazy(ROUTE_LOADERS.ResetPasswordScreen);
+const PrivacyPolicyScreen = lazy(ROUTE_LOADERS.PrivacyPolicyScreen);
+const TermsOfUseScreen = lazy(ROUTE_LOADERS.TermsOfUseScreen);
+const CookiePolicyScreen = lazy(ROUTE_LOADERS.CookiePolicyScreen);
+const SchoolPrivacySummaryScreen = lazy(ROUTE_LOADERS.SchoolPrivacySummaryScreen);
 
 function CycladicLoadingScreen() {
   return (
@@ -114,21 +58,6 @@ function CycladicLoadingScreen() {
           aria-hidden="true"
         />
         <p className="text-lg font-black text-aegean-navy">Μυθικό Χωριό • Loading...</p>
-      </div>
-    </div>
-  );
-}
-
-function RouteLoadingFallback() {
-  return (
-    <div className="flex h-dvh w-full flex-col items-center justify-center gap-5 bg-gradient-to-b from-aegean-sky-soft to-aegean-mist px-6 text-center">
-      <div className="myth-panel-static flex flex-col items-center gap-4 rounded-[28px] px-8 py-7">
-        <MythCrest />
-        <div
-          className="h-10 w-10 animate-spin rounded-full border-4 border-aegean-border border-t-aegean-cobalt"
-          aria-hidden="true"
-        />
-        <p className="text-lg font-black text-aegean-navy">Φόρτωση... • Loading...</p>
       </div>
     </div>
   );
@@ -270,33 +199,17 @@ function DefaultRoleRedirect() {
 }
 
 /**
- * Smooth cross-fade route wrapper: gently fades out & in between pages
- * without jarring snaps or layout flashes.
+ * Smooth GPU-composited route wrapper with delayed Suspense fallback
+ * so fast/prefetched transitions feel instant without loading-spinner flashes.
  */
 function AnimatedRoutes() {
   const location = useLocation();
   const authInitialized = usePlatformStore((s) => s.authInitialized);
   const consentChoice = useCookieConsentStore((s) => s.choice);
-  const [displayLocation, setDisplayLocation] = useState(location);
-  const [stage, setStage] = useState<'in' | 'out'>('in');
 
   useEffect(() => {
     trackAdultProductEvent('page_view', location.pathname);
   }, [location.pathname, consentChoice]);
-
-  useEffect(() => {
-    if (location.pathname !== displayLocation.pathname) {
-      setStage('out');
-      const timer = window.setTimeout(() => {
-        setDisplayLocation(location);
-        setStage('in');
-      }, 130);
-      return () => window.clearTimeout(timer);
-    }
-    if (location.search !== displayLocation.search) {
-      setDisplayLocation(location);
-    }
-  }, [location, displayLocation]);
 
   const isImmediatePublicRoute =
     location.pathname === '/preview/story' ||
@@ -305,28 +218,16 @@ function AnimatedRoutes() {
     location.pathname === '/privacy' ||
     location.pathname === '/terms' ||
     location.pathname === '/schools-privacy' ||
-    location.pathname === '/cookies' ||
-    displayLocation.pathname === '/preview/story' ||
-    displayLocation.pathname === '/auth/callback' ||
-    displayLocation.pathname === '/auth/reset' ||
-    displayLocation.pathname === '/privacy' ||
-    displayLocation.pathname === '/terms' ||
-    displayLocation.pathname === '/schools-privacy' ||
-    displayLocation.pathname === '/cookies';
+    location.pathname === '/cookies';
 
   if (!authInitialized && !isImmediatePublicRoute) {
     return <CycladicLoadingScreen />;
   }
 
   return (
-    <div
-      className={`h-dvh w-full overflow-hidden transition-opacity duration-150 ease-out ${
-        stage === 'out' ? 'opacity-0' : 'opacity-100'
-      }`}
-    >
-      <div key={displayLocation.pathname} className="myth-page-enter h-full w-full">
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <Routes location={displayLocation}>
+    <PageTransitionShell>
+      <Suspense fallback={<DelayedSuspenseFallback delayMs={180} />}>
+        <Routes>
           {/* Public Routes */}
           <Route
             path="/welcome"
@@ -482,10 +383,9 @@ function AnimatedRoutes() {
           {/* Default & Catch-all */}
           <Route path="/" element={<DefaultRoleRedirect />} />
           <Route path="*" element={<DefaultRoleRedirect />} />
-          </Routes>
-        </Suspense>
-      </div>
-    </div>
+        </Routes>
+      </Suspense>
+    </PageTransitionShell>
   );
 }
 
@@ -535,6 +435,11 @@ export function App() {
       unsubscribe?.();
     };
   }, [authUser, classroomId, refreshCloudState]);
+
+  // Quietly warm the most common next screens during browser idle time after first paint
+  useEffect(() => {
+    return scheduleIdlePrefetch(['/preview/story', '/kid', '/kid/alphabet']);
+  }, []);
 
   return (
     <BrowserRouter>
