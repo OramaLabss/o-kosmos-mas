@@ -1257,9 +1257,10 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
               <button
                 type="button"
                 onClick={handleGoToWelcome}
-                className="myth-tactile inline-flex h-9 items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2.5 text-[11px] font-black text-aegean-navy shadow-sm sm:px-3 sm:text-[12px]"
+                className="myth-tactile inline-flex h-8 items-center gap-1 rounded-full border border-olympus-gold-border bg-olympus-gold px-2 text-[11px] font-black text-aegean-navy shadow-sm sm:h-9 sm:px-3 sm:text-[12px]"
               >
-                <span>Εγγραφή • Sign Up Free</span>
+                <span className="sm:hidden">Εγγραφή</span>
+                <span className="hidden sm:inline">Εγγραφή • Sign Up</span>
               </button>
             ) : null}
             <button
@@ -1986,10 +1987,10 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
                   }
                 }}
               >
-                <span className="shrink-0 text-[11.5px] font-black uppercase tracking-wide text-olympus-gold">
+                <span className="hidden shrink-0 text-[11.5px] font-black uppercase tracking-wide text-olympus-gold sm:inline">
                   Λέξεις:
                 </span>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                   {chapterWords.map((wordId) => {
                     const discovered = discoveredSetForActiveFable.has(wordId);
                     return (
@@ -2001,7 +2002,7 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
                         <GreekWordChip
                           audioId={wordId}
                           dark
-                          className={`!px-2.5 !py-1 !text-[12.5px] ${
+                          className={`!px-2 !py-0.5 !text-[11.5px] sm:!px-2.5 sm:!py-1 sm:!text-[12.5px] ${
                             discovered ? '!border-olympus-gold/80' : ''
                           }`}
                         />
