@@ -7,8 +7,10 @@ import {
   clampWalkTargetToWalkable,
   getClimbableSurfaceHeight,
 } from '../../utils/roomPhysics';
+import type { GreekAudioId } from '../../core/greekAudioCatalog';
 import { Character } from './Character';
 import { PropCatalog } from './PropCatalog';
+import { VillageExpansionWorld } from './VillageExpansionWorld';
 import { VillageTrophyShelf } from './VillageTrophyShelf';
 
 function setPointerCursor(active: boolean) {
@@ -23,9 +25,9 @@ const DEFAULT_ELEVATION = 0.6; // ~34.4° dollhouse tilt
 const MIN_ELEVATION = 0.28; // ~16° low-angle dollhouse peek
 const MAX_ELEVATION = 1.28; // ~73° top-down bird's-eye floorplan view
 
-const DEFAULT_RADIUS = 24.4;
+const DEFAULT_RADIUS = 26.5;
 const MIN_RADIUS = 14.5;
-const MAX_RADIUS = 32.5;
+const MAX_RADIUS = 44;
 
 /**
  * Clamped Dollhouse Camera Rig:
@@ -169,8 +171,8 @@ function DollhouseCameraRig({ containerRef }: { containerRef: RefObject<HTMLDivE
       damp
     );
 
-    const followX = charPos[0] * 0.42;
-    const followZ = charPos[2] * 0.42;
+    const followX = charPos[0] * 0.78;
+    const followZ = charPos[2] * 0.78;
     const desiredLook = new THREE.Vector3(followX, 0.7, followZ);
     lookTarget.current.lerp(desiredLook, dt * 3.5);
 
@@ -234,18 +236,18 @@ function DynamicRoomLighting({ blindsOpen }: { blindsOpen: boolean }) {
       <hemisphereLight args={['#fef9c3', '#cbd5e1', 0.5]} />
       <directionalLight
         ref={sunRef}
-        position={[-9, 16, -11]}
+        position={[-6, 22, -10]}
         intensity={2.1}
         color="#ffedd5"
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
         shadow-camera-near={1}
-        shadow-camera-far={44}
-        shadow-camera-left={-13}
-        shadow-camera-right={13}
-        shadow-camera-top={13}
-        shadow-camera-bottom={-13}
+        shadow-camera-far={64}
+        shadow-camera-left={-22}
+        shadow-camera-right={24}
+        shadow-camera-top={22}
+        shadow-camera-bottom={-22}
         shadow-bias={-0.0004}
       />
 
@@ -297,21 +299,6 @@ function GardenBifoldPatioDoors({
 
   return (
     <group position={[-1.2, 0, -8.0]}>
-      {/* Garden sky & lawn view outside */}
-      <mesh position={[0, 1.6, -0.28]}>
-        <planeGeometry args={[5.4, 3.1]} />
-        <meshBasicMaterial color={blindsOpen ? '#7dd3fc' : '#38bdf8'} />
-      </mesh>
-      <mesh position={[0, 0.45, -0.26]}>
-        <planeGeometry args={[5.4, 0.9]} />
-        <meshBasicMaterial color="#4ade80" />
-      </mesh>
-      {/* Outdoor garden tree silhouette */}
-      <mesh position={[-1.5, 1.4, -0.22]}>
-        <coneGeometry args={[0.55, 1.6, 8]} />
-        <meshBasicMaterial color="#15803d" />
-      </mesh>
-
       {/* Dark anthracite 3-panel bi-fold outer & vertical frames */}
       <mesh position={[0, 2.96, 0.02]}>
         <boxGeometry args={[5.28, 0.1, 0.28]} />
@@ -1869,9 +1856,10 @@ function TapTargetRing({ position }: { position: [number, number, number] | null
 
 export interface RoomSceneProps {
   onEnterPlayCorner?: () => void;
+  onWordTap?: (wordId: GreekAudioId) => void;
 }
 
-export function RoomScene({ onEnterPlayCorner }: RoomSceneProps) {
+export function RoomScene({ onEnterPlayCorner, onWordTap }: RoomSceneProps) {
   const wallColor = useRoomStore((s) => s.currentState.wallColor);
   const floorColor = useRoomStore((s) => s.currentState.floorColor);
   const rugColor = useRoomStore((s) => s.currentState.rugColor);
@@ -1885,12 +1873,16 @@ export function RoomScene({ onEnterPlayCorner }: RoomSceneProps) {
   const [tapTarget, setTapTarget] = useState<[number, number, number] | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const handleFloorClick = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-    const clamped = clampWalkTargetToWalkable([e.point.x, 0, e.point.z], props);
+  const handleWalkTo = (pt: [number, number, number]) => {
+    const clamped = clampWalkTargetToWalkable([pt[0], 0, pt[2]], props);
     const surfaceY = getClimbableSurfaceHeight(clamped[0], clamped[2], props);
     moveCharacter(clamped);
     setTapTarget([clamped[0], surfaceY + 0.028, clamped[2]]);
+  };
+
+  const handleFloorClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    handleWalkTo([e.point.x, 0, e.point.z]);
   };
 
   return (
@@ -1966,9 +1958,26 @@ export function RoomScene({ onEnterPlayCorner }: RoomSceneProps) {
             <boxGeometry args={[5.2, 0.8, 0.24]} />
             <meshStandardMaterial color={wallColor} roughness={0.8} />
           </mesh>
-          {/* Right Dining & Playroom Wall: x from 1.4 to 9.0 */}
-          <mesh position={[5.2, 1.9, -8.0]} castShadow receiveShadow>
-            <boxGeometry args={[7.6, 3.8, 0.24]} />
+          {/* Open North Garden Archway (x from 1.4 to 3.8, clearance y in [0, 1.88] under Trophy Shelf) */}
+          <mesh position={[2.6, 2.84, -8.0]} castShadow receiveShadow>
+            <boxGeometry args={[2.4, 1.92, 0.24]} />
+            <meshStandardMaterial color={wallColor} roughness={0.8} />
+          </mesh>
+          <mesh position={[1.44, 0.94, -8.0]} castShadow>
+            <boxGeometry args={[0.1, 1.88, 0.28]} />
+            <meshStandardMaterial color="#1d74d2" roughness={0.45} />
+          </mesh>
+          <mesh position={[3.76, 0.94, -8.0]} castShadow>
+            <boxGeometry args={[0.1, 1.88, 0.28]} />
+            <meshStandardMaterial color="#1d74d2" roughness={0.45} />
+          </mesh>
+          <mesh position={[2.6, 1.86, -8.0]}>
+            <boxGeometry args={[2.42, 0.09, 0.28]} />
+            <meshStandardMaterial color="#1d74d2" roughness={0.45} />
+          </mesh>
+          {/* Right Dining & Playroom Wall: x from 3.8 to 9.0 */}
+          <mesh position={[6.4, 1.9, -8.0]} castShadow receiveShadow>
+            <boxGeometry args={[5.2, 3.8, 0.24]} />
             <meshStandardMaterial color={wallColor} roughness={0.8} />
           </mesh>
           {/* Top cap */}
@@ -2024,6 +2033,9 @@ export function RoomScene({ onEnterPlayCorner }: RoomSceneProps) {
 
         {/* === FLOOR TAP TARGET INDICATOR === */}
         <TapTargetRing position={tapTarget} />
+
+        {/* === EXPANDED 36x33 AEGEAN VILLAGE ESTATE (EAST WING, NORTH GARDEN, SOUTH BEACH) === */}
+        <VillageExpansionWorld onWalkTo={handleWalkTo} onWordTap={onWordTap} />
 
         {/* === CYCLADIC MARBLE TROPHY SHELF ALCOVE === */}
         <VillageTrophyShelf />

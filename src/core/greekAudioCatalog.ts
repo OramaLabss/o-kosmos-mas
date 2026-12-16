@@ -120,6 +120,17 @@ export type GreekAudioId =
   | 'word_lykos'
   | 'word_kambana'
   | 'word_chorio'
+  // Expanded 3D Village Rooms, Garden & Beach
+  | 'word_krevati'
+  | 'word_ntoulapa'
+  | 'word_grafeio'
+  | 'word_ypologistis'
+  | 'word_vivlio'
+  | 'word_kipos'
+  | 'word_paralia'
+  | 'word_ammos'
+  | 'word_omprela'
+  | 'word_kastro'
   // Interactive Aesop's Fables (7-chapter bedtime narration)
   | 'story_tortoise_intro'
   | 'story_tortoise_journey'
@@ -597,6 +608,18 @@ export const GREEK_AUDIO_CATALOG: Record<GreekAudioId, GreekAudioEntry> = {
   word_lykos: { id: 'word_lykos', src: '/audio/el/words/lykos.mp3', el: 'Λύκος', en: 'Wolf', phonetic: 'LEE-kos', category: 'word', sfx: 'pop' },
   word_kambana: { id: 'word_kambana', src: '/audio/el/words/kambana.mp3', el: 'Καμπάνα', en: 'Bell', phonetic: 'kam-BAH-na', category: 'word', sfx: 'sparkle' },
   word_chorio: { id: 'word_chorio', src: '/audio/el/words/chorio.mp3', el: 'Χωριό', en: 'Village', phonetic: 'ho-ree-O', category: 'word', sfx: 'pop' },
+
+  // Expanded 3D Village Rooms, Garden & Beach
+  word_krevati: { id: 'word_krevati', src: '/audio/el/words/krevati.mp3', el: 'Κρεβάτι', en: 'Bed', phonetic: 'kre-VAH-tee', category: 'word', sfx: 'pop' },
+  word_ntoulapa: { id: 'word_ntoulapa', src: '/audio/el/words/ntoulapa.mp3', el: 'Ντουλάπα', en: 'Wardrobe', phonetic: 'doo-LAH-pa', category: 'word', sfx: 'pop' },
+  word_grafeio: { id: 'word_grafeio', src: '/audio/el/words/grafeio.mp3', el: 'Γραφείο', en: 'Desk', phonetic: 'gra-FEE-o', category: 'word', sfx: 'pop' },
+  word_ypologistis: { id: 'word_ypologistis', src: '/audio/el/words/ypologistis.mp3', el: 'Υπολογιστής', en: 'Computer', phonetic: 'ee-po-lo-yee-STEES', category: 'word', sfx: 'sparkle' },
+  word_vivlio: { id: 'word_vivlio', src: '/audio/el/words/vivlio.mp3', el: 'Βιβλίο', en: 'Book', phonetic: 'vee-VLEE-o', category: 'word', sfx: 'pop' },
+  word_kipos: { id: 'word_kipos', src: '/audio/el/words/kipos.mp3', el: 'Κήπος', en: 'Garden', phonetic: 'KEE-pos', category: 'word', sfx: 'sparkle' },
+  word_paralia: { id: 'word_paralia', src: '/audio/el/words/paralia.mp3', el: 'Παραλία', en: 'Beach', phonetic: 'pa-ra-LEE-a', category: 'word', sfx: 'splash' },
+  word_ammos: { id: 'word_ammos', src: '/audio/el/words/ammos.mp3', el: 'Άμμος', en: 'Sand', phonetic: 'AH-mos', category: 'word', sfx: 'pop' },
+  word_omprela: { id: 'word_omprela', src: '/audio/el/words/omprela.mp3', el: 'Ομπρέλα', en: 'Umbrella', phonetic: 'om-BREH-la', category: 'word', sfx: 'pop' },
+  word_kastro: { id: 'word_kastro', src: '/audio/el/words/kastro.mp3', el: 'Κάστρο', en: 'Sandcastle', phonetic: 'KAH-stro', category: 'word', sfx: 'sparkle' },
 
   // Aesop's Fables Stories (7-chapter bedtime narration)
   story_tortoise_intro: {

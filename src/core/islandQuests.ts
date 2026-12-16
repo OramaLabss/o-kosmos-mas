@@ -120,6 +120,16 @@ export const WORD_EMOJI_MAP: Partial<Record<GreekAudioId, string>> = {
   word_lykos: '🐺',
   word_kambana: '🔔',
   word_chorio: '🏘️',
+  word_krevati: '🛏️',
+  word_ntoulapa: '🚪',
+  word_grafeio: '🪑',
+  word_ypologistis: '💻',
+  word_vivlio: '📖',
+  word_kipos: '🌻',
+  word_paralia: '🏖️',
+  word_ammos: '🏝️',
+  word_omprela: '⛱️',
+  word_kastro: '🏰',
 };
 
 const ALL_WORD_IDS: GreekAudioId[] = Object.values(GREEK_AUDIO_CATALOG)
