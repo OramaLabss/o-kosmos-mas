@@ -1685,13 +1685,15 @@ export function ParentHomeScreen() {
 
                 <form
                   onSubmit={(e) => void handleSaveParentPinSubmit(e)}
-                  className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:items-end"
+                  className={`grid grid-cols-1 gap-3.5 sm:items-end ${
+                    parentPinSet === true ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                  }`}
                 >
                   {parentPinSet === true ? (
-                    <div>
+                    <div className="flex flex-col">
                       <label
                         htmlFor="parent-current-pin"
-                        className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                        className="mb-1 flex min-h-[20px] items-center text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
                       >
                         Current 4-Digit PIN
                       </label>
@@ -1706,15 +1708,15 @@ export function ParentHomeScreen() {
                           setCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
                         }
                         placeholder="••••"
-                        className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-base font-black tracking-[0.25em] text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                        className="h-11 w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 text-base font-black tracking-[0.25em] text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                       />
                     </div>
                   ) : null}
 
-                  <div>
+                  <div className="flex flex-col">
                     <label
                       htmlFor="parent-new-pin"
-                      className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                      className="mb-1 flex min-h-[20px] items-center text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
                     >
                       New 4-Digit PIN
                     </label>
@@ -1729,14 +1731,14 @@ export function ParentHomeScreen() {
                         setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
                       }
                       placeholder="••••"
-                      className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-base font-black tracking-[0.25em] text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                      className="h-11 w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 text-base font-black tracking-[0.25em] text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                     />
                   </div>
 
-                  <div>
+                  <div className="flex flex-col">
                     <label
                       htmlFor="parent-confirm-pin"
-                      className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
+                      className="mb-1 flex min-h-[20px] items-center text-xs font-black uppercase tracking-wider text-aegean-navy-muted"
                     >
                       Confirm New 4-Digit PIN
                     </label>
@@ -1751,11 +1753,11 @@ export function ParentHomeScreen() {
                         setConfirmPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
                       }
                       placeholder="••••"
-                      className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-base font-black tracking-[0.25em] text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                      className="h-11 w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 text-base font-black tracking-[0.25em] text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                     />
                   </div>
 
-                  <div className="sm:col-span-3 flex justify-end">
+                  <div className={`${parentPinSet === true ? 'sm:col-span-3' : 'sm:col-span-2'} flex justify-end`}>
                     <MythButton
                       type="submit"
                       variant="cobalt"
@@ -1971,9 +1973,9 @@ function AddChildFormFields({
 }) {
   return (
     <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="sm:col-span-2">
-          <label htmlFor="add-child-name" className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
+        <div className="flex flex-col sm:col-span-2">
+          <label htmlFor="add-child-name" className="mb-1 flex min-h-[20px] items-center text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
             Child Name
           </label>
           <input
@@ -1983,18 +1985,18 @@ function AddChildFormFields({
             value={childName}
             onChange={(e) => setChildName(e.target.value)}
             placeholder="e.g. Sophia"
-            className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 py-2 text-[15px] font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+            className="h-11 w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3.5 text-[15px] font-bold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
           />
         </div>
-        <div>
-          <label htmlFor="add-child-age" className="mb-1 block text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
+        <div className="flex flex-col">
+          <label htmlFor="add-child-age" className="mb-1 flex min-h-[20px] items-center text-xs font-black uppercase tracking-wider text-aegean-navy-muted">
             Age (4–12)
           </label>
           <select
             id="add-child-age"
             value={childAge}
             onChange={(e) => setChildAge(Number(e.target.value))}
-            className="min-h-[44px] w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3 py-2 text-[15px] font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+            className="h-11 w-full rounded-[14px] border-2 border-aegean-border bg-cycladic-white px-3 text-[15px] font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
           >
             {[4, 5, 6, 7, 8, 9, 10, 11, 12].map((age) => (
               <option key={age} value={age}>

@@ -2101,11 +2101,11 @@ export function TeacherPortalScreen() {
                         <MythBadge tone="cobalt">2-Letter Batch</MythBadge>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        <div>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                        <div className="flex flex-col">
                           <label
                             htmlFor="pair-letter-a"
-                            className="mb-1 block text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
+                            className="mb-1 flex min-h-[20px] items-center text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
                           >
                             Γράμμα 1 • Letter 1
                           </label>
@@ -2113,7 +2113,7 @@ export function TeacherPortalScreen() {
                             id="pair-letter-a"
                             value={pairLetterA}
                             onChange={(e) => setPairLetterA(e.target.value)}
-                            className="min-h-[40px] w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-1.5 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                            className="h-11 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                           >
                             {ALPHABET_LEVELS.map((lvl) => {
                               const rel = classroom.releases[lvl.id];
@@ -2133,10 +2133,10 @@ export function TeacherPortalScreen() {
                           </select>
                         </div>
 
-                        <div>
+                        <div className="flex flex-col">
                           <label
                             htmlFor="pair-letter-b"
-                            className="mb-1 block text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
+                            className="mb-1 flex min-h-[20px] items-center text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
                           >
                             Γράμμα 2 • Letter 2
                           </label>
@@ -2144,7 +2144,7 @@ export function TeacherPortalScreen() {
                             id="pair-letter-b"
                             value={pairLetterB}
                             onChange={(e) => setPairLetterB(e.target.value)}
-                            className="min-h-[40px] w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-1.5 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                            className="h-11 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                           >
                             {ALPHABET_LEVELS.map((lvl) => {
                               const rel = classroom.releases[lvl.id];
@@ -2164,10 +2164,10 @@ export function TeacherPortalScreen() {
                           </select>
                         </div>
 
-                        <div>
+                        <div className="flex flex-col">
                           <label
                             htmlFor="pair-release-date"
-                            className="mb-1 block text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
+                            className="mb-1 flex min-h-[20px] items-center text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
                           >
                             Ημερομηνία Ανοίγματος • Release Date
                           </label>
@@ -2177,14 +2177,14 @@ export function TeacherPortalScreen() {
                             required
                             value={pairReleaseDate}
                             onChange={(e) => setPairReleaseDate(e.target.value)}
-                            className="min-h-[40px] w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-1.5 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                            className="h-11 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                           />
                         </div>
 
-                        <div>
+                        <div className="flex flex-col">
                           <label
                             htmlFor="pair-due-date"
-                            className="mb-1 block text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
+                            className="mb-1 flex min-h-[20px] items-center text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
                           >
                             Προθεσμία • Due Date
                           </label>
@@ -2193,7 +2193,7 @@ export function TeacherPortalScreen() {
                             type="date"
                             value={pairDueDate}
                             onChange={(e) => setPairDueDate(e.target.value)}
-                            className="min-h-[40px] w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-1.5 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                            className="h-11 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                           />
                         </div>
                       </div>
@@ -2293,10 +2293,10 @@ export function TeacherPortalScreen() {
                             </p>
                           </div>
 
-                          {/* Inline Release Date & Due Date Controls */}
-                          <div className="flex flex-wrap items-end gap-2 border-t border-aegean-border/60 pt-2.5">
-                            <label className="flex flex-col gap-0.5 text-[11px] font-black text-aegean-navy-muted">
-                              <span>Release Date</span>
+                          {/* Inline Release Date & Due Date Controls (CSS Grid for consistent alignment) */}
+                          <div className="grid grid-cols-2 items-end gap-2.5 border-t border-aegean-border/60 pt-2.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                            <label className="flex flex-col gap-1 text-[11px] font-black text-aegean-navy-muted">
+                              <span className="flex min-h-[16px] items-center">Release Date</span>
                               <input
                                 type="date"
                                 value={releaseDateVal}
@@ -2310,12 +2310,12 @@ export function TeacherPortalScreen() {
                                   }))
                                 }
                                 aria-label={`Release date for ${level.title}`}
-                                className="min-h-[36px] rounded-xl border-2 border-aegean-border bg-cycladic-white px-2.5 py-1 text-xs font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                                className="h-10 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-2.5 text-xs font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                               />
                             </label>
 
-                            <label className="flex flex-col gap-0.5 text-[11px] font-black text-aegean-navy-muted">
-                              <span>Due Date</span>
+                            <label className="flex flex-col gap-1 text-[11px] font-black text-aegean-navy-muted">
+                              <span className="flex min-h-[16px] items-center">Due Date</span>
                               <input
                                 type="date"
                                 value={dueDateVal}
@@ -2329,11 +2329,11 @@ export function TeacherPortalScreen() {
                                   }))
                                 }
                                 aria-label={`Due date for ${level.title}`}
-                                className="min-h-[36px] rounded-xl border-2 border-aegean-border bg-cycladic-white px-2.5 py-1 text-xs font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                                className="h-10 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-2.5 text-xs font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                               />
                             </label>
 
-                            <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+                            <div className="col-span-2 flex flex-wrap items-center justify-end gap-1.5 lg:col-span-1">
                               <MythButton
                                 variant="cobalt"
                                 size="sm"

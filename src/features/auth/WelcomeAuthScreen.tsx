@@ -919,14 +919,16 @@ export function WelcomeAuthScreen() {
                         </span>
                       </div>
 
-                      <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                          <label
-                            htmlFor="auth-birth-year"
-                            className="block text-[12.5px] font-extrabold text-aegean-navy"
-                          >
-                            Year of Birth
-                          </label>
+                      <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                        <div className="flex flex-col">
+                          <div className="flex min-h-[28px] items-center">
+                            <label
+                              htmlFor="auth-birth-year"
+                              className="block text-[12.5px] font-extrabold text-aegean-navy"
+                            >
+                              Year of Birth
+                            </label>
+                          </div>
                           <input
                             id="auth-birth-year"
                             type="text"
@@ -937,15 +939,12 @@ export function WelcomeAuthScreen() {
                               setBirthYearInput(e.target.value.replace(/\D/g, '').slice(0, 4))
                             }
                             placeholder="e.g. 1988"
-                            className="mt-1 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-2 text-[14.5px] font-bold text-aegean-navy placeholder:text-aegean-navy-muted/60 focus:border-aegean-cobalt focus:outline-none"
+                            className="mt-1 h-11 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 text-[14.5px] font-bold text-aegean-navy placeholder:text-aegean-navy-muted/60 focus:border-aegean-cobalt focus:outline-none"
                           />
-                          <p className="mt-1 text-[11px] font-bold leading-snug text-aegean-navy-muted">
-                            Checked locally to confirm you are 18+ — never saved.
-                          </p>
                         </div>
 
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-col">
+                          <div className="flex min-h-[28px] items-center justify-between gap-2">
                             <label
                               htmlFor="auth-adult-check"
                               className="block text-[12.5px] font-extrabold text-aegean-navy"
@@ -972,10 +971,13 @@ export function WelcomeAuthScreen() {
                               setAdultAnswerInput(e.target.value.replace(/\D/g, '').slice(0, 3))
                             }
                             placeholder="Answer"
-                            className="mt-1 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-2 text-[14.5px] font-bold text-aegean-navy placeholder:text-aegean-navy-muted/60 focus:border-aegean-cobalt focus:outline-none"
+                            className="mt-1 h-11 w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 text-[14.5px] font-bold text-aegean-navy placeholder:text-aegean-navy-muted/60 focus:border-aegean-cobalt focus:outline-none"
                           />
                         </div>
                       </div>
+                      <p className="mt-2 text-[11px] font-bold leading-snug text-aegean-navy-muted">
+                        Checked locally to confirm you are 18+ — never saved.
+                      </p>
                     </div>
                   ) : null}
 
