@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Cloud, CloudOff, Download, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import {
   deleteCloudFamilyData,
@@ -88,18 +88,32 @@ export function CloudAccountGdprPanel({ role }: { role: 'parent' | 'teacher' }) 
               <CloudOff className="h-5 w-5 text-aegean-navy-muted" />
             )}
             <h3 className="text-[19px] font-black text-aegean-navy">
-              EU Cloud Sync &amp; GDPR-K Privacy
+              Privacy, Sync &amp; Family Data
             </h3>
           </div>
           <p className="mt-1 text-[13.5px] font-bold text-aegean-navy-muted">
-            Hosted in Paris (eu-west-3) • Pseudonymous child profiles only (no child accounts, no
-            stored voice recordings).
+            Your family&apos;s learning progress is safely synced. Child profiles use nicknames only —
+            no ads, no tracking, and no stored voice recordings.
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-extrabold">
+            <Link
+              to="/privacy"
+              className="text-aegean-cobalt underline decoration-aegean-cobalt/40 underline-offset-4 hover:text-aegean-navy"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              to="/schools-privacy"
+              className="text-aegean-cobalt underline decoration-aegean-cobalt/40 underline-offset-4 hover:text-aegean-navy"
+            >
+              Schools &amp; Nursery Privacy
+            </Link>
+          </div>
         </div>
 
         <MythBadge tone={cloudCatalogReady ? 'olive' : 'cobalt'}>
           {cloudCatalogReady
-            ? `EU Live • ${cloudFables.length} Stories • ${cloudWordCount} Words`
+            ? `Synced • ${cloudFables.length} Stories • ${cloudWordCount} Words`
             : 'Offline PWA Mode'}
         </MythBadge>
       </div>
@@ -113,7 +127,7 @@ export function CloudAccountGdprPanel({ role }: { role: 'parent' | 'teacher' }) 
                 Signed in as {authUser.email}
               </div>
               <div className="text-[12.5px] font-bold text-olive-green">
-                {role === 'teacher' ? 'School Educator Account' : 'Parent Family Account'} • EU Cloud Sync Active
+                {role === 'teacher' ? 'School Educator Account' : 'Parent Family Account'} • Progress Sync Active
               </div>
             </div>
           </div>

@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
+import { LegalFooter } from '../../components/ui/LegalFooter';
 import { SchoolCoBrandBanner, SchoolLogoAvatar } from '../../components/ui/SchoolBrandBadge';
 import {
   GreekWordChip,
@@ -549,7 +550,7 @@ export function ParentHomeScreen() {
                             id="parent-weekly-quest-heading"
                             className="text-[18px] sm:text-[20px] font-black text-aegean-navy"
                           >
-                            This Week&apos;s Class Quest • Αποστολή Εβδομάδας
+                            {classroom ? `${classroom.schoolName} Weekly Quest` : "This Week's Class Quest"} • Αποστολή Εβδομάδας
                           </h2>
                           <p className="text-xs font-bold text-aegean-navy-muted">
                             Pinned by {classroom?.teacherDisplayName ?? 'your teacher'} for{' '}
@@ -763,7 +764,7 @@ export function ParentHomeScreen() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <h2 className="text-[19px] sm:text-[21px] font-black text-aegean-navy">
-                              Class Story &amp; School Release
+                              Updates from {classroom.schoolName}
                             </h2>
                             <p className="text-sm font-bold text-aegean-navy-muted">
                               {classroom.schoolName} • {classroom.className} ({classroom.teacherDisplayName})
@@ -972,7 +973,9 @@ export function ParentHomeScreen() {
                   ) : null}
                   <div className="min-w-0">
                     <h2 className="text-[20px] font-black text-aegean-navy">
-                      Class Story &amp; Laurel Celebrations
+                      {hasLinkedSchool && classroom
+                        ? `Updates from ${classroom.schoolName} • Class Story`
+                        : 'Class Story & Laurel Celebrations'}
                     </h2>
                     <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
                       {hasLinkedSchool && classroom
@@ -1245,7 +1248,9 @@ export function ParentHomeScreen() {
                     ) : null}
                     <div className="min-w-0">
                       <h2 className="text-[20px] font-black text-aegean-navy">
-                        School Class Sync &amp; Release Mode
+                        {hasLinkedSchool && classroom
+                          ? `${classroom.schoolName} • School Class Sync`
+                          : 'School Class Sync & Release Mode'}
                       </h2>
                       <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
                         Link a child with their teacher&apos;s Class Code or Invite Code (e.g. MYT-4821 or INV-9K2P) to follow Term pacing, or keep them in Family Self-Paced Mode.
@@ -1674,6 +1679,7 @@ export function ParentHomeScreen() {
               </div>
             </section>
           ) : null}
+          <LegalFooter className="mt-8" />
           </div>
         </main>
       </div>

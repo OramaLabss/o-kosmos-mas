@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Lock, LogOut, Plus, Sparkles, Volume2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { LegalFooter } from '../../components/ui/LegalFooter';
 import {
   BilingualLabel,
   GreekWordChip,
@@ -284,7 +285,7 @@ export function ProfileSwitchScreen() {
 
       {/* Scrollable Middle Content */}
       <main className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-4 py-4 sm:px-8">
-        <div className="mx-auto flex min-h-full w-full max-w-[980px] items-center justify-center">
+        <div className="mx-auto flex min-h-full w-full max-w-[980px] flex-col items-center justify-center">
           {children.length === 0 ? (
             /* Zero-Child First Explorer Setup Card */
             <MythCard interactive={false} className="w-full max-w-[680px] p-6 sm:p-8">
@@ -508,6 +509,7 @@ export function ProfileSwitchScreen() {
               </button>
             </section>
           )}
+          <LegalFooter className="mt-8 w-full" />
         </div>
       </main>
 

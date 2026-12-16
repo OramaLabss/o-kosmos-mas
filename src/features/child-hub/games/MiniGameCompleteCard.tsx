@@ -1,6 +1,7 @@
 import { Award, RefreshCw, Star } from 'lucide-react';
 import { MythBadge, MythButton, MythCard } from '../../../components/ui/MythPrimitives';
 import type { MiniGameResult } from '../../../core/types';
+import { usePlatformStore } from '../../../store/usePlatformStore';
 
 interface MiniGameCompleteCardProps {
   titleEl: string;
@@ -17,6 +18,10 @@ export function MiniGameCompleteCard({
   statLabel,
   onPlayAgain,
 }: MiniGameCompleteCardProps) {
+  const children = usePlatformStore((s) => s.children);
+  const activeChildId = usePlatformStore((s) => s.activeChildId);
+  const activeChild = children.find((c) => c.id === activeChildId) ?? children[0];
+  const childName = activeChild?.displayName?.trim();
   const accuracyPct = Math.round(result.accuracy * 100);
 
   return (
@@ -46,10 +51,10 @@ export function MiniGameCompleteCard({
         </div>
 
         <h2 className="mt-4 text-[26px] font-black leading-tight text-aegean-navy sm:text-[30px]">
-          Φανταστικά! • {titleEl}
+          {childName ? `Μπράβο, ${childName}!` : 'Φανταστικά!'} • {titleEl}
         </h2>
         <p className="mt-1 text-[15px] font-bold text-aegean-navy-muted">
-          Quest Complete — {titleEn}! You earned +{result.starsEarned} ★
+          {childName ? `Wonderful work, ${childName}!` : 'Quest Complete!'} — {titleEn} (+{result.starsEarned} ★)
         </p>
 
         {/* Static Metrics Row */}

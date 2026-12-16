@@ -241,6 +241,9 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
   const soundMuted = usePlatformStore((s) => s.soundMuted);
   const toggleSoundMuted = usePlatformStore((s) => s.toggleSoundMuted);
   const rawFables = usePlatformStore((s) => s.cloudFables);
+  const children = usePlatformStore((s) => s.children);
+  const activeChildId = usePlatformStore((s) => s.activeChildId);
+  const activeChild = children.find((c) => c.id === activeChildId) ?? children[0];
   const fables = useMemo(() => {
     const source = rawFables.length > 0 ? rawFables : AESOP_FABLES;
     if (!guestPreview) return source;
@@ -1787,6 +1790,10 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
                         <p className="mt-1 shrink-0 text-[11px] font-extrabold text-olympus-gold sm:text-[12px]">
                           Create a free account to unlock all 4 fables, Greek mini-games &amp; the 3D
                           Aegean Village!
+                        </p>
+                      ) : activeChild ? (
+                        <p className="mt-1.5 shrink-0 text-[12px] font-extrabold text-olympus-gold sm:text-[13px]">
+                          Καληνύχτα, {activeChild.displayName}! • Sweet dreams, {activeChild.displayName}!
                         </p>
                       ) : null}
                     </div>

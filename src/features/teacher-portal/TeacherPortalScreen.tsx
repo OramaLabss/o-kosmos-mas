@@ -39,6 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
+import { LegalFooter } from '../../components/ui/LegalFooter';
 import { PrintableInviteSheetModal } from '../../components/ui/PrintableInviteSheetModal';
 import {
   SchoolBrandPill,
@@ -447,7 +448,7 @@ export function TeacherPortalScreen() {
             message: 'Classroom Insights Refreshed',
             subMessage:
               bundle.source === 'cloud'
-                ? 'Synced live from EU Cloud (Paris).'
+                ? 'Synced live with your classroom.'
                 : 'Updated from local student progress.',
             tone: 'olive',
           });
@@ -1096,6 +1097,7 @@ export function TeacherPortalScreen() {
               </div>
             </MythCard>
           </div>
+          <LegalFooter className="mt-8" />
         </main>
       </div>
     );
@@ -1227,6 +1229,7 @@ export function TeacherPortalScreen() {
               </MythButton>
             </form>
           </MythCard>
+          <LegalFooter className="mt-8" />
         </main>
         {schoolBrandingModal}
       </div>
@@ -2046,7 +2049,7 @@ export function TeacherPortalScreen() {
                   <div className="flex flex-wrap items-center gap-2.5">
                     <MythBadge tone={analytics?.source === 'cloud' ? 'olive' : 'cobalt'}>
                       {analytics?.source === 'cloud'
-                        ? 'EU Cloud Live'
+                        ? 'Synced Live'
                         : 'Local Classroom Progress'}
                     </MythBadge>
                     <MythButton
@@ -2998,6 +3001,7 @@ export function TeacherPortalScreen() {
               </div>
             </section>
           ) : null}
+          <LegalFooter className="mt-8" />
           </div>
         </main>
       </div>

@@ -309,7 +309,7 @@ export function openPrintableTermReport(params: {
 
   <div class="footer">
     <span>Mythiko Chorio (Μυθικό Χωριό) × ${safeSchool}</span>
-    <span>Source: ${analytics.source === 'cloud' ? 'EU Cloud (Paris)' : 'Local Classroom Progress'}</span>
+    <span>Source: ${analytics.source === 'cloud' ? 'Synced Classroom Progress' : 'Local Classroom Progress'}</span>
   </div>
   <script>
     window.addEventListener('load', function () {

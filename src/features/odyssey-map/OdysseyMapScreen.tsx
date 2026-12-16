@@ -1462,14 +1462,11 @@ export function OdysseyMapScreen() {
                 <h3 className="mt-3 text-2xl font-black text-aegean-navy">
                   Μπράβο, {activeChild.displayName}!
                 </h3>
-                <p className="text-xs font-extrabold text-aegean-cobalt">
-                  Bravo, {activeChild.displayName}!
-                </p>
                 <p className="mt-2 text-sm font-extrabold text-aegean-navy">
-                  Ολοκλήρωσες το «{challengeLevel.titleEl}» ({challengeLevel.islandNameEl}).
+                  Ολοκλήρωσες το «{challengeLevel.titleEl}» ({challengeLevel.islandNameEl})!
                 </p>
-                <p className="text-xs font-bold text-aegean-navy-muted">
-                  You completed {challengeLevel.title} on {challengeLevel.islandName}.
+                <p className="mt-0.5 text-xs font-bold text-aegean-navy-muted">
+                  You completed {challengeLevel.islandName}, {activeChild.displayName}! ({challengeLevel.title})
                 </p>
 
                 {challengeLevel.rewardGiftLabel ? (

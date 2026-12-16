@@ -10,6 +10,7 @@ import {
   KeyRound,
   ShieldCheck,
 } from 'lucide-react';
+import { LegalFooter } from '../../components/ui/LegalFooter';
 import { MythButton, MythCrest } from '../../components/ui/MythPrimitives';
 import { supabase } from '../../lib/supabase';
 import { updateAccountPassword } from '../../services/accountServices';
@@ -200,32 +201,33 @@ export function ResetPasswordScreen() {
   };
 
   return (
-    <div className="flex h-full w-full items-center justify-center overflow-y-auto bg-gradient-to-b from-aegean-sky-soft via-aegean-mist to-cycladic-white px-4 py-8">
-      <div className="myth-panel-static w-full max-w-md rounded-[28px] p-6 sm:p-8">
-        <div className="flex justify-center">
-          <MythCrest primary="en" />
-        </div>
-
-        {status === 'checking' ? (
-          <div className="mt-6 flex flex-col items-center gap-4 text-center">
-            <div
-              className="h-12 w-12 animate-spin rounded-full border-4 border-aegean-border border-t-aegean-cobalt"
-              aria-hidden="true"
-            />
-            <div>
-              <h1 className="text-[20px] font-black text-aegean-navy">
-                Preparing Password Reset...
-              </h1>
-              <p className="mt-1 text-[14px] font-bold text-aegean-navy-muted">
-                Επαναφορά Κωδικού • Verifying your secure reset link
-              </p>
-            </div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-olive-tint px-3 py-1 text-[12px] font-extrabold text-olive-green">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Paris Cloud (eu-west-3)</span>
-            </div>
+    <div className="h-full w-full overflow-y-auto bg-gradient-to-b from-aegean-sky-soft via-aegean-mist to-cycladic-white px-4 py-8">
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-6">
+        <div className="myth-panel-static w-full rounded-[28px] p-6 sm:p-8">
+          <div className="flex justify-center">
+            <MythCrest primary="en" />
           </div>
-        ) : status === 'ready' ? (
+
+          {status === 'checking' ? (
+            <div className="mt-6 flex flex-col items-center gap-4 text-center">
+              <div
+                className="h-12 w-12 animate-spin rounded-full border-4 border-aegean-border border-t-aegean-cobalt"
+                aria-hidden="true"
+              />
+              <div>
+                <h1 className="text-[20px] font-black text-aegean-navy">
+                  Preparing Password Reset...
+                </h1>
+                <p className="mt-1 text-[14px] font-bold text-aegean-navy-muted">
+                  Επαναφορά Κωδικού • Verifying your secure reset link
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-olive-tint px-3 py-1 text-[12px] font-extrabold text-olive-green">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Mythiko Chorio • Secure Account</span>
+              </div>
+            </div>
+          ) : status === 'ready' ? (
           <div className="mt-6">
             <div className="text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-aegean-border bg-aegean-sky-soft text-aegean-cobalt">
@@ -354,6 +356,9 @@ export function ResetPasswordScreen() {
             </MythButton>
           </div>
         )}
+        </div>
+
+        <LegalFooter className="w-full" />
       </div>
     </div>
   );

@@ -313,10 +313,10 @@ export function ChildHomeScreen() {
                       className="invisible pointer-events-none select-none col-start-1 row-start-1 min-h-[60px] flex flex-col justify-center"
                     >
                       <span className="text-[21px] font-black leading-[1.15] tracking-tight sm:text-[28px]">
-                        Ας εξερευνήσουμε το Μυθικό Χωριό!
+                        Γεια σου, {activeChild.displayName}!
                       </span>
                       <span className="mt-0.5 text-[13.5px] font-bold sm:text-[15.5px]">
-                        Καλώς ήρθες, {activeChild.displayName}! • Let&apos;s explore Mythiko Chorio!
+                        Τι θα παίξουμε σήμερα; • What shall we play today, {activeChild.displayName}?
                       </span>
                     </div>
 
@@ -346,10 +346,10 @@ export function ChildHomeScreen() {
                     ) : (
                       <div className="col-start-1 row-start-1 min-h-[60px] flex flex-col justify-center">
                         <h1 className="text-[21px] font-black leading-[1.15] tracking-tight text-aegean-navy sm:text-[28px]">
-                          Ας εξερευνήσουμε το Μυθικό Χωριό!
+                          Γεια σου, {activeChild.displayName}!
                         </h1>
                         <p className="mt-0.5 text-[13.5px] font-bold text-aegean-navy-muted sm:text-[15.5px]">
-                          Καλώς ήρθες, {activeChild.displayName}! • Let&apos;s explore Mythiko Chorio!
+                          Τι θα παίξουμε σήμερα; • What shall we play today, {activeChild.displayName}?
                         </p>
                       </div>
                     )}
@@ -375,7 +375,8 @@ export function ChildHomeScreen() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[12px] font-black uppercase tracking-wider text-terracotta-deep">
-                      Αποστολή Εβδομάδας • This Week&apos;s Quest
+                      Αποστολή Εβδομάδας •{' '}
+                      {classroom ? `${classroom.schoolName} • Weekly Quest` : "This Week's Quest"}
                     </span>
                   </div>
                   <p className="mt-0.5 text-[17px] font-black leading-tight text-aegean-navy sm:text-[19px]">

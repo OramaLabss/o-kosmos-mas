@@ -16,6 +16,9 @@ import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { WelcomeAuthScreen } from './features/auth/WelcomeAuthScreen';
 import { ChildHomeScreen } from './features/child-hub/ChildHomeScreen';
 import { MiniGamesScreen } from './features/child-hub/MiniGamesScreen';
+import { PrivacyPolicyScreen } from './features/legal/PrivacyPolicyScreen';
+import { SchoolPrivacySummaryScreen } from './features/legal/SchoolPrivacySummaryScreen';
+import { TermsOfUseScreen } from './features/legal/TermsOfUseScreen';
 import { OdysseyMapScreen } from './features/odyssey-map/OdysseyMapScreen';
 import { ParentHomeScreen } from './features/parent-portal/ParentHomeScreen';
 import { ProfileSwitchScreen } from './features/profiles/ProfileSwitchScreen';
@@ -211,9 +214,15 @@ function AnimatedRoutes() {
     location.pathname === '/preview/story' ||
     location.pathname === '/auth/callback' ||
     location.pathname === '/auth/reset' ||
+    location.pathname === '/privacy' ||
+    location.pathname === '/terms' ||
+    location.pathname === '/schools-privacy' ||
     displayLocation.pathname === '/preview/story' ||
     displayLocation.pathname === '/auth/callback' ||
-    displayLocation.pathname === '/auth/reset';
+    displayLocation.pathname === '/auth/reset' ||
+    displayLocation.pathname === '/privacy' ||
+    displayLocation.pathname === '/terms' ||
+    displayLocation.pathname === '/schools-privacy';
 
   if (!authInitialized && !isImmediatePublicRoute) {
     return <CycladicLoadingScreen />;
@@ -240,6 +249,9 @@ function AnimatedRoutes() {
           <Route path="/auth/callback" element={<AuthCallbackScreen />} />
           <Route path="/auth/reset" element={<ResetPasswordScreen />} />
           <Route path="/preview/story" element={<StoryTimeScreen guestPreview />} />
+          <Route path="/privacy" element={<PrivacyPolicyScreen />} />
+          <Route path="/terms" element={<TermsOfUseScreen />} />
+          <Route path="/schools-privacy" element={<SchoolPrivacySummaryScreen />} />
 
           {/* Parent-only Routes */}
           <Route
