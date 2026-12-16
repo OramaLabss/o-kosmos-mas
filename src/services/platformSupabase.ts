@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { AESOP_FABLES, CURRICULUM_LEVELS } from '../core/levelRelease';
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../core/greekAudioCatalog';
 import { WORD_IMAGE_MAP } from '../core/miniGamesEngine';
+import type { ChildLevelProgressRecord } from '../core/homeworkMatrix';
 import type {
   AccountRole,
   AesopFable,
@@ -1700,4 +1701,65 @@ export async function fetchClassroomAnalytics(params: {
     totalStoriesCompleted: summaries.reduce((a, s) => a + s.storiesCompleted, 0),
     students: summaries,
   };
+}
+
+/**
+ * Fetches per-child level progress records for all students linked to a classroom
+ * (`child_profiles` -> `child_level_progress`) to power the Teacher Homework Completion Matrix.
+ * Degrades gracefully to `[]` when offline, unconfigured, or empty.
+ */
+export async function fetchClassroomHomeworkProgress(
+  classroomId: string,
+): Promise<ChildLevelProgressRecord[]> {
+  if (!supabase || !isUuid(classroomId)) {
+    return [];
+  }
+
+  try {
+    const { data: profiles, error: profilesError } = await supabase
+      .from('child_profiles')
+      .select('id')
+      .eq('classroom_id', classroomId);
+
+    if (profilesError || !Array.isArray(profiles) || profiles.length === 0) {
+      return [];
+    }
+
+    const childIds = profiles
+      .map((row) => String(row.id ?? ''))
+      .filter((id) => isUuid(id));
+
+    if (childIds.length === 0) {
+      return [];
+    }
+
+    const { data: progressRows, error: progressError } = await supabase
+      .from('child_level_progress')
+      .select('child_id, level_id, completed, stars_earned, best_score, updated_at')
+      .in('child_id', childIds);
+
+    if (progressError || !Array.isArray(progressRows)) {
+      return [];
+    }
+
+    return progressRows.map((row) => {
+      const rawScore = row.best_score;
+      const numericScore =
+        rawScore !== null && rawScore !== undefined && Number.isFinite(Number(rawScore))
+          ? Number(rawScore)
+          : null;
+      const completed = Boolean(row.completed);
+
+      return {
+        childId: String(row.child_id),
+        levelId: String(row.level_id),
+        completed,
+        starsEarned: Number(row.stars_earned ?? 0),
+        bestScore: numericScore,
+        completedAt: completed && row.updated_at ? String(row.updated_at) : null,
+      };
+    });
+  } catch {
+    return [];
+  }
 }

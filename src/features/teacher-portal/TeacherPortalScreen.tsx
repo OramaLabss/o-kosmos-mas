@@ -46,6 +46,7 @@ import {
   SchoolCoBrandBanner,
   SchoolLogoAvatar,
 } from '../../components/ui/SchoolBrandBadge';
+import { HomeworkMatrixPanel } from '../../components/ui/HomeworkMatrixPanel';
 import { WordMasteryPanel } from '../../components/ui/WordMasteryPanel';
 import {
   GreekWordChip,
@@ -76,6 +77,7 @@ import {
   openPrintableTermReport,
 } from '../../core/termReportExport';
 import { buildWordMasterySummary } from '../../core/wordMasteryInsights';
+import type { ChildLevelProgressRecord } from '../../core/homeworkMatrix';
 import type {
   ClassroomStudentSummary,
   CurriculumLevel,
@@ -95,6 +97,7 @@ import {
 import { playTactileSfx } from '../../services/mythAudio';
 import {
   fetchClassroomAnalytics,
+  fetchClassroomHomeworkProgress,
   type ClassroomAnalyticsBundle,
 } from '../../services/platformSupabase';
 import { usePlatformStore } from '../../store/usePlatformStore';
@@ -404,6 +407,7 @@ export function TeacherPortalScreen() {
 
   // Live Classroom Analytics state
   const [analytics, setAnalytics] = useState<ClassroomAnalyticsBundle | null>(null);
+  const [homeworkProgress, setHomeworkProgress] = useState<ChildLevelProgressRecord[]>([]);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [insightsStudentId, setInsightsStudentId] = useState<string | null>(null);
 
@@ -583,16 +587,18 @@ export function TeacherPortalScreen() {
       setLoadingWordMastery(true);
       try {
         const studentIds = activeStudents.map((s) => s.id);
-        const [bundle, events] = await Promise.all([
+        const [bundle, events, hwProgress] = await Promise.all([
           fetchClassroomAnalytics({
             classroomId: activeClassroomId,
             students: activeStudents,
             localChildren: children,
           }),
           studentIds.length > 0 ? fetchChildLearningEvents(studentIds) : Promise.resolve([]),
+          fetchClassroomHomeworkProgress(activeClassroomId),
         ]);
         setAnalytics(bundle);
         setLearningEvents(events);
+        setHomeworkProgress(hwProgress);
         if (showFeedback) {
           showToast({
             message: 'Classroom Insights Refreshed',
@@ -614,17 +620,24 @@ export function TeacherPortalScreen() {
   useEffect(() => {
     if (!activeClassroomId) {
       setAnalytics(null);
+      setHomeworkProgress([]);
       return;
     }
     let cancelled = false;
     setLoadingAnalytics(true);
-    void fetchClassroomAnalytics({
-      classroomId: activeClassroomId,
-      students: activeStudents,
-      localChildren: children,
-    })
-      .then((bundle) => {
-        if (!cancelled) setAnalytics(bundle);
+    void Promise.all([
+      fetchClassroomAnalytics({
+        classroomId: activeClassroomId,
+        students: activeStudents,
+        localChildren: children,
+      }),
+      fetchClassroomHomeworkProgress(activeClassroomId),
+    ])
+      .then(([bundle, hwProgress]) => {
+        if (!cancelled) {
+          setAnalytics(bundle);
+          setHomeworkProgress(hwProgress);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingAnalytics(false);
@@ -633,6 +646,28 @@ export function TeacherPortalScreen() {
       cancelled = true;
     };
   }, [activeClassroomId, activeStudents, children]);
+
+  const effectiveHomeworkProgress = useMemo<ChildLevelProgressRecord[]>(() => {
+    if (homeworkProgress.length > 0) return homeworkProgress;
+    if (analytics?.source !== 'local') return [];
+    const localRecords: ChildLevelProgressRecord[] = [];
+    for (const student of activeStudents) {
+      const childKey = student.linkedChildId ?? student.id;
+      const localChild = children.find((c) => c.id === childKey);
+      if (!localChild) continue;
+      for (const levelId of localChild.completedLevelIds) {
+        localRecords.push({
+          childId: childKey,
+          levelId,
+          completed: true,
+          starsEarned: localChild.levelStars[levelId] ?? 3,
+          bestScore: null,
+          completedAt: null,
+        });
+      }
+    }
+    return localRecords;
+  }, [homeworkProgress, analytics?.source, activeStudents, children]);
 
   const analyticsByStudentId = useMemo(
     () => new Map((analytics?.students ?? []).map((s) => [s.studentId, s])),
@@ -2589,6 +2624,16 @@ export function TeacherPortalScreen() {
                   </div>
                 </div>
               </MythCard>
+
+              {/* Homework Completion Matrix & GCSE Grade-Band Tracker */}
+              <HomeworkMatrixPanel
+                students={classroom.students}
+                releases={classroom.releases}
+                progressRecords={effectiveHomeworkProgress}
+                learningEvents={learningEvents}
+                loading={loadingAnalytics}
+                onOpenReleases={() => setTab('releases')}
+              />
 
               {/* Greek Word-Mastery Insights (All Class or Per-Student) */}
               <WordMasteryPanel
