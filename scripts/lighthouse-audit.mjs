@@ -143,6 +143,7 @@ function runLighthouseForUrl(targetUrl) {
     targetUrl,
     '--form-factor=mobile',
     '--throttling-method=simulate',
+    '--no-enable-error-reporting',
     '--chrome-flags=--headless=new --no-sandbox',
     '--output=json',
     `--output-path=${outputPath}`,
