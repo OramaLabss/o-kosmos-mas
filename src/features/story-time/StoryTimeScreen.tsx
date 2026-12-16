@@ -32,6 +32,10 @@ import {
   MythButton,
   MythModal,
 } from '../../components/ui/MythPrimitives';
+import {
+  isCompactViewport,
+  isFoldableUnfoldedViewport,
+} from '../../core/deviceViewportMatrix';
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../../core/greekAudioCatalog';
 import { AESOP_FABLES } from '../../core/levelRelease';
 import {
@@ -276,8 +280,9 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
   const [navHidden, setNavHidden] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return (
+      isCompactViewport(window.innerWidth, window.innerHeight) ||
+      isFoldableUnfoldedViewport(window.innerWidth, window.innerHeight) ||
       window.innerWidth < 1024 ||
-      window.innerHeight < 560 ||
       Boolean(window.matchMedia?.('(horizontal-viewport-segments: 2)')?.matches)
     );
   });
@@ -1162,7 +1167,7 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
 
   return (
     <div
-      className="relative flex h-dvh w-full flex-col overflow-hidden pt-[env(safe-area-inset-top)] text-[#F8FAFC]"
+      className="relative flex h-[100dvh] w-full flex-col overflow-hidden pt-[env(safe-area-inset-top)] text-[#F8FAFC]"
       style={{
         background:
           'radial-gradient(ellipse at 50% 8%, #1B3670 0%, #0D1B3E 58%, #071026 100%)',
@@ -1311,9 +1316,9 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
           </div>
         </div>
       ) : (
-        /* Pinned Compact Single-Row Top Header */
-        <header className="relative z-30 shrink-0 border-b-2 border-[#2A4684] bg-[#0D1B3E]/92 px-2.5 py-1.5 backdrop-blur-xs sm:px-3 sm:py-2 md:px-5">
-          <div className="mx-auto flex max-w-[1344px] items-center justify-between gap-1 sm:gap-2">
+        /* Pinned Ultra-Slim Single-Row Top Header (h-11 on mobile) */
+        <header className="relative z-30 flex h-11 shrink-0 items-center border-b-2 border-[#2A4684] bg-[#0D1B3E]/92 px-2.5 backdrop-blur-xs sm:h-12 sm:px-3 md:px-5">
+          <div className="mx-auto flex w-full max-w-[1344px] items-center justify-between gap-1 sm:gap-2">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <MythButton
                 variant="night"
@@ -1437,12 +1442,12 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
         </header>
       )}
 
-      {/* Zero-Scroll Fitted Main Stage (100% fits remaining viewport height!) */}
+      {/* Zero-Scroll Fitted Main Stage (100% fits remaining 100dvh viewport height!) */}
       <main
         className={`relative z-10 min-h-0 flex-1 overflow-hidden ${
           navHidden
-            ? 'px-1.5 py-1.5 sm:px-2.5 sm:py-2'
-            : 'px-2.5 py-1.5 sm:px-3 sm:py-2 md:px-5 md:py-3'
+            ? 'px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:px-2.5 sm:pt-2 sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+            : 'px-2 py-1.5 sm:px-3 sm:py-2 md:px-5 md:py-2.5'
         }`}
       >
         <div className="mx-auto flex h-full w-full max-w-[1344px] flex-col gap-3 xl:grid xl:grid-cols-12 xl:gap-4">
@@ -1660,7 +1665,7 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
                   : ''
               }`}
             >
-              <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden px-3 py-2 sm:px-5 sm:py-2.5">
+              <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden px-2.5 py-1.5 sm:px-5 sm:py-2.5">
                 {hasChoices && activeNode.choices ? (
                   <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 sm:gap-2">
                     <div className="flex min-h-0 flex-1 flex-col text-center">
@@ -1972,7 +1977,7 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
 
               {/* Compact Single-Row Tappable Chapter Words Strip (Horizontal Scroll on Tiny Screens, Zero Vertical Growth) */}
               <div
-                className="flex shrink-0 items-center gap-2 overflow-x-auto border-t-2 border-[#2A4684] bg-[#0F1E42] px-3 py-1.5 sm:px-4 sm:py-2"
+                className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-t-2 border-[#2A4684] bg-[#0F1E42] px-2.5 py-1 sm:gap-2 sm:px-4 sm:py-1.5"
                 onClickCapture={() => {
                   clearAutoAdvanceTimer();
                   if (isPlaying) {
@@ -2128,15 +2133,15 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
         </div>
       </main>
 
-      {/* Pinned Single-Row Bottom Audio Player Bar (Compact on Mobile & Desktop) */}
+      {/* Pinned Single-Row Bottom Audio Player Bar (Ultra-Slim on Mobile & Foldable) */}
       {!navHidden ? (
-        <footer className="relative z-30 shrink-0 border-t-2 border-[#2A4684] bg-[#0D1B3E]/95 px-2.5 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xs sm:px-3 sm:pt-2 md:px-5 md:pb-[calc(10px+env(safe-area-inset-bottom))]">
-          <div className="mx-auto flex w-full max-w-[1344px] items-center gap-2.5 rounded-[18px] border-2 border-[#2A4684] bg-[#14254E] px-3 py-1.5 sm:gap-4 sm:px-4 sm:py-2">
+        <footer className="relative z-30 shrink-0 border-t-2 border-[#2A4684] bg-[#0D1B3E]/95 px-2 pb-[calc(4px+env(safe-area-inset-bottom))] pt-1 backdrop-blur-xs sm:px-3 sm:pt-1.5 md:px-5 md:pb-[calc(8px+env(safe-area-inset-bottom))]">
+          <div className="mx-auto flex w-full max-w-[1344px] items-center gap-2 rounded-[16px] border-2 border-[#2A4684] bg-[#14254E] px-2.5 py-1 sm:gap-3.5 sm:rounded-[18px] sm:px-4 sm:py-1.5">
             <button
               type="button"
               onClick={handleTogglePlay}
               aria-label={isPlaying ? 'Pause Greek narration' : 'Play Greek narration'}
-              className="myth-tactile myth-btn-gold flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-12 sm:w-12"
+              className="myth-tactile myth-btn-gold flex h-9 w-9 shrink-0 items-center justify-center rounded-full sm:h-11 sm:w-11"
             >
               {isPlaying ? (
                 <Pause className="h-5 w-5 fill-current" />

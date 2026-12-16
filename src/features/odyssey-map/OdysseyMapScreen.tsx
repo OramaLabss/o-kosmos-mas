@@ -526,7 +526,7 @@ export function OdysseyMapScreen() {
         : 51;
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-gradient-to-b from-[#78C7F0] via-[#4BAFE3] to-[#2B8CC8] pt-[env(safe-area-inset-top)] text-aegean-navy md:pb-[env(safe-area-inset-bottom)]">
+    <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-gradient-to-b from-[#78C7F0] via-[#4BAFE3] to-[#2B8CC8] pt-[env(safe-area-inset-top)] text-aegean-navy md:pb-[env(safe-area-inset-bottom)]">
       {/* Bright Distant Horizon Sky Band, Puffy Clouds & Gentle Aegean Sea Ripples */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div
@@ -575,42 +575,40 @@ export function OdysseyMapScreen() {
         </svg>
       </div>
 
-      {/* Greek-First Top HUD Bar */}
-      <header className="relative z-30 shrink-0 border-b-2 border-aegean-border bg-cycladic-white/95 px-3 py-2.5 backdrop-blur-xs md:px-6 md:py-3">
-        <div className="mx-auto flex max-w-[1344px] flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <MythButton
-              variant="white"
-              size="portal"
-              icon={<ArrowLeft className="h-5 w-5" />}
+      {/* Slim Single-Row Greek-First Top HUD Bar */}
+      <header className="relative z-30 shrink-0 border-b-2 border-aegean-border bg-cycladic-white/95 px-2.5 py-1.5 backdrop-blur-xs md:px-6 md:py-2.5">
+        <div className="mx-auto flex max-w-[1344px] items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
               onClick={() => {
                 stopGreekAudio();
                 navigate('/kid/home');
               }}
-              className="!min-h-[48px] !px-4"
+              aria-label="Αρχική • Home"
+              className="myth-tactile myth-btn-white inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-black sm:h-10 sm:px-3.5 sm:text-[14px]"
             >
-              <BilingualLabel
-                el="Αρχική"
-                en="Home"
-                primary="el"
-                primaryClassName="text-[15px]"
-                secondaryClassName="text-[11px]"
-              />
-            </MythButton>
-            <div className="hidden items-center gap-2 rounded-2xl border-2 border-aegean-border bg-aegean-mist px-3.5 py-1.5 sm:inline-flex">
-              <Compass className="h-5 w-5 text-aegean-cobalt" />
+              <ArrowLeft className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
+              <span>Αρχική</span>
+            </button>
+            <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-aegean-border bg-aegean-mist px-2.5 py-1 sm:rounded-2xl sm:border-2 sm:px-3.5 sm:py-1.5">
+              <Compass className="h-4 w-4 shrink-0 text-aegean-cobalt sm:h-5 sm:w-5" aria-hidden="true" />
+              <span className="truncate text-[13px] font-black text-aegean-navy sm:hidden">
+                Χάρτης
+              </span>
               <BilingualLabel
                 el="Χάρτης Οδύσσειας"
                 en="Odyssey Map"
                 primary="el"
-                primaryClassName="text-[15.5px]"
-                secondaryClassName="text-[11.5px]"
+                className="hidden sm:flex"
+                primaryClassName="text-[15px]"
+                secondaryClassName="text-[11px]"
               />
             </div>
           </div>
 
-          {/* Center Bilingual Mode Badge */}
-          <div className="order-3 flex w-full justify-center md:order-2 md:w-auto">
+          {/* Center Bilingual Mode Badge (md+ only to keep mobile top bar a single slim row) */}
+          <div className="hidden justify-center md:flex">
             {isSchoolLinked && classroom ? (
               <div
                 className="inline-flex max-w-full items-center gap-2 rounded-full border-2 border-aegean-border bg-cycladic-white py-1 pl-1.5 pr-3.5 text-[13px] font-extrabold text-aegean-navy"
@@ -637,19 +635,19 @@ export function OdysseyMapScreen() {
           </div>
 
           {/* Right Stars & Sound */}
-          <div className="order-2 flex items-center gap-2 md:order-3">
-            <MythBadge tone="gold" className="px-3.5 py-1.5 text-[14.5px] tabular-nums">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <MythBadge tone="gold" className="px-2.5 py-1 text-[12.5px] tabular-nums sm:px-3.5 sm:py-1.5 sm:text-[14px]">
               <span>
-                {earnedStars} / {totalPossibleStars} ★
+                {earnedStars}/{totalPossibleStars} ★
               </span>
             </MythBadge>
             <button
               type="button"
               onClick={handleToggleMute}
               aria-label={soundMuted ? 'Unmute sound' : 'Mute sound'}
-              className="myth-tactile myth-btn-white flex h-12 w-12 items-center justify-center rounded-2xl"
+              className="myth-tactile myth-btn-white flex h-9 w-9 items-center justify-center rounded-full sm:h-11 sm:w-11 sm:rounded-2xl"
             >
-              {soundMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+              {soundMuted ? <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" /> : <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" />}
             </button>
           </div>
         </div>
@@ -657,21 +655,24 @@ export function OdysseyMapScreen() {
 
       {/* Main Archipelago Content */}
       <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="mx-auto flex min-h-full w-full max-w-[1344px] flex-col justify-between gap-5 px-4 pb-6 pt-4 md:pb-8 md:pt-5">
-        {/* Tappable Aegean Map Scenery Chips */}
+        <div className="mx-auto flex min-h-full w-full max-w-[1344px] flex-col justify-between gap-3 px-3 pb-4 pt-2 sm:gap-4 sm:px-4 md:pb-8 md:pt-4">
+        {/* Tappable Aegean Map Scenery Chips (compact single-row scroll on mobile) */}
         <section
           aria-label="Aegean Map Greek Words"
-          className="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-2 rounded-[22px] border-2 border-aegean-border bg-cycladic-white/85 px-4 py-3 backdrop-blur-xs sm:flex-row sm:justify-between"
+          className="mx-auto flex w-full max-w-[1120px] items-center gap-2 overflow-x-auto rounded-[18px] border-2 border-aegean-border bg-cycladic-white/90 px-2.5 py-1.5 backdrop-blur-xs sm:rounded-[22px] sm:justify-between sm:px-4 sm:py-2.5"
         >
+          <span className="shrink-0 text-[12px] font-black text-aegean-cobalt sm:hidden">
+            Αιγαίο:
+          </span>
           <BilingualLabel
             el="Άκουσε το Αιγαίο!"
             en="Tap Aegean words to hear Greek"
             primary="el"
-            className="shrink-0 text-center sm:text-left"
+            className="hidden shrink-0 text-left sm:flex"
             primaryClassName="text-[14.5px]"
             secondaryClassName="text-[11.5px]"
           />
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-2">
             {AEGEAN_SCENERY_WORDS.map((wordId) => (
               <GreekWordChip key={wordId} audioId={wordId} showPhonetic />
             ))}
@@ -1120,7 +1121,7 @@ export function OdysseyMapScreen() {
         </section>
 
         {/* Mobile (< md) Vertical Stepping-Stone Climb */}
-        <section aria-label="Mobile Island Climb" className="flex flex-col gap-5 md:hidden">
+        <section aria-label="Mobile Island Climb" className="flex flex-col gap-3.5 md:hidden">
           {([1, 2, 3] as const).map((term) => {
             const termLevels = resolvedLevels.filter((r) => r.level.termNumber === term);
             const termEl =
@@ -1137,17 +1138,17 @@ export function OdysseyMapScreen() {
                   : 'Term 3 • Mount Olympus';
 
             return (
-              <div key={term} className="flex flex-col gap-4">
-                <div className="myth-panel-static mx-auto rounded-2xl px-4 py-2 text-center">
+              <div key={term} className="flex flex-col gap-3">
+                <div className="myth-panel-static mx-auto rounded-full px-3.5 py-1 text-center">
                   <BilingualLabel
                     el={termEl}
                     en={termEn}
                     primary="el"
                     primaryClassName="text-xs"
-                    secondaryClassName="text-[11px]"
+                    secondaryClassName="text-[10.5px]"
                   />
                 </div>
-                <div className="relative flex flex-col items-center gap-6">
+                <div className="relative flex flex-col items-center gap-4">
                   {termLevels.map((item, idx) => {
                     const horizontalShift = idx % 2 === 0 ? '-translate-x-5' : 'translate-x-5';
                     return (
@@ -1164,55 +1165,55 @@ export function OdysseyMapScreen() {
         </div>
       </main>
 
-      {/* Mobile Pinned Bottom Action Card */}
+      {/* Mobile Pinned Bottom Action Card (Compact & Prominent Play Quest CTA) */}
       {selectedItem ? (
-        <div className="relative z-30 shrink-0 border-t-2 border-aegean-border bg-cycladic-white/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xs md:hidden">
-          <div className="mx-auto flex max-w-md flex-col gap-2">
+        <div className="relative z-30 shrink-0 border-t-2 border-aegean-border bg-cycladic-white/95 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xs md:hidden">
+          <div className="mx-auto flex max-w-md flex-col gap-1.5">
             {selectedQuest ? (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
                 {selectedQuest.wordIds.slice(0, 6).map((wordId) => (
                   <GreekWordChip
                     key={wordId}
                     audioId={wordId}
-                    className="shrink-0 !px-2.5 !py-1"
+                    className="shrink-0 !px-2 !py-0.5 !text-[11.5px]"
                   />
                 ))}
               </div>
             ) : null}
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="rounded-full bg-olympus-gold px-2.5 py-0.5 text-[11px] font-black text-aegean-navy">
+                  <span className="rounded-full bg-olympus-gold px-2 py-0.5 text-[10.5px] font-black text-aegean-navy">
                     {selectedQuest?.emoji ? `${selectedQuest.emoji} ` : ''}Επ. {selectedItem.level.levelIndex}
                   </span>
                   <span
-                    className={`truncate text-[11.5px] font-extrabold ${
+                    className={`truncate text-[11px] font-extrabold ${
                       isSelectedLocked ? 'text-locked-text' : 'text-olive-green'
                     }`}
                   >
                     {isSelectedLocked
-                      ? 'Δασκάλα • Locked'
+                      ? 'Κλειδωμένο'
                       : selectedItem.state === 'completed'
                         ? 'Ξανά • Replay'
                         : isSchoolLinked
-                          ? 'Ανοιχτό • Unlocked'
+                          ? 'Ανοιχτό'
                           : 'Έτοιμο • Ready'}
                   </span>
                 </div>
-                <div className="mt-0.5 truncate text-[16px] font-black text-aegean-navy">
+                <div className="mt-0.5 truncate text-[15px] font-black leading-tight text-aegean-navy">
                   {selectedItem.level.titleEl}
                 </div>
-                <div className="truncate text-[12px] font-bold text-aegean-navy-muted">
-                  {selectedItem.level.title} • {selectedItem.level.skillTopicEl}
+                <div className="truncate text-[11.5px] font-bold text-aegean-navy-muted">
+                  {selectedItem.level.title}
                 </div>
               </div>
 
               <MythButton
                 variant="olive"
-                size="kid"
+                size="portal"
                 disabled={isSelectedLocked}
                 onClick={() => openChallenge(selectedItem.level)}
-                className="shrink-0 !px-5"
+                className="shrink-0 !min-h-[44px] !px-4 !text-[14px]"
               >
                 {isSelectedLocked ? 'Locked' : 'Πάμε! • PLAY'}
               </MythButton>

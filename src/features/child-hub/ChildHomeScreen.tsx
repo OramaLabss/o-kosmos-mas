@@ -126,7 +126,7 @@ export function ChildHomeScreen() {
   };
 
   return (
-    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-gradient-to-b from-[#1F7BE0] via-[#409DF2] to-[#9AD7FF]">
+    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b from-[#1F7BE0] via-[#409DF2] to-[#9AD7FF]">
       {/* Fluffy white SVG clouds along left and right edges */}
       <div
         aria-hidden="true"
@@ -171,24 +171,24 @@ export function ChildHomeScreen() {
         src="/images/mythiko/scene_hills_left.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none select-none absolute bottom-[78px] left-0 z-0 w-[260px] object-contain sm:bottom-[86px] sm:w-[360px] lg:w-[430px]"
+        className="pointer-events-none select-none absolute bottom-[58px] left-0 z-0 w-[220px] object-contain sm:bottom-[72px] sm:w-[340px] lg:w-[430px]"
       />
       <img
         src="/images/mythiko/scene_hills_right.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none select-none absolute right-0 bottom-[78px] z-0 w-[260px] object-contain sm:bottom-[86px] sm:w-[360px] lg:w-[430px]"
+        className="pointer-events-none select-none absolute right-0 bottom-[58px] z-0 w-[220px] object-contain sm:bottom-[72px] sm:w-[340px] lg:w-[430px]"
       />
 
-      {/* Pinned Top Bar */}
-      <header className="relative shrink-0 z-30 w-full px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:px-6">
-        <div className="mx-auto flex max-w-[1344px] items-center justify-between gap-2.5">
+      {/* Pinned Slim Top Bar */}
+      <header className="relative shrink-0 z-30 w-full px-2.5 pt-[max(0.45rem,env(safe-area-inset-top))] pb-1 sm:px-6 sm:pt-[max(0.65rem,env(safe-area-inset-top))] sm:pb-2">
+        <div className="mx-auto flex max-w-[1344px] items-center justify-between gap-2">
           {/* Left: Clickable Child Switch Pill */}
           <button
             type="button"
             onClick={() => navigate('/profiles')}
             aria-label={`Αλλαγή προφίλ από ${activeChild.displayName} (Switch explorer)`}
-            className="myth-tactile myth-btn-white inline-flex min-h-[56px] items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3 sm:gap-2.5 sm:pr-4"
+            className="myth-tactile myth-btn-white inline-flex min-h-[42px] items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 sm:min-h-[50px] sm:gap-2.5 sm:py-1.5 sm:pl-1.5 sm:pr-4"
           >
             <MythAvatar
               name={activeChild.displayName}
@@ -196,12 +196,12 @@ export function ChildHomeScreen() {
               companion={activeChild.companion}
               size="sm"
             />
-            <span className="text-[15px] font-black text-aegean-navy sm:text-[16px]">
+            <span className="max-w-[92px] truncate text-[13.5px] font-black text-aegean-navy sm:max-w-none sm:text-[16px]">
               {activeChild.displayName}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-aegean-mist px-2.5 py-1 text-[12px] font-extrabold text-aegean-cobalt">
+            <span className="inline-flex items-center gap-1 rounded-full bg-aegean-mist px-1.5 py-0.5 text-[11px] font-extrabold text-aegean-cobalt sm:px-2.5 sm:py-1 sm:text-[12px]">
               <ArrowRightLeft className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
-              <span>Αλλαγή</span>
+              <span className="hidden min-[400px]:inline">Αλλαγή</span>
               <span className="hidden text-[11px] font-bold text-aegean-navy-muted sm:inline">
                 • Switch
               </span>
@@ -223,30 +223,31 @@ export function ChildHomeScreen() {
           </div>
 
           {/* Right: Olympus Gold Level/Stars Pill + Sound Mute Toggle */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <div
-              className="inline-flex min-h-[46px] items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-3.5 py-1.5 text-[14px] font-black text-aegean-navy tabular-nums sm:px-4 sm:text-[15px]"
+              className="inline-flex min-h-[38px] items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-2.5 py-1 text-[12.5px] font-black text-aegean-navy tabular-nums sm:min-h-[44px] sm:px-4 sm:py-1.5 sm:text-[15px]"
               aria-label={`Επίπεδο ${currentLevel}, ${activeChild.starBalance} αστέρια (Level ${currentLevel}, ${activeChild.starBalance} stars)`}
             >
-              Επίπεδο {currentLevel} • {activeChild.starBalance} ★
+              <span className="sm:hidden">Επ. {currentLevel} • {activeChild.starBalance} ★</span>
+              <span className="hidden sm:inline">Επίπεδο {currentLevel} • {activeChild.starBalance} ★</span>
             </div>
             <button
               type="button"
               onClick={toggleSoundMuted}
               aria-label={soundMuted ? 'Άνοιγμα ήχου (Unmute sound)' : 'Σίγαση (Mute sound)'}
               aria-pressed={soundMuted}
-              className="myth-tactile myth-btn-white flex h-14 w-14 shrink-0 items-center justify-center rounded-full"
+              className="myth-tactile myth-btn-white flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-12 sm:w-12"
             >
               {soundMuted ? (
-                <VolumeX className="h-6 w-6 stroke-[2.5] text-aegean-navy" aria-hidden="true" />
+                <VolumeX className="h-5 w-5 stroke-[2.5] text-aegean-navy sm:h-6 sm:w-6" aria-hidden="true" />
               ) : (
-                <Volume2 className="h-6 w-6 stroke-[2.5] text-aegean-cobalt" aria-hidden="true" />
+                <Volume2 className="h-5 w-5 stroke-[2.5] text-aegean-cobalt sm:h-6 sm:w-6" aria-hidden="true" />
               )}
             </button>
           </div>
         </div>
         {activeChild?.classroomId && classroom ? (
-          <div className="mt-1.5 flex w-full justify-center lg:hidden">
+          <div className="mt-1 flex w-full justify-center lg:hidden">
             <SchoolBrandPill
               schoolName={classroom.schoolName}
               logoUrl={classroom.schoolLogoUrl}
@@ -256,16 +257,16 @@ export function ChildHomeScreen() {
       </header>
 
       {/* Scrollable Middle Content */}
-      <main className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-3.5 py-3 sm:px-6 sm:py-4">
-        <div className="mx-auto flex min-h-full w-full max-w-[1140px] flex-col justify-center gap-4 sm:gap-5">
-          {/* Hero Welcome Banner */}
+      <main className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-2.5 py-1.5 sm:px-6 sm:py-3">
+        <div className="mx-auto flex min-h-full w-full max-w-[1140px] flex-col justify-start gap-2.5 sm:justify-center sm:gap-4 [@media(max-height:700px)]:gap-2">
+          {/* Compact Hero Welcome Banner (0px vertical shift when tapping companions) */}
           <section
             aria-label="Hero welcome banner"
-            className="rounded-[28px] border-[3px] border-aegean-navy bg-cycladic-white px-4 py-3.5 shadow-[0_5px_0_#0B2545] sm:px-6 sm:py-4"
+            className="rounded-[20px] border-[2.5px] border-aegean-navy bg-cycladic-white px-3 py-2 shadow-[0_4px_0_#0B2545] sm:rounded-[28px] sm:border-[3px] sm:px-5 sm:py-3.5 sm:shadow-[0_5px_0_#0B2545]"
           >
-            <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:gap-6">
-              {/* Clickable Companions on the Left */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-5">
+              {/* Clickable Companions Strip (single compact row on mobile) */}
+              <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
                 {HERO_COMPANIONS.map((companion) => {
                   const isSelected = activeCompanionAudio === companion.audioId;
                   return (
@@ -277,21 +278,21 @@ export function ChildHomeScreen() {
                         playGreekAudio(companion.audioId);
                       }}
                       aria-label={`Hear ${companion.el} (${companion.en}) in Greek`}
-                      className={`myth-tactile inline-flex items-center gap-2 rounded-2xl border-2 border-aegean-cobalt bg-olympus-cream p-1.5 pr-2.5 text-left shadow-[0_3px_0_#0B4F9C] active:translate-y-[2px] active:shadow-[0_1px_0_#0B4F9C] ${
-                        isSelected ? 'ring-4 ring-olympus-gold' : 'hover:bg-[#FEF3C7]'
+                      className={`myth-tactile inline-flex min-w-0 items-center gap-1.5 rounded-xl border-2 border-aegean-cobalt bg-olympus-cream p-1 pr-1.5 text-left shadow-[0_2px_0_#0B4F9C] active:translate-y-[2px] active:shadow-[0_1px_0_#0B4F9C] sm:gap-2 sm:rounded-2xl sm:p-1.5 sm:pr-2.5 sm:shadow-[0_3px_0_#0B4F9C] ${
+                        isSelected ? 'ring-3 ring-olympus-gold sm:ring-4' : 'hover:bg-[#FEF3C7]'
                       }`}
                     >
                       <img
                         src={companion.imgSrc}
                         alt={companion.en}
-                        className="h-11 w-11 shrink-0 rounded-xl object-cover sm:h-12 sm:w-12"
+                        className="h-8 w-8 shrink-0 rounded-lg object-cover sm:h-11 sm:w-11 sm:rounded-xl"
                         draggable={false}
                       />
-                      <span className="flex flex-col leading-tight">
-                        <span className="text-[13px] font-black text-aegean-navy">
+                      <span className="flex min-w-0 flex-col leading-tight">
+                        <span className="truncate text-[11.5px] font-black text-aegean-navy sm:text-[13px]">
                           {companion.el}
                         </span>
-                        <span className="text-[11px] font-bold text-aegean-navy-muted">
+                        <span className="hidden truncate text-[10.5px] font-bold text-aegean-navy-muted sm:inline">
                           {companion.en}
                         </span>
                       </span>
@@ -301,22 +302,19 @@ export function ChildHomeScreen() {
               </div>
 
               {/* Bold Greek-first Greeting (swaps in-place with 0px layout shift) */}
-              <div className="flex flex-1 items-center justify-between gap-3">
+              <div className="flex flex-1 items-center justify-between gap-2.5">
                 <div className="min-w-0 flex-1">
-                  <div className="mb-1.5 md:hidden">
-                    <MythCrest clickable primary="el" />
-                  </div>
                   <div className="grid">
                     {/* Invisible height baseline to guarantee 0px vertical shift across breakpoints */}
                     <div
                       aria-hidden="true"
-                      className="invisible pointer-events-none select-none col-start-1 row-start-1 min-h-[60px] flex flex-col justify-center"
+                      className="invisible pointer-events-none select-none col-start-1 row-start-1 min-h-[42px] flex flex-col justify-center sm:min-h-[54px]"
                     >
-                      <span className="text-[21px] font-black leading-[1.15] tracking-tight sm:text-[28px]">
+                      <span className="text-[17px] font-black leading-[1.15] tracking-tight sm:text-[25px]">
                         Γεια σου, {activeChild.displayName}!
                       </span>
-                      <span className="mt-0.5 text-[13.5px] font-bold sm:text-[15.5px]">
-                        Τι θα παίξουμε σήμερα; • What shall we play today, {activeChild.displayName}?
+                      <span className="mt-0.5 text-[12px] font-bold sm:text-[14.5px]">
+                        Τι θα παίξουμε σήμερα; • What shall we play today?
                       </span>
                     </div>
 
@@ -324,39 +322,40 @@ export function ChildHomeScreen() {
                       <div
                         role="status"
                         aria-live="polite"
-                        className="col-start-1 row-start-1 min-h-[60px] flex flex-col justify-center"
+                        className="col-start-1 row-start-1 min-h-[42px] flex flex-col justify-center sm:min-h-[54px]"
                       >
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <Volume2
-                            className="h-5 w-5 shrink-0 text-aegean-cobalt"
+                            className="h-4 w-4 shrink-0 text-aegean-cobalt sm:h-5 sm:w-5"
                             aria-hidden="true"
                           />
-                          <h1 className="text-[20px] font-black leading-[1.15] tracking-tight text-aegean-navy sm:text-[25px]">
+                          <h1 className="truncate text-[16.5px] font-black leading-[1.15] tracking-tight text-aegean-navy sm:text-[23px]">
                             «{activeSpeechEntry.el}!»{' '}
-                            <span className="text-[15px] font-extrabold text-aegean-navy-muted sm:text-[18px]">
+                            <span className="text-[13px] font-extrabold text-aegean-navy-muted sm:text-[17px]">
                               • {activeSpeechEntry.en}
-                              {activeSpeechEntry.phonetic ? ` (${activeSpeechEntry.phonetic})` : ''}
                             </span>
                           </h1>
                         </div>
-                        <p className="mt-1 text-[13.5px] font-bold text-aegean-cobalt sm:text-[15px]">
-                          Ελληνικά • Greek companion word
+                        <p className="mt-0.5 truncate text-[11.5px] font-bold text-aegean-cobalt sm:text-[14px]">
+                          {activeSpeechEntry.phonetic
+                            ? `${activeSpeechEntry.phonetic} • Greek companion word`
+                            : 'Ελληνικά • Greek companion word'}
                         </p>
                       </div>
                     ) : (
-                      <div className="col-start-1 row-start-1 min-h-[60px] flex flex-col justify-center">
-                        <h1 className="text-[21px] font-black leading-[1.15] tracking-tight text-aegean-navy sm:text-[28px]">
+                      <div className="col-start-1 row-start-1 min-h-[42px] flex flex-col justify-center sm:min-h-[54px]">
+                        <h1 className="truncate text-[17px] font-black leading-[1.15] tracking-tight text-aegean-navy sm:text-[25px]">
                           Γεια σου, {activeChild.displayName}!
                         </h1>
-                        <p className="mt-0.5 text-[13.5px] font-bold text-aegean-navy-muted sm:text-[15.5px]">
-                          Τι θα παίξουμε σήμερα; • What shall we play today, {activeChild.displayName}?
+                        <p className="mt-0.5 truncate text-[12px] font-bold text-aegean-navy-muted sm:text-[14.5px]">
+                          Τι θα παίξουμε σήμερα; • What shall we play today?
                         </p>
                       </div>
                     )}
                   </div>
                 </div>
                 <Sparkles
-                  className="hidden h-7 w-7 shrink-0 text-olympus-gold-border sm:block"
+                  className="hidden h-6 w-6 shrink-0 text-olympus-gold-border sm:block"
                   aria-hidden="true"
                 />
               </div>
@@ -405,10 +404,10 @@ export function ChildHomeScreen() {
             </section>
           ) : null}
 
-        {/* 2x2 Tactile Illustrated Destination Cards */}
+        {/* 2x2 Tactile Illustrated Destination Cards — Front & Center Above the Fold */}
         <section
           aria-label="Game destinations"
-          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5"
+          className="grid grid-cols-2 gap-2.5 sm:gap-4"
         >
           {/* 1. Odyssey Map */}
           <button
@@ -418,28 +417,28 @@ export function ChildHomeScreen() {
               navigate('/kid/map');
             }}
             aria-label="Χάρτης Οδύσσειας (Odyssey Map)"
-            className="myth-tactile flex w-full flex-col overflow-hidden rounded-[24px] border-[3px] border-aegean-cobalt bg-cycladic-white p-2.5 text-left shadow-[0_6px_0_#0B4F9C] hover:bg-[#F8FBFF] active:translate-y-[3px] active:shadow-[0_3px_0_#0B4F9C] sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+            className="myth-tactile flex w-full flex-col overflow-hidden rounded-[18px] border-[2.5px] border-aegean-cobalt bg-cycladic-white p-1.5 text-left shadow-[0_4px_0_#0B4F9C] hover:bg-[#F8FBFF] active:translate-y-[2px] active:shadow-[0_2px_0_#0B4F9C] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-[24px] sm:border-[3px] sm:p-2.5 sm:shadow-[0_6px_0_#0B4F9C]"
           >
-            <div className="flex flex-1 flex-col justify-center px-2.5 py-2 sm:pl-4 sm:pr-1">
+            <div className="flex flex-1 flex-col justify-center px-1.5 pt-1.5 pb-1 sm:py-2 sm:pl-4 sm:pr-1">
               <BilingualLabel
                 el="Χάρτης Οδύσσειας"
-                en={`Odyssey Map • Level ${currentLevel}`}
+                en={`Odyssey Map • Lvl ${currentLevel}`}
                 primary="el"
-                primaryClassName="text-[20px] sm:text-[23px] leading-tight"
-                secondaryClassName="mt-1 text-[13.5px] sm:text-[14.5px]"
+                primaryClassName="text-[14.5px] leading-tight sm:text-[22px]"
+                secondaryClassName="mt-0.5 text-[11px] sm:mt-1 sm:text-[14px]"
               />
             </div>
-            <div className="relative order-first shrink-0 overflow-hidden rounded-[16px] sm:order-last">
+            <div className="relative order-first shrink-0 overflow-hidden rounded-[12px] sm:order-last sm:rounded-[16px]">
               <img
                 src="/images/mythiko/card_odyssey_map.jpg"
                 alt="Aegean island map with Greek sailboat and dotted adventure path"
-                className="h-[112px] w-full rounded-[16px] object-cover sm:h-[132px] sm:w-[210px] lg:w-[235px]"
+                className="h-[82px] w-full rounded-[12px] object-cover sm:h-[126px] sm:w-[190px] sm:rounded-[16px] lg:w-[235px]"
                 draggable={false}
               />
               {hasUnplayedUnlockedLevel ? (
-                <div className="absolute top-2 right-2">
-                  <MythBadge tone="olive" className="shadow-sm">
-                    Νέο! • New Level!
+                <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2">
+                  <MythBadge tone="olive" className="!px-2 !py-0.5 !text-[10.5px] shadow-sm sm:!px-2.5 sm:!text-[12px]">
+                    Νέο!
                   </MythBadge>
                 </div>
               ) : null}
@@ -454,28 +453,28 @@ export function ChildHomeScreen() {
               navigate('/kid/village');
             }}
             aria-label="Ανοιχτός Κόσμος (Open World, My Village)"
-            className="myth-tactile flex w-full flex-col overflow-hidden rounded-[24px] border-[3px] border-aegean-cobalt bg-cycladic-white p-2.5 text-left shadow-[0_6px_0_#0B4F9C] hover:bg-[#F8FBFF] active:translate-y-[3px] active:shadow-[0_3px_0_#0B4F9C] sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+            className="myth-tactile flex w-full flex-col overflow-hidden rounded-[18px] border-[2.5px] border-aegean-cobalt bg-cycladic-white p-1.5 text-left shadow-[0_4px_0_#0B4F9C] hover:bg-[#F8FBFF] active:translate-y-[2px] active:shadow-[0_2px_0_#0B4F9C] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-[24px] sm:border-[3px] sm:p-2.5 sm:shadow-[0_6px_0_#0B4F9C]"
           >
-            <div className="flex flex-1 flex-col justify-center px-2.5 py-2 sm:pl-4 sm:pr-1">
+            <div className="flex flex-1 flex-col justify-center px-1.5 pt-1.5 pb-1 sm:py-2 sm:pl-4 sm:pr-1">
               <BilingualLabel
                 el="Ανοιχτός Κόσμος"
-                en="Open World • My Village"
+                en="3D Aegean Village"
                 primary="el"
-                primaryClassName="text-[20px] sm:text-[23px] leading-tight"
-                secondaryClassName="mt-1 text-[13.5px] sm:text-[14.5px]"
+                primaryClassName="text-[14.5px] leading-tight sm:text-[22px]"
+                secondaryClassName="mt-0.5 text-[11px] sm:mt-1 sm:text-[14px]"
               />
             </div>
-            <div className="relative order-first shrink-0 overflow-hidden rounded-[16px] sm:order-last">
+            <div className="relative order-first shrink-0 overflow-hidden rounded-[12px] sm:order-last sm:rounded-[16px]">
               <img
                 src="/images/mythiko/card_open_world.jpg"
                 alt="Sunlit Cycladic blue-domed village plaza and olive tree"
-                className="h-[112px] w-full rounded-[16px] object-cover sm:h-[132px] sm:w-[210px] lg:w-[235px]"
+                className="h-[82px] w-full rounded-[12px] object-cover sm:h-[126px] sm:w-[190px] sm:rounded-[16px] lg:w-[235px]"
                 draggable={false}
               />
               {hasVillageGifts ? (
-                <div className="absolute top-2 right-2">
-                  <MythBadge tone="gold" className="shadow-sm">
-                    Δώρο! • NEW
+                <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2">
+                  <MythBadge tone="gold" className="!px-2 !py-0.5 !text-[10.5px] shadow-sm sm:!px-2.5 sm:!text-[12px]">
+                    Δώρο!
                   </MythBadge>
                 </div>
               ) : null}
@@ -490,22 +489,22 @@ export function ChildHomeScreen() {
               navigate('/kid/stories');
             }}
             aria-label="Ώρα Παραμυθιού (Story Time, Aesop's Fables)"
-            className="myth-tactile flex w-full flex-col overflow-hidden rounded-[24px] border-[3px] border-aegean-cobalt bg-cycladic-white p-2.5 text-left shadow-[0_6px_0_#0B4F9C] hover:bg-[#F8FBFF] active:translate-y-[3px] active:shadow-[0_3px_0_#0B4F9C] sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+            className="myth-tactile flex w-full flex-col overflow-hidden rounded-[18px] border-[2.5px] border-aegean-cobalt bg-cycladic-white p-1.5 text-left shadow-[0_4px_0_#0B4F9C] hover:bg-[#F8FBFF] active:translate-y-[2px] active:shadow-[0_2px_0_#0B4F9C] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-[24px] sm:border-[3px] sm:p-2.5 sm:shadow-[0_6px_0_#0B4F9C]"
           >
-            <div className="flex flex-1 flex-col justify-center px-2.5 py-2 sm:pl-4 sm:pr-1">
+            <div className="flex flex-1 flex-col justify-center px-1.5 pt-1.5 pb-1 sm:py-2 sm:pl-4 sm:pr-1">
               <BilingualLabel
                 el="Ώρα Παραμυθιού"
-                en="Story Time • Aesop's Fables"
+                en="Story Time • Aesop"
                 primary="el"
-                primaryClassName="text-[20px] sm:text-[23px] leading-tight"
-                secondaryClassName="mt-1 text-[13.5px] sm:text-[14.5px]"
+                primaryClassName="text-[14.5px] leading-tight sm:text-[22px]"
+                secondaryClassName="mt-0.5 text-[11px] sm:mt-1 sm:text-[14px]"
               />
             </div>
-            <div className="relative order-first shrink-0 overflow-hidden rounded-[16px] sm:order-last">
+            <div className="relative order-first shrink-0 overflow-hidden rounded-[12px] sm:order-last sm:rounded-[16px]">
               <img
                 src="/images/mythiko/card_story_time.jpg"
                 alt="Moonlit Greek stone amphitheater with Tortoise and Hare around a lantern"
-                className="h-[112px] w-full rounded-[16px] object-cover sm:h-[132px] sm:w-[210px] lg:w-[235px]"
+                className="h-[82px] w-full rounded-[12px] object-cover sm:h-[126px] sm:w-[190px] sm:rounded-[16px] lg:w-[235px]"
                 draggable={false}
               />
             </div>
@@ -519,40 +518,41 @@ export function ChildHomeScreen() {
               navigate('/kid/games');
             }}
             aria-label="Μικρά Παιχνίδια (Mini Games, Quick Quests)"
-            className="myth-tactile flex w-full flex-col overflow-hidden rounded-[24px] border-[3px] border-aegean-cobalt bg-cycladic-white p-2.5 text-left shadow-[0_6px_0_#0B4F9C] hover:bg-[#F8FBFF] active:translate-y-[3px] active:shadow-[0_3px_0_#0B4F9C] sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+            className="myth-tactile flex w-full flex-col overflow-hidden rounded-[18px] border-[2.5px] border-aegean-cobalt bg-cycladic-white p-1.5 text-left shadow-[0_4px_0_#0B4F9C] hover:bg-[#F8FBFF] active:translate-y-[2px] active:shadow-[0_2px_0_#0B4F9C] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-[24px] sm:border-[3px] sm:p-2.5 sm:shadow-[0_6px_0_#0B4F9C]"
           >
-            <div className="flex flex-1 flex-col justify-center px-2.5 py-2 sm:pl-4 sm:pr-1">
+            <div className="flex flex-1 flex-col justify-center px-1.5 pt-1.5 pb-1 sm:py-2 sm:pl-4 sm:pr-1">
               <BilingualLabel
                 el="Μικρά Παιχνίδια"
-                en="Mini Games • Quick Quests"
+                en="Mini Games • +★"
                 primary="el"
-                primaryClassName="text-[20px] sm:text-[23px] leading-tight"
-                secondaryClassName="mt-1 text-[13.5px] sm:text-[14.5px]"
+                primaryClassName="text-[14.5px] leading-tight sm:text-[22px]"
+                secondaryClassName="mt-0.5 text-[11px] sm:mt-1 sm:text-[14px]"
               />
-              <span className="mt-2 inline-flex self-start items-center gap-1 rounded-full border-2 border-olympus-gold-border bg-olympus-cream px-2.5 py-0.5 text-[11.5px] font-black text-aegean-navy">
+              <span className="mt-1.5 hidden self-start items-center gap-1 rounded-full border-2 border-olympus-gold-border bg-olympus-cream px-2.5 py-0.5 text-[11.5px] font-black text-aegean-navy sm:inline-flex">
                 Άκου & Βρες • +★
               </span>
             </div>
-            <div className="relative order-first shrink-0 overflow-hidden rounded-[16px] sm:order-last">
+            <div className="relative order-first shrink-0 overflow-hidden rounded-[12px] sm:order-last sm:rounded-[16px]">
               <img
                 src="/images/mythiko/card_mini_games.jpg"
                 alt="Terracotta ABC Greek amphora, 1-2-3 blocks, and Baby Pegasus puzzle"
-                className="h-[112px] w-full rounded-[16px] object-cover sm:h-[132px] sm:w-[210px] lg:w-[235px]"
+                className="h-[82px] w-full rounded-[12px] object-cover sm:h-[126px] sm:w-[190px] sm:rounded-[16px] lg:w-[235px]"
                 draggable={false}
               />
             </div>
           </button>
         </section>
 
-        {/* Interactive Aegean Vocabulary Strip neatly centered over the hills above KidBottomNav */}
+        {/* Interactive Aegean Vocabulary Strip (compact single-row scroll on tiny phones) */}
         <section
           aria-label="Aegean Greek vocabulary hotspots"
-          className="myth-panel-static mx-auto flex w-full max-w-[900px] flex-wrap items-center justify-center gap-2 rounded-2xl bg-cycladic-white/95 px-4 py-2.5 backdrop-blur-xs sm:justify-between"
+          className="myth-panel-static mx-auto flex w-full max-w-[900px] items-center gap-2 overflow-x-auto rounded-2xl bg-cycladic-white/95 px-3 py-1.5 backdrop-blur-xs sm:flex-wrap sm:justify-between sm:px-4 sm:py-2"
         >
-          <span className="text-[13px] font-black text-aegean-cobalt">
-            Ελληνικές Λέξεις • Tap to hear Greek:
+          <span className="shrink-0 text-[12px] font-black text-aegean-cobalt sm:text-[13px]">
+            Λέξεις:
+            <span className="hidden sm:inline"> • Tap to hear Greek</span>
           </span>
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-2">
             <GreekWordChip audioId="word_elia" showPhonetic />
             <GreekWordChip audioId="word_karavi" showPhonetic />
             <GreekWordChip audioId="word_ilios" showPhonetic />

@@ -24,6 +24,7 @@ import {
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
 import { LegalFooter } from '../../components/ui/LegalFooter';
 import { SchoolCoBrandBanner, SchoolLogoAvatar } from '../../components/ui/SchoolBrandBadge';
+import { WordMasteryPanel } from '../../components/ui/WordMasteryPanel';
 import {
   GreekWordChip,
   MythAvatar,
@@ -39,7 +40,12 @@ import {
 } from '../../components/ui/MythPrimitives';
 import { WEEKLY_PRACTICE_WORDS } from '../../core/greekAudioCatalog';
 import { CURRICULUM_LEVELS, getNextScheduledRelease } from '../../core/levelRelease';
+import { buildWordMasterySummary } from '../../core/wordMasteryInsights';
 import type { CurriculumLevel, GreekWearable, LaurelSkill, MythicCompanion } from '../../core/types';
+import {
+  fetchChildLearningEvents,
+  type ChildLearningEventRecord,
+} from '../../services/analyticsTracker';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
 
@@ -167,6 +173,42 @@ export function ParentHomeScreen() {
 
   // Class Story filter
   const [storyFilter, setStoryFilter] = useState<'all' | 'posts' | 'laurels'>('all');
+
+  // Greek Word-Mastery learning events
+  const [learningEvents, setLearningEvents] = useState<ChildLearningEventRecord[]>([]);
+  const [loadingWordMastery, setLoadingWordMastery] = useState(false);
+
+  const childIdsKey = useMemo(() => children.map((c) => c.id).join(','), [children]);
+
+  useEffect(() => {
+    const ids = childIdsKey ? childIdsKey.split(',') : [];
+    if (ids.length === 0) {
+      setLearningEvents([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingWordMastery(true);
+    void fetchChildLearningEvents(ids)
+      .then((records) => {
+        if (!cancelled) setLearningEvents(records);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingWordMastery(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [childIdsKey]);
+
+  const activeChild = useMemo(
+    () => children.find((c) => c.id === activeChildId) ?? children[0] ?? null,
+    [children, activeChildId],
+  );
+
+  const activeChildWordMastery = useMemo(
+    () => buildWordMasterySummary(learningEvents, activeChild?.id),
+    [learningEvents, activeChild],
+  );
 
   // Parent Gate PIN form state
   const [currentPinInput, setCurrentPinInput] = useState('');
@@ -461,23 +503,63 @@ export function ParentHomeScreen() {
       <div className="flex-1 min-w-0 min-h-0 md:h-full flex flex-col overflow-hidden">
         {/* Pinned Top Header */}
         <header className="shrink-0 z-30 md:z-20 border-b-[2.5px] border-aegean-border bg-cycladic-white">
-          <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 md:py-4 lg:px-8">
-            <div className="min-w-0">
-              <div className="mb-1.5 flex items-center gap-2 md:hidden">
+          <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-1.5 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3 md:py-4 lg:px-8">
+            {/* Compact Mobile Top Row (< md) */}
+            <div className="flex items-center justify-between gap-2 md:hidden">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <MythCrest primary="en" clickable />
-                <MythBadge tone="cobalt">PARENT HUB</MythBadge>
+                <MythBadge tone="cobalt" className="hidden sm:inline-flex">
+                  PARENT HUB
+                </MythBadge>
               </div>
-              <h1 className="text-[20px] sm:text-[26px] lg:text-[30px] font-black tracking-tight text-aegean-navy leading-tight">
-                Good Evening, {family.parentName}
-              </h1>
-              <p className="mt-0.5 hidden sm:block text-[14px] font-bold text-aegean-navy-muted">
-                {classroom
-                  ? `Celebrate Odyssey milestones, school updates from ${classroom.teacherDisplayName}, and calm bedtime balance.`
-                  : 'Celebrate Odyssey milestones, bilingual Greek practice, and calm bedtime balance.'}
-              </p>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <MythButton
+                  variant="gold"
+                  size="sm"
+                  className="min-h-[34px] px-2.5 py-1 text-xs"
+                  icon={<Sparkles className="h-3.5 w-3.5" />}
+                  onClick={handleSwitchToKidMode}
+                >
+                  Kid Mode
+                </MythButton>
+                <MythButton
+                  variant="white"
+                  size="sm"
+                  disabled={signingOut}
+                  aria-label="Sign Out"
+                  className="min-h-[34px] px-2.5 py-1 text-xs sm:hidden"
+                  icon={<LogOut className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                  onClick={() => void handleSignOut()}
+                >
+                  <span className="sr-only">Sign Out</span>
+                </MythButton>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-center justify-between gap-2 sm:block">
+              <div className="min-w-0">
+                <h1 className="truncate text-[17px] sm:text-[26px] lg:text-[30px] font-black tracking-tight text-aegean-navy leading-tight">
+                  Good Evening, {family.parentName}
+                </h1>
+                <p className="mt-0.5 hidden sm:block text-[14px] font-bold text-aegean-navy-muted">
+                  {classroom
+                    ? `Celebrate Odyssey milestones, school updates from ${classroom.teacherDisplayName}, and calm bedtime balance.`
+                    : 'Celebrate Odyssey milestones, bilingual Greek practice, and calm bedtime balance.'}
+                </p>
+              </div>
+
+              <MythButton
+                variant="cobalt"
+                size="sm"
+                className="shrink-0 min-h-[34px] px-2.5 py-1 text-xs sm:hidden"
+                icon={<Plus className="h-3.5 w-3.5" strokeWidth={2.8} />}
+                onClick={() => setShowAddModal(true)}
+              >
+                Add Child
+              </MythButton>
+            </div>
+
+            <div className="hidden sm:flex flex-wrap items-center gap-2">
               <MythButton
                 variant="cobalt"
                 size="sm"
@@ -497,26 +579,16 @@ export function ParentHomeScreen() {
               >
                 {signingOut ? 'Signing Out...' : 'Sign Out'}
               </MythButton>
-              <div className="md:hidden">
-                <MythButton
-                  variant="gold"
-                  size="sm"
-                  icon={<Sparkles className="h-4 w-4" />}
-                  onClick={handleSwitchToKidMode}
-                >
-                  Kid Mode
-                </MythButton>
-              </div>
             </div>
           </div>
         </header>
 
         {/* Scrollable Inner Workspace */}
         <main className="flex-1 min-h-0 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1280px] px-4 py-5 sm:px-6 md:py-7 lg:px-8">
+          <div className="mx-auto w-full max-w-[1280px] px-3 py-3 sm:px-6 sm:py-5 md:py-7 lg:px-8">
 
           {hasLinkedSchool && classroom ? (
-            <div className="mb-6">
+            <div className="mb-4 sm:mb-6">
               <SchoolCoBrandBanner
                 schoolName={classroom.schoolName}
                 logoUrl={classroom.schoolLogoUrl}
@@ -533,7 +605,7 @@ export function ParentHomeScreen() {
 
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' ? (
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4 sm:gap-6">
               {hasLinkedSchool && weeklyQuests.length > 0 ? (
                 <section aria-labelledby="parent-weekly-quest-heading">
                   <MythCard
@@ -725,6 +797,33 @@ export function ParentHomeScreen() {
                   </div>
                 )}
               </section>
+
+              {/* Greek Word-Mastery Insights Panel */}
+              {activeChild ? (
+                <section aria-label="Greek Word Mastery Insights">
+                  <WordMasteryPanel
+                    summary={activeChildWordMastery}
+                    subjectName={activeChild.displayName}
+                    loading={loadingWordMastery}
+                    headerRight={
+                      children.length > 1 ? (
+                        <select
+                          aria-label="Choose child for word mastery insights"
+                          value={activeChild.id}
+                          onChange={(e) => selectChild(e.target.value)}
+                          className="min-h-[36px] rounded-[12px] border-2 border-aegean-border bg-aegean-mist px-3 py-1 text-xs sm:text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                        >
+                          {children.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.displayName}
+                            </option>
+                          ))}
+                        </select>
+                      ) : undefined
+                    }
+                  />
+                </section>
+              ) : null}
 
               {/* Bilingual Greek Vocabulary Practice Panel (Flat Static) */}
               <section aria-labelledby="weekly-greek-words-heading">
@@ -1687,7 +1786,7 @@ export function ParentHomeScreen() {
       {/* Mobile Bottom Tab Bar (< md, pinned at bottom) */}
       <nav
         aria-label="Parent Hub mobile navigation"
-        className="shrink-0 z-30 flex items-center justify-around gap-1.5 border-t-[2.5px] border-aegean-border bg-cycladic-white px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
+        className="shrink-0 z-30 flex items-center justify-around gap-1 border-t-[2.5px] border-aegean-border bg-cycladic-white px-1.5 pt-1.5 pb-[calc(0.35rem+env(safe-area-inset-bottom))] md:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -1697,14 +1796,14 @@ export function ParentHomeScreen() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`myth-tactile relative flex min-h-[46px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px] px-1 py-1 text-[11px] font-black ${
+              className={`myth-tactile relative flex min-h-[42px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[11px] px-1 py-0.5 text-[10px] font-black ${
                 isActive ? 'myth-btn-cobalt' : 'myth-btn-white'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" strokeWidth={2.5} />
               <span>{item.mobileLabel}</span>
               {item.badge && item.badge > 0 ? (
-                <span className="absolute -top-1.5 right-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full border border-olympus-gold-border bg-olympus-gold px-1 text-[10px] font-black text-aegean-navy tabular-nums">
+                <span className="absolute -top-1 right-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full border border-olympus-gold-border bg-olympus-gold px-1 text-[10px] font-black text-aegean-navy tabular-nums">
                   {item.badge}
                 </span>
               ) : null}

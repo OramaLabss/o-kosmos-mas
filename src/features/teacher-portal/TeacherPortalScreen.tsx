@@ -46,6 +46,7 @@ import {
   SchoolCoBrandBanner,
   SchoolLogoAvatar,
 } from '../../components/ui/SchoolBrandBadge';
+import { WordMasteryPanel } from '../../components/ui/WordMasteryPanel';
 import {
   GreekWordChip,
   MythAvatar,
@@ -66,6 +67,7 @@ import {
   downloadTermProgressCsv,
   openPrintableTermReport,
 } from '../../core/termReportExport';
+import { buildWordMasterySummary } from '../../core/wordMasteryInsights';
 import type {
   ClassroomStudentSummary,
   LaurelSkill,
@@ -76,6 +78,10 @@ import {
   fetchSchoolStaff,
   updateSchoolMemberStatus,
 } from '../../services/accountServices';
+import {
+  fetchChildLearningEvents,
+  type ChildLearningEventRecord,
+} from '../../services/analyticsTracker';
 import { playTactileSfx } from '../../services/mythAudio';
 import {
   fetchClassroomAnalytics,
@@ -432,17 +438,78 @@ export function TeacherPortalScreen() {
     }
   }, [questTargetOptions, questTargetId]);
 
+  const [learningEvents, setLearningEvents] = useState<ChildLearningEventRecord[]>([]);
+  const [loadingWordMastery, setLoadingWordMastery] = useState(false);
+  const [wordMasteryFilterId, setWordMasteryFilterId] = useState<string>('all');
+
+  const activeStudentIdsKey = useMemo(
+    () => activeStudents.map((s) => s.id).join(','),
+    [activeStudents],
+  );
+
+  useEffect(() => {
+    if (
+      wordMasteryFilterId !== 'all' &&
+      !activeStudents.some((s) => s.id === wordMasteryFilterId)
+    ) {
+      setWordMasteryFilterId('all');
+    }
+  }, [activeStudents, wordMasteryFilterId]);
+
+  useEffect(() => {
+    const ids = activeStudentIdsKey ? activeStudentIdsKey.split(',') : [];
+    if (ids.length === 0) {
+      setLearningEvents([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingWordMastery(true);
+    void fetchChildLearningEvents(ids)
+      .then((records) => {
+        if (!cancelled) setLearningEvents(records);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingWordMastery(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeStudentIdsKey]);
+
+  const wordMasteryStudent = useMemo(
+    () =>
+      wordMasteryFilterId === 'all'
+        ? null
+        : (activeStudents.find((s) => s.id === wordMasteryFilterId) ?? null),
+    [activeStudents, wordMasteryFilterId],
+  );
+
+  const teacherWordMasterySummary = useMemo(
+    () =>
+      buildWordMasterySummary(
+        learningEvents,
+        wordMasteryStudent ? wordMasteryStudent.id : undefined,
+      ),
+    [learningEvents, wordMasteryStudent],
+  );
+
   const loadAnalytics = useCallback(
     async (showFeedback = false) => {
       if (!activeClassroomId) return;
       setLoadingAnalytics(true);
+      setLoadingWordMastery(true);
       try {
-        const bundle = await fetchClassroomAnalytics({
-          classroomId: activeClassroomId,
-          students: activeStudents,
-          localChildren: children,
-        });
+        const studentIds = activeStudents.map((s) => s.id);
+        const [bundle, events] = await Promise.all([
+          fetchClassroomAnalytics({
+            classroomId: activeClassroomId,
+            students: activeStudents,
+            localChildren: children,
+          }),
+          studentIds.length > 0 ? fetchChildLearningEvents(studentIds) : Promise.resolve([]),
+        ]);
         setAnalytics(bundle);
+        setLearningEvents(events);
         if (showFeedback) {
           showToast({
             message: 'Classroom Insights Refreshed',
@@ -455,6 +522,7 @@ export function TeacherPortalScreen() {
         }
       } finally {
         setLoadingAnalytics(false);
+        setLoadingWordMastery(false);
       }
     },
     [activeClassroomId, activeStudents, children],
@@ -1682,19 +1750,24 @@ export function TeacherPortalScreen() {
       <div className="flex-1 min-w-0 min-h-0 md:h-full flex flex-col overflow-hidden">
         {/* Pinned Top Header Bar */}
         <header className="shrink-0 z-30 md:z-20 border-b-[2.5px] border-aegean-border bg-cycladic-white">
-          <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between md:py-4 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-1.5 px-3 py-2 sm:gap-3 sm:px-6 sm:py-3 lg:flex-row lg:items-center lg:justify-between md:py-4 lg:px-8">
             <div className="min-w-0">
-              {/* Mobile Top Bar */}
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 md:hidden">
-                <div className="flex flex-wrap items-center gap-2">
+              {/* Mobile Top Bar (< md) */}
+              <div className="mb-1.5 flex items-center justify-between gap-1.5 md:hidden">
+                <div className="flex min-w-0 items-center gap-1.5">
                   <MythCrest primary="en" clickable />
-                  <MythBadge tone="gold">TEACHER</MythBadge>
-                  <SchoolBrandPill schoolName={school.name} logoUrl={school.logoUrl} />
+                  <MythBadge tone="gold" className="hidden sm:inline-flex">
+                    TEACHER
+                  </MythBadge>
+                  <div className="hidden sm:block">
+                    <SchoolBrandPill schoolName={school.name} logoUrl={school.logoUrl} />
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <MythButton
                     variant="gold"
                     size="sm"
+                    className="min-h-[34px] px-2.5 py-1 text-xs"
                     icon={<Plus className="h-3.5 w-3.5" />}
                     onClick={() => setShowNewClassModal(true)}
                   >
@@ -1704,29 +1777,23 @@ export function TeacherPortalScreen() {
                     variant="white"
                     size="sm"
                     disabled={signingOut}
+                    aria-label="Sign Out"
+                    className="min-h-[34px] px-2.5 py-1 text-xs"
                     icon={<LogOut className="h-3.5 w-3.5" />}
                     onClick={() => void handleSignOut()}
                   >
-                    Sign Out
+                    <span className="hidden sm:inline">Sign Out</span>
                   </MythButton>
                 </div>
               </div>
 
-              {/* Mobile School + Class Switcher */}
-              <div className="mb-2 flex flex-wrap items-center gap-2 md:hidden">
-                <span className="text-xs font-black text-aegean-cobalt">{school.name}</span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopySchoolJoinCode()}
-                  className="rounded-lg border border-olympus-gold-border bg-olympus-cream px-2 py-0.5 text-[11px] font-black text-aegean-navy tabular-nums"
-                >
-                  {copiedSchoolCode ? 'Copied!' : school.teacherJoinCode}
-                </button>
+              {/* Mobile Compact Class Switcher + Class Code (< md) */}
+              <div className="flex items-center gap-1.5 md:hidden">
                 <select
                   aria-label="Switch classroom"
                   value={classroom.id}
                   onChange={(e) => void selectClassroom(e.target.value)}
-                  className="min-h-[34px] flex-1 rounded-xl border-2 border-aegean-border bg-aegean-mist px-2.5 py-1 text-xs font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                  className="min-h-[34px] min-w-0 flex-1 rounded-xl border-2 border-aegean-border bg-aegean-mist px-2.5 py-1 text-xs font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
                 >
                   {classrooms.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1734,19 +1801,34 @@ export function TeacherPortalScreen() {
                     </option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyClassCode()}
+                  className="myth-tactile myth-btn-gold inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-black tabular-nums sm:hidden"
+                >
+                  {copiedCode ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+                  <span>{copiedCode ? 'Copied!' : classroom.classCode}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCopySchoolJoinCode()}
+                  className="hidden sm:inline-flex min-h-[34px] shrink-0 items-center rounded-lg border border-olympus-gold-border bg-olympus-cream px-2 py-0.5 text-[11px] font-black text-aegean-navy tabular-nums"
+                >
+                  {copiedSchoolCode ? 'Copied!' : school.teacherJoinCode}
+                </button>
               </div>
 
-              <h1 className="text-[19px] sm:text-[24px] lg:text-[27px] font-black tracking-tight text-aegean-navy leading-tight">
+              <h1 className="hidden sm:block text-[20px] sm:text-[24px] lg:text-[27px] font-black tracking-tight text-aegean-navy leading-tight">
                 {classroom.className} • {classroom.teacherDisplayName} • {classroom.schoolName}
               </h1>
-              <p className="mt-0.5 text-xs sm:text-[14.5px] font-bold text-aegean-navy-muted tabular-nums">
+              <p className="mt-0.5 hidden sm:block text-xs sm:text-[14.5px] font-bold text-aegean-navy-muted tabular-nums">
                 {classroom.totalStudents} students linked • {classroom.connectedFamilies} families connected • Term {classroom.activeTerm}
                 {cloudSyncing ? ' • Syncing...' : ''}
               </p>
             </div>
 
-            {/* Shadowed Olympus Gold Class Code Bar */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            {/* Shadowed Olympus Gold Class Code Bar (sm+) */}
+            <div className="hidden sm:flex flex-wrap items-center gap-2.5">
               <div className="inline-flex items-center gap-3 rounded-[16px] border-[2.5px] border-olympus-gold-border bg-olympus-gold px-3.5 py-1.5 sm:py-2 text-aegean-navy shadow-[0_4px_0_#B45309]">
                 <span className="text-xs sm:text-[15px] font-black tracking-wide tabular-nums">
                   Class Code: {classroom.classCode}
@@ -1766,13 +1848,13 @@ export function TeacherPortalScreen() {
 
         {/* Scrollable Inner Content Workspace */}
         <main className="flex-1 min-h-0 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1280px] px-4 py-5 sm:px-6 md:py-7 lg:px-8">
+          <div className="mx-auto w-full max-w-[1280px] px-3 py-3 sm:px-6 sm:py-5 md:py-7 lg:px-8">
             <SchoolCoBrandBanner
               schoolName={school.name}
               logoUrl={school.logoUrl}
               eyebrow="Partner School • Σχολείο"
               subtitle={`${classroom.className} • ${classroom.teacherDisplayName} • Class Code: ${classroom.classCode}`}
-              className="mb-6"
+              className="mb-4 sm:mb-6"
               rightSlot={
                 <>
                   {school.role === 'school_admin' ? (
@@ -2125,6 +2207,33 @@ export function TeacherPortalScreen() {
                   </div>
                 </div>
               </MythCard>
+
+              {/* Greek Word-Mastery Insights (All Class or Per-Student) */}
+              <WordMasteryPanel
+                summary={teacherWordMasterySummary}
+                subjectName={
+                  wordMasteryStudent
+                    ? wordMasteryStudent.displayName
+                    : `All Class (${classroom.students.length})`
+                }
+                subtitle="Λεξιλόγιο Τάξης • Track Greek words heard in the 3D Village, Stories, and Mini-Games across your class or per student."
+                loading={loadingWordMastery}
+                headerRight={
+                  <select
+                    aria-label="Filter Greek word mastery by student"
+                    value={wordMasteryFilterId}
+                    onChange={(e) => setWordMasteryFilterId(e.target.value)}
+                    className="min-h-[36px] rounded-[12px] border-2 border-aegean-border bg-aegean-mist px-3 py-1 text-xs sm:text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                  >
+                    <option value="all">All Class ({classroom.students.length})</option>
+                    {classroom.students.map((student) => (
+                      <option key={student.id} value={student.id}>
+                        {student.displayName}
+                      </option>
+                    ))}
+                  </select>
+                }
+              />
 
               {/* Student Roster with Laurel & Insights Actions */}
               <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6">
@@ -3009,7 +3118,7 @@ export function TeacherPortalScreen() {
       {/* Mobile Bottom Tab Bar (< md, pinned at bottom) */}
       <nav
         aria-label="Teacher Portal mobile navigation"
-        className="shrink-0 z-30 flex items-center gap-1.5 overflow-x-auto border-t-2 border-[#2A4E7E] bg-aegean-navy px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
+        className="shrink-0 z-30 flex items-center gap-1 overflow-x-auto border-t-2 border-[#2A4E7E] bg-aegean-navy px-1.5 pt-1.5 pb-[calc(0.35rem+env(safe-area-inset-bottom))] md:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -3019,7 +3128,7 @@ export function TeacherPortalScreen() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`myth-tactile relative flex min-h-[46px] min-w-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px] px-1.5 py-1 text-[10.5px] font-black ${
+              className={`myth-tactile relative flex min-h-[42px] min-w-[50px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[11px] px-1 py-0.5 text-[10px] font-black ${
                 isActive ? 'myth-btn-gold' : 'myth-btn-navy'
               }`}
             >

@@ -15,6 +15,10 @@ import {
   MythBadge,
   MythButton,
 } from '../../components/ui/MythPrimitives';
+import {
+  isCompactViewport,
+  isFoldableUnfoldedViewport,
+} from '../../core/deviceViewportMatrix';
 import type { GreekAudioId } from '../../core/greekAudioCatalog';
 import {
   filterWordsByTheme,
@@ -79,9 +83,13 @@ function parseThemeParam(raw: string | null): VocabThemeKey {
   return 'all';
 }
 
-function isCompactViewport(): boolean {
+function shouldAutoHideNav(): boolean {
   if (typeof window === 'undefined') return false;
-  return window.innerWidth < 900 || window.innerHeight < 580;
+  return (
+    isCompactViewport(window.innerWidth, window.innerHeight) ||
+    isFoldableUnfoldedViewport(window.innerWidth, window.innerHeight) ||
+    window.innerWidth < 900
+  );
 }
 
 export function MiniGamesScreen() {
@@ -120,7 +128,7 @@ export function MiniGamesScreen() {
   );
 
   const [sessionEarnedStars, setSessionEarnedStars] = useState(0);
-  const [navHidden, setNavHidden] = useState<boolean>(() => isCompactViewport());
+  const [navHidden, setNavHidden] = useState<boolean>(() => shouldAutoHideNav());
 
   const handleBack = () => {
     playGreekAudio(levelParam ? 'ui_chartis_odysseias' : 'ui_kalos_irthes');
@@ -132,7 +140,7 @@ export function MiniGamesScreen() {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set('game', tab.id);
     setSearchParams(nextParams, { replace: true });
-    if (isCompactViewport()) {
+    if (shouldAutoHideNav()) {
       setNavHidden(true);
     }
   };
@@ -170,12 +178,12 @@ export function MiniGamesScreen() {
   };
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-gradient-to-b from-[#E6F4FE] via-[#EDF5FF] to-[#FFFFFF]">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b from-[#E6F4FE] via-[#EDF5FF] to-[#FFFFFF]">
       {navHidden ? (
-        /* Ultra-Slim Floating Immersive Corner Bar */
-        <div className="z-30 w-full shrink-0 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
-          <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
+        /* Ultra-Slim Single-Row Immersive Top Bar */
+        <div className="z-30 w-full shrink-0 px-2.5 pt-[max(0.4rem,env(safe-area-inset-top))] pb-1 sm:px-4">
+          <div className="mx-auto flex h-10 w-full max-w-[1160px] items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={handleBack}
@@ -184,7 +192,7 @@ export function MiniGamesScreen() {
               >
                 <ArrowLeft className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
               </button>
-              <MythBadge tone="cobalt" className="min-w-0 truncate py-1 text-[12.5px]">
+              <MythBadge tone="cobalt" className="min-w-0 truncate py-1 text-[12px] sm:text-[12.5px]">
                 <ActiveGameIcon className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" aria-hidden="true" />
                 <span className="truncate">{activeTab.el}</span>
               </MythBadge>
@@ -204,7 +212,7 @@ export function MiniGamesScreen() {
                 </MythBadge>
               ) : null}
               {activeChild ? (
-                <span className="inline-flex h-9 items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-2.5 text-[13px] font-black text-aegean-navy tabular-nums">
+                <span className="inline-flex h-9 items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-2.5 text-[12.5px] font-black text-aegean-navy tabular-nums sm:text-[13px]">
                   {activeChild.starBalance} ★
                 </span>
               ) : null}
@@ -215,7 +223,7 @@ export function MiniGamesScreen() {
                   setNavHidden(false);
                 }}
                 aria-label="Παιχνίδια • Games Menu"
-                className="myth-tactile myth-btn-white inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-extrabold"
+                className="myth-tactile myth-btn-white inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-extrabold sm:px-3 sm:text-[12.5px]"
               >
                 <LayoutGrid className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" aria-hidden="true" />
                 <span className="sm:hidden">Μενού</span>
@@ -225,31 +233,36 @@ export function MiniGamesScreen() {
           </div>
         </div>
       ) : (
-        /* Pinned Full Top Header */
-        <header className="z-30 w-full shrink-0 border-b border-aegean-border/60 bg-[#E6F4FE]/90 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 backdrop-blur-md sm:px-6">
-          <div className="mx-auto flex max-w-[1160px] flex-wrap items-center justify-between gap-2.5">
-            <MythButton
-              variant="white"
-              size="kid"
-              audioId={levelParam ? 'ui_chartis_odysseias' : 'ui_kalos_irthes'}
-              icon={<ArrowLeft className="h-5 w-5 stroke-[2.8]" />}
-              onClick={() => navigate(levelParam ? '/kid/map' : '/kid/home')}
-            >
-              {levelParam ? 'Χάρτης • Map' : 'Αρχική • Home'}
-            </MythButton>
+        /* Pinned Compact Single-Row Top Header */
+        <header className="z-30 w-full shrink-0 border-b border-aegean-border/60 bg-[#E6F4FE]/90 px-2.5 pt-[max(0.45rem,env(safe-area-inset-top))] pb-1.5 backdrop-blur-md sm:px-6 sm:pt-[max(0.65rem,env(safe-area-inset-top))] sm:pb-2">
+          <div className="mx-auto flex max-w-[1160px] items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={handleBack}
+                aria-label={levelParam ? 'Χάρτης • Map' : 'Αρχική • Home'}
+                className="myth-tactile myth-btn-white inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-black sm:h-10 sm:px-4 sm:text-[14px]"
+              >
+                <ArrowLeft className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
+                <span>{levelParam ? 'Χάρτης' : 'Αρχική'}</span>
+              </button>
+              <span className="truncate text-[14px] font-black text-aegean-navy sm:hidden">
+                Μικρά Παιχνίδια
+              </span>
+            </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {sessionEarnedStars > 0 ? (
-                <MythBadge tone="olive" className="tabular-nums">
+                <MythBadge tone="olive" className="hidden tabular-nums sm:inline-flex">
                   <Sparkles className="h-3.5 w-3.5 stroke-[2.6]" aria-hidden="true" />+
                   {sessionEarnedStars} ★
                 </MythBadge>
               ) : null}
-              <MythBadge tone="cobalt" className="hidden sm:inline-flex">
+              <MythBadge tone="cobalt" className="hidden md:inline-flex">
                 {levelParam ? 'Αποστολή Νησιού • Island Quest' : 'Ελληνική Αρένα • Greek Arena'}
               </MythBadge>
               {activeChild ? (
-                <span className="inline-flex min-h-[40px] items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-3.5 py-1 text-[14px] font-black text-aegean-navy tabular-nums">
+                <span className="inline-flex h-9 items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-2.5 text-[13px] font-black text-aegean-navy tabular-nums sm:h-10 sm:px-3.5 sm:text-[14px]">
                   {activeChild.starBalance} ★
                 </span>
               ) : null}
@@ -264,9 +277,10 @@ export function MiniGamesScreen() {
                   </>
                 }
                 aria-label="Κρύψε Μενού • Hide Nav"
+                className="!min-h-[36px] !px-2.5 sm:!min-h-[40px] sm:!px-3"
               >
                 <span className="hidden lg:inline">Εστίαση • Focus</span>
-                <span className="lg:hidden">Κρύψε Μενού • Hide Nav</span>
+                <span className="text-[12px] lg:hidden">Εστίαση</span>
               </MythButton>
             </div>
           </div>
@@ -277,28 +291,28 @@ export function MiniGamesScreen() {
       <main
         className={`min-h-0 flex-1 w-full overflow-y-auto ${
           navHidden
-            ? 'px-3 py-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-2.5'
-            : 'px-4 py-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4'
+            ? 'px-2.5 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-2'
+            : 'px-2.5 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-3'
         }`}
       >
-        <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-3.5">
+        <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-2.5 sm:gap-3.5">
           {!navHidden ? (
             <>
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+              <div className="hidden flex-col gap-1 sm:flex sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <h1 className="text-[24px] font-black leading-[1.15] text-aegean-navy sm:text-[32px]">
+                  <h1 className="text-[24px] font-black leading-[1.15] text-aegean-navy lg:text-[30px]">
                     Μικρά Παιχνίδια • Greek Mini-Games
                   </h1>
-                  <p className="mt-1 text-[14px] font-bold text-aegean-navy-muted sm:text-[14.5px]">
+                  <p className="mt-0.5 text-[13.5px] font-bold text-aegean-navy-muted">
                     Play 5-round Greek quests to earn 1–3 ★ and unlock Aegean Village Souvenirs!
                   </p>
                 </div>
               </div>
 
-              {/* 3-Tab Tactile Game Selector Bar */}
+              {/* 3-Tab Tactile Game Selector Bar (single 3-col compact row on mobile) */}
               <nav
                 aria-label="Greek mini-games selector"
-                className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+                className="grid grid-cols-3 gap-1.5 sm:gap-3"
               >
                 {GAME_TABS.map((tab) => {
                   const Icon = tab.icon;
@@ -309,25 +323,25 @@ export function MiniGamesScreen() {
                       type="button"
                       onClick={() => handleSelectTab(tab)}
                       aria-pressed={isActive}
-                      className={`myth-tactile flex min-h-[60px] items-center gap-3 rounded-[20px] px-4 py-2.5 text-left ${
+                      className={`myth-tactile flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-[16px] px-2 py-1.5 text-center sm:min-h-[58px] sm:flex-row sm:justify-start sm:gap-3 sm:rounded-[20px] sm:px-4 sm:py-2 sm:text-left ${
                         isActive ? 'myth-btn-gold' : 'myth-btn-white'
                       }`}
                     >
                       <span
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 ${
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 sm:h-10 sm:w-10 sm:rounded-xl ${
                           isActive
                             ? 'border-olympus-gold-dark bg-cycladic-white text-aegean-navy'
                             : 'border-aegean-border bg-aegean-mist text-aegean-cobalt'
                         }`}
                       >
-                        <Icon className="h-5 w-5 stroke-[2.5]" aria-hidden="true" />
+                        <Icon className="h-4 w-4 stroke-[2.5] sm:h-5 sm:w-5" aria-hidden="true" />
                       </span>
                       <BilingualLabel
                         el={tab.el}
                         en={tab.en}
                         primary="el"
-                        primaryClassName="text-[17px]"
-                        secondaryClassName="text-[12.5px]"
+                        primaryClassName="text-[11.5px] leading-tight sm:text-[16px]"
+                        secondaryClassName="hidden sm:block text-[12px]"
                       />
                     </button>
                   );
@@ -338,7 +352,7 @@ export function MiniGamesScreen() {
               <div
                 role="tablist"
                 aria-label="Greek vocabulary theme filter"
-                className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5"
+                className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 sm:gap-2"
               >
                 {VOCAB_THEMES.map((theme) => {
                   const isActive = selectedTheme === theme.key;
@@ -349,15 +363,15 @@ export function MiniGamesScreen() {
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => handleSelectTheme(theme)}
-                      className={`myth-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[12.5px] font-extrabold ${
+                      className={`myth-tactile inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11.5px] font-extrabold sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-[12.5px] ${
                         isActive ? 'myth-btn-cobalt' : 'myth-btn-white'
                       }`}
                     >
-                      <span aria-hidden="true" className="text-[15px] leading-none">
+                      <span aria-hidden="true" className="text-[14px] leading-none sm:text-[15px]">
                         {theme.emoji}
                       </span>
                       <span>{theme.labelEl}</span>
-                      <span className={isActive ? 'text-cycladic-white/85' : 'text-aegean-navy-muted'}>
+                      <span className={`hidden sm:inline ${isActive ? 'text-cycladic-white/85' : 'text-aegean-navy-muted'}`}>
                         • {theme.labelEn}
                       </span>
                     </button>
