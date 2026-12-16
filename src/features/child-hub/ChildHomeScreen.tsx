@@ -183,7 +183,11 @@ export function ChildHomeScreen() {
   }
 
   const handleOpenDueAssignment = (item: DueAssignment) => {
-    if (item.category === 'alphabet') {
+    if (item.category === 'middle_school') {
+      navigate(`/kid/middle-school/${item.level.id}`);
+    } else if (item.category === 'gcse') {
+      navigate(`/kid/gcse/${item.level.id}`);
+    } else if (item.category === 'alphabet') {
       navigate(`/kid/alphabet/${item.level.id}`);
     } else if (item.category === 'odyssey') {
       navigate('/kid/map');
@@ -342,8 +346,37 @@ export function ChildHomeScreen() {
       </header>
 
       {/* Scrollable Middle Content */}
-      <main className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-2.5 py-1.5 sm:px-6 sm:py-3">
-        <div className="mx-auto flex min-h-full w-full max-w-[1140px] flex-col justify-start gap-2.5 sm:justify-center sm:gap-4 [@media(max-height:700px)]:gap-2">
+      <main className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-2.5 py-1 sm:px-6 sm:py-3">
+        <div className="mx-auto flex min-h-full w-full max-w-[1140px] flex-col justify-start gap-2 sm:justify-center sm:gap-3.5 [@media(max-height:700px)]:gap-1.5">
+          {/* Compact 3-Tier School Section Switcher */}
+          <nav
+            aria-label="School section switcher"
+            className="mx-auto flex w-full max-w-[440px] items-center justify-center rounded-full border-2 border-aegean-navy/85 bg-cycladic-white/95 p-0.5 shadow-[0_2px_0_#0B2545] sm:w-auto sm:p-1"
+          >
+            <button
+              type="button"
+              aria-current="page"
+              onClick={() => navigate('/kid')}
+              className="flex-1 rounded-full bg-aegean-cobalt px-2.5 py-1 text-[11.5px] font-black leading-none text-cycladic-white shadow-xs transition sm:flex-initial sm:px-4 sm:py-1.5 sm:text-[12.5px]"
+            >
+              Lower (R–Y2)
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/kid/middle-school')}
+              className="flex-1 rounded-full px-2.5 py-1 text-[11.5px] font-extrabold leading-none text-aegean-navy transition hover:bg-aegean-mist sm:flex-initial sm:px-4 sm:py-1.5 sm:text-[12.5px]"
+            >
+              Middle (Y3–6)
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/kid/gcse')}
+              className="flex-1 rounded-full px-2.5 py-1 text-[11.5px] font-extrabold leading-none text-aegean-navy transition hover:bg-aegean-mist sm:flex-initial sm:px-4 sm:py-1.5 sm:text-[12.5px]"
+            >
+              GCSE
+            </button>
+          </nav>
+
           {/* Compact Hero Welcome Banner (0px vertical shift when tapping companions) */}
           <section
             aria-label="Hero welcome banner"

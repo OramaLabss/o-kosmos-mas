@@ -159,7 +159,7 @@ describe('resolveLevelState — dual-mode progression engine', () => {
     expect(CURRICULUM_LEVELS).toHaveLength(8);
     expect(WORDS_LEVELS).toHaveLength(4);
     expect(SPELLING_LEVELS).toHaveLength(4);
-    expect(ALL_RELEASEABLE_LEVELS).toHaveLength(40);
+    expect(ALL_RELEASEABLE_LEVELS).toHaveLength(56);
 
     for (const fable of AESOP_FABLES) {
       expect(fable.titleEl.length).toBeGreaterThan(0);

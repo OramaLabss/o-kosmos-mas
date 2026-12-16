@@ -8,7 +8,25 @@ export type MythicCompanion =
 
 export type ReleaseStatus = 'locked' | 'scheduled' | 'unlocked';
 
-export type HomeworkCategory = 'odyssey' | 'alphabet' | 'words' | 'spelling';
+export type HomeworkCategory =
+  | 'odyssey'
+  | 'alphabet'
+  | 'words'
+  | 'spelling'
+  | 'middle_school'
+  | 'gcse';
+
+export type SchoolTier = 'lower_school' | 'middle_school' | 'gcse';
+
+export function inferSchoolTierFromAge(age?: number): SchoolTier {
+  if (typeof age !== 'number' || Number.isNaN(age) || age <= 7) {
+    return 'lower_school';
+  }
+  if (age <= 11) {
+    return 'middle_school';
+  }
+  return 'gcse';
+}
 
 export type LevelAvailability =
   | 'completed'

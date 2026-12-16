@@ -64,6 +64,8 @@ import {
   ALL_RELEASEABLE_LEVELS,
   ALPHABET_LEVELS,
   CURRICULUM_LEVELS,
+  GCSE_LEVELS,
+  MIDDLE_SCHOOL_LEVELS,
   SPELLING_LEVELS,
   WORDS_LEVELS,
   isReleaseCurrentlyActive,
@@ -131,6 +133,13 @@ const RELEASE_CATEGORIES: {
   { id: 'odyssey', labelEl: 'Οδύσσεια', labelEn: 'Odyssey', count: CURRICULUM_LEVELS.length },
   { id: 'words', labelEl: 'Λέξεις', labelEn: 'Words', count: WORDS_LEVELS.length },
   { id: 'spelling', labelEl: 'Ορθογραφία', labelEn: 'Spelling', count: SPELLING_LEVELS.length },
+  {
+    id: 'middle_school',
+    labelEl: 'Δ–ΣΤ Δημοτικού',
+    labelEn: 'Middle School Y3–6',
+    count: MIDDLE_SCHOOL_LEVELS.length,
+  },
+  { id: 'gcse', labelEl: 'GCSE', labelEn: 'Edexcel Greek', count: GCSE_LEVELS.length },
 ];
 
 function getIsoDateOffset(daysFromToday = 0): string {
@@ -175,6 +184,12 @@ function getLevelShortBadge(level: CurriculumLevel): string {
   }
   if (level.category === 'spelling') {
     return `S${level.levelIndex - 300}`;
+  }
+  if (level.category === 'middle_school') {
+    return `M${level.levelIndex - 400}`;
+  }
+  if (level.category === 'gcse') {
+    return `G${level.levelIndex - 500}`;
   }
   return String(level.levelIndex);
 }
@@ -655,6 +670,8 @@ export function TeacherPortalScreen() {
     if (selectedCategory === 'alphabet') return ALPHABET_LEVELS;
     if (selectedCategory === 'words') return WORDS_LEVELS;
     if (selectedCategory === 'spelling') return SPELLING_LEVELS;
+    if (selectedCategory === 'middle_school') return MIDDLE_SCHOOL_LEVELS;
+    if (selectedCategory === 'gcse') return GCSE_LEVELS;
     if (selectedTerm === 'all') return CURRICULUM_LEVELS;
     return CURRICULUM_LEVELS.filter((lvl) => lvl.termNumber === selectedTerm);
   }, [selectedCategory, selectedTerm]);
@@ -2049,7 +2066,7 @@ export function TeacherPortalScreen() {
                         Πλάνο Μαθημάτων • Lesson Release &amp; Due Dates
                       </h2>
                       <p className="text-sm font-bold text-aegean-navy-muted">
-                        Schedule Greek Alphabet pairs, Odyssey islands, Words, and Spelling homework.
+                        Schedule Alphabet pairs, Odyssey islands, Words, Spelling, Middle School Y3–6, and GCSE Greek homework.
                       </p>
                     </div>
                   </div>

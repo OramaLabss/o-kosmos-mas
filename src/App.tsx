@@ -18,10 +18,12 @@ import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { WelcomeAuthScreen } from './features/auth/WelcomeAuthScreen';
 import { ChildHomeScreen } from './features/child-hub/ChildHomeScreen';
 import { MiniGamesScreen } from './features/child-hub/MiniGamesScreen';
+import { GcseHubScreen } from './features/gcse/GcseHubScreen';
 import { CookiePolicyScreen } from './features/legal/CookiePolicyScreen';
 import { PrivacyPolicyScreen } from './features/legal/PrivacyPolicyScreen';
 import { SchoolPrivacySummaryScreen } from './features/legal/SchoolPrivacySummaryScreen';
 import { TermsOfUseScreen } from './features/legal/TermsOfUseScreen';
+import { MiddleSchoolHubScreen } from './features/middle-school/MiddleSchoolHubScreen';
 import { OdysseyMapScreen } from './features/odyssey-map/OdysseyMapScreen';
 import { ParentHomeScreen } from './features/parent-portal/ParentHomeScreen';
 import { ProfileSwitchScreen } from './features/profiles/ProfileSwitchScreen';
@@ -346,6 +348,46 @@ function AnimatedRoutes() {
             element={
               <RequireRole role="parent" requireChild>
                 <AlphabetHomeworkScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/middle"
+            element={
+              <RequireRole role="parent" requireChild>
+                <Navigate to="/kid/middle-school" replace />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/middle-school"
+            element={
+              <RequireRole role="parent" requireChild>
+                <MiddleSchoolHubScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/middle-school/:levelId"
+            element={
+              <RequireRole role="parent" requireChild>
+                <MiddleSchoolHubScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/gcse"
+            element={
+              <RequireRole role="parent" requireChild>
+                <GcseHubScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/gcse/:levelId"
+            element={
+              <RequireRole role="parent" requireChild>
+                <GcseHubScreen />
               </RequireRole>
             }
           />
