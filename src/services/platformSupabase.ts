@@ -677,6 +677,7 @@ export async function createCloudTeacherClassroom(params: {
       levelId: r.level_id,
       status: r.status as ReleaseStatus,
       releaseAt: null,
+      dueAt: null,
       completedCount: 0,
       playingCount: 0,
     };
@@ -959,11 +960,12 @@ export async function recordCloudStorySession(params: {
   });
 }
 
-export async function upsertCloudLevelRelease(
+export async function upsertClassLevelRelease(
   classroomId: string,
   levelId: string,
   status: ReleaseStatus,
   releaseAt: string | null,
+  dueAt?: string | null,
 ): Promise<boolean> {
   if (!supabase || !isUuid(classroomId)) return false;
   const { error } = await supabase.from('class_level_releases').upsert(
@@ -972,10 +974,25 @@ export async function upsertCloudLevelRelease(
       level_id: levelId,
       status,
       release_at: releaseAt,
+      due_at: dueAt ?? null,
     },
     { onConflict: 'classroom_id,level_id' },
   );
   return !error;
+}
+
+export const upsertCloudLevelRelease = upsertClassLevelRelease;
+
+export async function deleteClassLevelRelease(
+  classroomId: string,
+  levelId: string,
+): Promise<void> {
+  if (!supabase || !isUuid(classroomId)) return;
+  await supabase
+    .from('class_level_releases')
+    .delete()
+    .eq('classroom_id', classroomId)
+    .eq('level_id', levelId);
 }
 
 export async function recordCloudLaurelAward(input: {
@@ -1197,6 +1214,7 @@ export async function hydrateCloudAccountState(
         levelId: r.level_id as string,
         status: r.status as ReleaseStatus,
         releaseAt: (r.release_at as string | null) ?? null,
+        dueAt: (r.due_at as string | null) ?? null,
         completedCount: 0,
         playingCount: 0,
       };
@@ -1429,6 +1447,7 @@ export async function hydrateCloudAccountState(
           levelId: r.level_id as string,
           status: r.status as ReleaseStatus,
           releaseAt: (r.release_at as string | null) ?? null,
+          dueAt: (r.due_at as string | null) ?? null,
           completedCount: 0,
           playingCount: 0,
         };

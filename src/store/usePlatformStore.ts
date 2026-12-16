@@ -27,6 +27,7 @@ import {
   createCloudParentInvite,
   createCloudSchool,
   createCloudTeacherClassroom,
+  deleteClassLevelRelease,
   fetchSharedCatalog,
   hydrateCloudAccountState,
   isUuid,
@@ -41,7 +42,7 @@ import {
   updateCloudFamilySettings,
   updateCloudSchoolBranding,
   uploadSchoolLogoFile,
-  upsertCloudLevelRelease,
+  upsertClassLevelRelease,
   type AuthSessionSummary,
 } from '../services/platformSupabase';
 import {
@@ -212,7 +213,21 @@ export interface PlatformStoreState extends AccountDataSlice {
   recordMiniGameResult: (childId: string, result: MiniGameResult) => void;
   awardStoryCompletion: (childId: string, storyId: string, stars?: number) => void;
   unlockTrophyWithStars: (childId: string, trophyId: string) => { ok: boolean; error?: string };
-  setClassReleaseStatus: (levelId: string, status: ReleaseStatus, releaseAt?: string | null) => void;
+  setClassReleaseStatus: (
+    levelId: string,
+    status: ReleaseStatus,
+    releaseAt?: string | null,
+    dueAt?: string | null,
+  ) => void;
+  unlockLevel: (levelId: string, dueAtIso?: string | null) => void;
+  scheduleLevelRelease: (levelId: string, releaseAtIso: string, dueAtIso?: string | null) => void;
+  scheduleBatchLevelRelease: (
+    levelIds: string[],
+    releaseAtIso: string,
+    dueAtIso?: string | null,
+  ) => void;
+  lockLevel: (levelId: string) => void;
+  removeLevelRelease: (levelId: string) => void;
   awardLaurelPoints: (
     studentId: string,
     skillName: LaurelSkill,
@@ -799,17 +814,26 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
     return { ok: true };
   },
 
-  setClassReleaseStatus: (levelId, status, releaseAt = null) => {
+  setClassReleaseStatus: (levelId, status, releaseAt = null, dueAt = null) => {
+    if (status === 'locked') {
+      get().lockLevel(levelId);
+      return;
+    }
     const active = get().classroom;
     if (!active) return;
 
-    const resolvedReleaseAt = status === 'scheduled' ? releaseAt ?? '2026-10-14T08:00:00Z' : null;
+    const resolvedReleaseAt =
+      status === 'scheduled' ? (releaseAt ?? '2026-10-14T08:00:00Z') : releaseAt;
+    const existingDueAt = active.releases[levelId]?.dueAt ?? null;
+    const resolvedDueAt = dueAt ?? existingDueAt;
+
     set((state) => {
       if (!state.classroom) return state;
       const existing = state.classroom.releases[levelId] ?? {
         levelId,
-        status: 'locked',
+        status: 'locked' as ReleaseStatus,
         releaseAt: null,
+        dueAt: null,
         completedCount: 0,
         playingCount: 0,
       };
@@ -821,6 +845,7 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
             ...existing,
             status,
             releaseAt: resolvedReleaseAt,
+            dueAt: resolvedDueAt,
           },
         },
       };
@@ -833,8 +858,166 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
     });
 
     if (get().authUser && isUuid(active.id)) {
-      void upsertCloudLevelRelease(active.id, levelId, status, resolvedReleaseAt);
+      void upsertClassLevelRelease(active.id, levelId, status, resolvedReleaseAt, resolvedDueAt);
     }
+  },
+
+  unlockLevel: (levelId, dueAtIso = null) => {
+    const active = get().classroom;
+    if (!active) return;
+
+    const releaseAt = new Date().toISOString();
+    const resolvedDueAt = dueAtIso ?? null;
+
+    set((state) => {
+      if (!state.classroom) return state;
+      const existing = state.classroom.releases[levelId] ?? {
+        levelId,
+        status: 'unlocked' as ReleaseStatus,
+        releaseAt,
+        dueAt: resolvedDueAt,
+        completedCount: 0,
+        playingCount: 0,
+      };
+      const updatedClassroom: Classroom = {
+        ...state.classroom,
+        releases: {
+          ...state.classroom.releases,
+          [levelId]: {
+            ...existing,
+            status: 'unlocked',
+            releaseAt,
+            dueAt: resolvedDueAt,
+          },
+        },
+      };
+      return {
+        classroom: updatedClassroom,
+        classrooms: state.classrooms.map((c) =>
+          c.id === updatedClassroom.id ? updatedClassroom : c,
+        ),
+      };
+    });
+
+    if (get().authUser && isUuid(active.id)) {
+      void upsertClassLevelRelease(active.id, levelId, 'unlocked', releaseAt, resolvedDueAt);
+    }
+  },
+
+  scheduleLevelRelease: (levelId, releaseAtIso, dueAtIso = null) => {
+    const active = get().classroom;
+    if (!active) return;
+
+    const status: ReleaseStatus = new Date(releaseAtIso) <= new Date() ? 'unlocked' : 'scheduled';
+    const resolvedDueAt = dueAtIso ?? null;
+
+    set((state) => {
+      if (!state.classroom) return state;
+      const existing = state.classroom.releases[levelId] ?? {
+        levelId,
+        status,
+        releaseAt: releaseAtIso,
+        dueAt: resolvedDueAt,
+        completedCount: 0,
+        playingCount: 0,
+      };
+      const updatedClassroom: Classroom = {
+        ...state.classroom,
+        releases: {
+          ...state.classroom.releases,
+          [levelId]: {
+            ...existing,
+            status,
+            releaseAt: releaseAtIso,
+            dueAt: resolvedDueAt,
+          },
+        },
+      };
+      return {
+        classroom: updatedClassroom,
+        classrooms: state.classrooms.map((c) =>
+          c.id === updatedClassroom.id ? updatedClassroom : c,
+        ),
+      };
+    });
+
+    if (get().authUser && isUuid(active.id)) {
+      void upsertClassLevelRelease(active.id, levelId, status, releaseAtIso, resolvedDueAt);
+    }
+  },
+
+  scheduleBatchLevelRelease: (levelIds, releaseAtIso, dueAtIso = null) => {
+    const active = get().classroom;
+    if (!active || levelIds.length === 0) return;
+
+    const status: ReleaseStatus = new Date(releaseAtIso) <= new Date() ? 'unlocked' : 'scheduled';
+    const resolvedDueAt = dueAtIso ?? null;
+
+    set((state) => {
+      if (!state.classroom) return state;
+      const nextReleases = { ...state.classroom.releases };
+      for (const levelId of levelIds) {
+        const existing = nextReleases[levelId] ?? {
+          levelId,
+          status,
+          releaseAt: releaseAtIso,
+          dueAt: resolvedDueAt,
+          completedCount: 0,
+          playingCount: 0,
+        };
+        nextReleases[levelId] = {
+          ...existing,
+          status,
+          releaseAt: releaseAtIso,
+          dueAt: resolvedDueAt,
+        };
+      }
+      const updatedClassroom: Classroom = {
+        ...state.classroom,
+        releases: nextReleases,
+      };
+      return {
+        classroom: updatedClassroom,
+        classrooms: state.classrooms.map((c) =>
+          c.id === updatedClassroom.id ? updatedClassroom : c,
+        ),
+      };
+    });
+
+    if (get().authUser && isUuid(active.id)) {
+      for (const levelId of levelIds) {
+        void upsertClassLevelRelease(active.id, levelId, status, releaseAtIso, resolvedDueAt);
+      }
+    }
+  },
+
+  lockLevel: (levelId) => {
+    const active = get().classroom;
+    if (!active) return;
+
+    set((state) => {
+      if (!state.classroom) return state;
+      const nextReleases = { ...state.classroom.releases };
+      delete nextReleases[levelId];
+      const updatedClassroom: Classroom = {
+        ...state.classroom,
+        releases: nextReleases,
+      };
+      return {
+        classroom: updatedClassroom,
+        classrooms: state.classrooms.map((c) =>
+          c.id === updatedClassroom.id ? updatedClassroom : c,
+        ),
+      };
+    });
+
+    if (get().authUser && isUuid(active.id)) {
+      void deleteClassLevelRelease(active.id, levelId);
+    }
+  },
+
+  removeLevelRelease: (levelId) => {
+    get().lockLevel(levelId);
   },
 
   awardLaurelPoints: (studentId, skillName, points = 1, note) => {

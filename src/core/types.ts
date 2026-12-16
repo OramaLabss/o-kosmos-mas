@@ -8,6 +8,8 @@ export type MythicCompanion =
 
 export type ReleaseStatus = 'locked' | 'scheduled' | 'unlocked';
 
+export type HomeworkCategory = 'odyssey' | 'alphabet' | 'words' | 'spelling';
+
 export type LevelAvailability =
   | 'completed'
   | 'current'
@@ -36,6 +38,7 @@ export interface CurriculumLevel {
   id: string;
   levelIndex: number; // 1-based
   termNumber: 1 | 2 | 3;
+  category?: HomeworkCategory; // defaults to 'odyssey' when omitted
   title: string;
   titleEl: string;
   skillTopic: string;
@@ -50,6 +53,7 @@ export interface ClassLevelRelease {
   levelId: string;
   status: ReleaseStatus;
   releaseAt: string | null; // ISO date string when scheduled
+  dueAt?: string | null; // ISO date/timestamp for when homework is due before the next lesson
   completedCount: number;
   playingCount: number;
 }

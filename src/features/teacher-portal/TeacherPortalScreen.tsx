@@ -55,13 +55,19 @@ import {
   MythCard,
   MythCrest,
   MythModal,
-  MythToggle,
   getCompanionLabel,
   getCompanionLabelEl,
   getWearableLabel,
 } from '../../components/ui/MythPrimitives';
 import type { GreekAudioId } from '../../core/greekAudioCatalog';
-import { CURRICULUM_LEVELS } from '../../core/levelRelease';
+import {
+  ALL_RELEASEABLE_LEVELS,
+  ALPHABET_LEVELS,
+  CURRICULUM_LEVELS,
+  SPELLING_LEVELS,
+  WORDS_LEVELS,
+  isReleaseCurrentlyActive,
+} from '../../core/levelRelease';
 import {
   buildTermProgressCsv,
   downloadTermProgressCsv,
@@ -70,6 +76,8 @@ import {
 import { buildWordMasterySummary } from '../../core/wordMasteryInsights';
 import type {
   ClassroomStudentSummary,
+  CurriculumLevel,
+  HomeworkCategory,
   LaurelSkill,
   SchoolStaffMember,
   WeeklyQuestType,
@@ -113,12 +121,62 @@ const MINI_GAME_QUEST_OPTIONS: {
   { id: 'agora_memory', titleEl: 'Μνήμη της Αγοράς', titleEn: 'Agora Memory' },
 ];
 
+const RELEASE_CATEGORIES: {
+  id: HomeworkCategory;
+  labelEl: string;
+  labelEn: string;
+  count: number;
+}[] = [
+  { id: 'alphabet', labelEl: 'Αλφάβητο', labelEn: 'Alphabet', count: ALPHABET_LEVELS.length },
+  { id: 'odyssey', labelEl: 'Οδύσσεια', labelEn: 'Odyssey', count: CURRICULUM_LEVELS.length },
+  { id: 'words', labelEl: 'Λέξεις', labelEn: 'Words', count: WORDS_LEVELS.length },
+  { id: 'spelling', labelEl: 'Ορθογραφία', labelEn: 'Spelling', count: SPELLING_LEVELS.length },
+];
+
 function getIsoDateOffset(daysFromToday = 0): string {
   const d = new Date();
   d.setDate(d.getDate() + daysFromToday);
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+function toDateInputValue(iso: string | null | undefined, fallbackOffsetDays?: number): string {
+  if (iso) {
+    const d = new Date(iso);
+    if (!Number.isNaN(d.getTime())) {
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${mm}-${dd}`;
+    }
+  }
+  return fallbackOffsetDays !== undefined ? getIsoDateOffset(fallbackOffsetDays) : '';
+}
+
+function dateInputToReleaseIso(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return new Date().toISOString();
+  return new Date(y, m - 1, d, 0, 0, 0, 0).toISOString();
+}
+
+function dateInputToDueIso(dateStr: string): string | null {
+  if (!dateStr) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d, 23, 59, 59, 0).toISOString();
+}
+
+function getLevelShortBadge(level: CurriculumLevel): string {
+  if (level.category === 'alphabet') {
+    return level.skillTopicEl.split('•')[1]?.trim() ?? String(level.levelIndex - 100);
+  }
+  if (level.category === 'words') {
+    return `W${level.levelIndex - 200}`;
+  }
+  if (level.category === 'spelling') {
+    return `S${level.levelIndex - 300}`;
+  }
+  return String(level.levelIndex);
 }
 const ALLOWED_SCHOOL_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAX_SCHOOL_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -177,15 +235,14 @@ const TERM_VOCABULARY: {
   },
 ];
 
-function formatScheduledBadgeDate(iso: string | null): string {
+function formatScheduledBadgeDate(iso: string | null | undefined): string {
   if (!iso) return 'Upcoming';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return 'Upcoming';
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
-    month: 'short',
     day: 'numeric',
-    timeZone: 'UTC',
+    month: 'short',
   }).format(d);
 }
 
@@ -225,7 +282,10 @@ export function TeacherPortalScreen() {
   const createWeeklyQuest = usePlatformStore((s) => s.createWeeklyQuest);
   const deleteWeeklyQuest = usePlatformStore((s) => s.deleteWeeklyQuest);
   const signOutAndReset = usePlatformStore((s) => s.signOutAndReset);
-  const setClassReleaseStatus = usePlatformStore((s) => s.setClassReleaseStatus);
+  const scheduleLevelRelease = usePlatformStore((s) => s.scheduleLevelRelease);
+  const scheduleBatchLevelRelease = usePlatformStore((s) => s.scheduleBatchLevelRelease);
+  const unlockLevel = usePlatformStore((s) => s.unlockLevel);
+  const removeLevelRelease = usePlatformStore((s) => s.removeLevelRelease);
   const awardLaurelPoints = usePlatformStore((s) => s.awardLaurelPoints);
   const postClassStory = usePlatformStore((s) => s.postClassStory);
 
@@ -307,7 +367,15 @@ export function TeacherPortalScreen() {
   }, [accountDisplayName, teacherDisplayTouched]);
 
   // State C: Active workspace UI state
+  const [selectedCategory, setSelectedCategory] = useState<HomeworkCategory>('alphabet');
   const [selectedTerm, setSelectedTerm] = useState<TermFilter>(classroom?.activeTerm ?? 1);
+  const [pairLetterA, setPairLetterA] = useState<string>(ALPHABET_LEVELS[0].id);
+  const [pairLetterB, setPairLetterB] = useState<string>(ALPHABET_LEVELS[1].id);
+  const [pairReleaseDate, setPairReleaseDate] = useState<string>(() => getIsoDateOffset(0));
+  const [pairDueDate, setPairDueDate] = useState<string>(() => getIsoDateOffset(7));
+  const [draftDates, setDraftDates] = useState<
+    Record<string, { releaseDate?: string; dueDate?: string }>
+  >({});
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedInviteLink, setCopiedInviteLink] = useState(false);
   const [copiedSchoolCode, setCopiedSchoolCode] = useState(false);
@@ -564,13 +632,35 @@ export function TeacherPortalScreen() {
     ? (analyticsByStudentId.get(insightsStudent.id) ?? null)
     : null;
 
+  const suggestedLetterPair = useMemo(() => {
+    const releases = classroom?.releases ?? {};
+    const unreleased = ALPHABET_LEVELS.filter((lvl) => {
+      const rel = releases[lvl.id];
+      return !rel || rel.status === 'locked';
+    });
+    const first = unreleased[0]?.id ?? ALPHABET_LEVELS[0].id;
+    const second =
+      unreleased[1]?.id ??
+      ALPHABET_LEVELS.find((lvl) => lvl.id !== first)?.id ??
+      ALPHABET_LEVELS[1].id;
+    return [first, second] as const;
+  }, [classroom?.releases]);
+
+  useEffect(() => {
+    setPairLetterA(suggestedLetterPair[0]);
+    setPairLetterB(suggestedLetterPair[1]);
+  }, [suggestedLetterPair]);
+
   const filteredLevels = useMemo(() => {
+    if (selectedCategory === 'alphabet') return ALPHABET_LEVELS;
+    if (selectedCategory === 'words') return WORDS_LEVELS;
+    if (selectedCategory === 'spelling') return SPELLING_LEVELS;
     if (selectedTerm === 'all') return CURRICULUM_LEVELS;
     return CURRICULUM_LEVELS.filter((lvl) => lvl.termNumber === selectedTerm);
-  }, [selectedTerm]);
+  }, [selectedCategory, selectedTerm]);
 
   const relockTargetLevel = useMemo(
-    () => CURRICULUM_LEVELS.find((l) => l.id === confirmRelockLevelId) ?? null,
+    () => ALL_RELEASEABLE_LEVELS.find((l) => l.id === confirmRelockLevelId) ?? null,
     [confirmRelockLevelId],
   );
 
@@ -1381,41 +1471,103 @@ export function TeacherPortalScreen() {
     }, 2200);
   };
 
-  const handleToggleRelease = (levelId: string, nextUnlocked: boolean, completedCount: number) => {
-    if (nextUnlocked) {
-      setConfirmRelockLevelId(null);
-      setClassReleaseStatus(levelId, 'unlocked');
-      const lvl = CURRICULUM_LEVELS.find((l) => l.id === levelId);
-      showToast({
-        message: 'Level unlocked!',
-        subMessage: `Level ${lvl?.levelIndex ?? ''}: ${lvl?.title ?? ''} is now live for ${classroom.totalStudents} students.`,
-        tone: 'olive',
-      });
-      return;
-    }
+  const handleScheduleLetterPair = (e: FormEvent) => {
+    e.preventDefault();
+    const ids = Array.from(new Set([pairLetterA, pairLetterB].filter(Boolean)));
+    if (ids.length === 0) return;
 
-    if (completedCount > 0) {
-      setConfirmRelockLevelId(levelId);
-      return;
-    }
+    const releaseIso = dateInputToReleaseIso(pairReleaseDate || getIsoDateOffset(0));
+    const dueIso = dateInputToDueIso(pairDueDate);
+    scheduleBatchLevelRelease(ids, releaseIso, dueIso);
+    playTactileSfx('sparkle');
 
-    setClassReleaseStatus(levelId, 'locked');
-    const lvl = CURRICULUM_LEVELS.find((l) => l.id === levelId);
+    const letterLabels = ids
+      .map((id) => {
+        const lvl = ALPHABET_LEVELS.find((l) => l.id === id);
+        return lvl ? getLevelShortBadge(lvl) : id;
+      })
+      .join(' & ');
+    const opensNow = new Date(releaseIso) <= new Date();
+
     showToast({
-      message: `Level ${lvl?.levelIndex ?? ''} set to Locked`,
-      subMessage: 'Existing student stars remain preserved.',
+      message: `${letterLabels} ${opensNow ? 'opened for class!' : 'scheduled!'}`,
+      subMessage: dueIso
+        ? `${opensNow ? 'Open now' : `Opens ${formatScheduledBadgeDate(releaseIso)}`} • Due ${formatScheduledBadgeDate(dueIso)}`
+        : opensNow
+          ? 'Open now and stays available for revision.'
+          : `Opens ${formatScheduledBadgeDate(releaseIso)}.`,
+      tone: 'olive',
+    });
+  };
+
+  const handleSaveLevelDates = (level: CurriculumLevel, releaseDateStr: string, dueDateStr: string) => {
+    const releaseIso = dateInputToReleaseIso(releaseDateStr || getIsoDateOffset(0));
+    const dueIso = dateInputToDueIso(dueDateStr);
+    scheduleLevelRelease(level.id, releaseIso, dueIso);
+    setDraftDates((prev) => {
+      if (!prev[level.id]) return prev;
+      const next = { ...prev };
+      delete next[level.id];
+      return next;
+    });
+    playTactileSfx('sparkle');
+    const opensNow = new Date(releaseIso) <= new Date();
+    showToast({
+      message: opensNow ? `${level.titleEl} • Open!` : `${level.titleEl} • Scheduled!`,
+      subMessage: dueIso
+        ? `${opensNow ? 'Available now' : `Opens ${formatScheduledBadgeDate(releaseIso)}`} • Due ${formatScheduledBadgeDate(dueIso)}`
+        : opensNow
+          ? 'Available now for all linked students.'
+          : `Opens ${formatScheduledBadgeDate(releaseIso)}.`,
+      tone: 'olive',
+    });
+  };
+
+  const handleQuickOpenNow = (level: CurriculumLevel, dueDateStr: string) => {
+    const dueIso = dateInputToDueIso(dueDateStr);
+    unlockLevel(level.id, dueIso);
+    setDraftDates((prev) => {
+      if (!prev[level.id]) return prev;
+      const next = { ...prev };
+      delete next[level.id];
+      return next;
+    });
+    playTactileSfx('sparkle');
+    showToast({
+      message: `${level.titleEl} unlocked!`,
+      subMessage: `Now open for ${classroom.totalStudents} students and stays open for revision.`,
+      tone: 'olive',
+    });
+  };
+
+  const handleRemoveRelease = (level: CurriculumLevel, completedCount: number) => {
+    if (completedCount > 0) {
+      setConfirmRelockLevelId(level.id);
+      return;
+    }
+
+    removeLevelRelease(level.id);
+    setDraftDates((prev) => {
+      if (!prev[level.id]) return prev;
+      const next = { ...prev };
+      delete next[level.id];
+      return next;
+    });
+    showToast({
+      message: `${level.titleEl} locked`,
+      subMessage: 'Release record removed. Existing student stars remain preserved.',
       tone: 'cobalt',
     });
   };
 
   const handleConfirmRelock = () => {
     if (!confirmRelockLevelId) return;
-    const lvl = CURRICULUM_LEVELS.find((l) => l.id === confirmRelockLevelId);
-    setClassReleaseStatus(confirmRelockLevelId, 'locked');
+    const lvl = ALL_RELEASEABLE_LEVELS.find((l) => l.id === confirmRelockLevelId);
+    removeLevelRelease(confirmRelockLevelId);
     setConfirmRelockLevelId(null);
     showToast({
-      message: `Level ${lvl?.levelIndex ?? ''} set to Locked`,
-      subMessage: 'Existing student stars remain preserved.',
+      message: `${lvl?.titleEl ?? 'Level'} locked`,
+      subMessage: 'Release record removed. Existing student stars remain preserved.',
       tone: 'cobalt',
     });
   };
@@ -1882,125 +2034,338 @@ export function TeacherPortalScreen() {
           {/* MAIN WORKSPACE: 2-Column on lg: for Level Release */}
           {isSplitWorkspace ? (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Column A: Odyssey Level Release Schedule */}
+              {/* Column A: Lesson Release & Due-Date Scheduler */}
               <section
                 aria-labelledby="level-release-heading"
                 className="order-1 lg:col-span-7"
               >
                 <MythCard interactive={false} className="flex flex-col gap-4 p-5 sm:p-6">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h2
                         id="level-release-heading"
                         className="text-[19px] sm:text-[21px] font-black text-aegean-navy"
                       >
-                        Odyssey Level Release Schedule
+                        Πλάνο Μαθημάτων • Lesson Release &amp; Due Dates
                       </h2>
                       <p className="text-sm font-bold text-aegean-navy-muted">
-                        Gate future curriculum islands by term or unlock instantly.
+                        Schedule Greek Alphabet pairs, Odyssey islands, Words, and Spelling homework.
                       </p>
                     </div>
                   </div>
 
-                  {/* Live Sync Banner */}
-                  <div className="flex items-start gap-2.5 rounded-2xl border-2 border-olympus-gold-border/60 bg-olympus-cream px-4 py-3 text-sm font-extrabold text-aegean-navy">
+                  {/* Helper Note Banner */}
+                  <div className="flex items-start gap-2.5 rounded-2xl border-2 border-olympus-gold-border/60 bg-olympus-cream px-4 py-3 text-xs sm:text-sm font-extrabold text-aegean-navy">
                     <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-olympus-gold-dark" />
                     <span>
-                      Unlocking or scheduling an island here immediately updates every linked student’s Odyssey Map &amp; Parent Hub.
+                      Games unlock automatically on their Release Date and stay open for revision. Only removing the release record locks a game again.
                     </span>
                   </div>
 
-                  {/* Term Tabs */}
-                  <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter levels by term">
-                    {([1, 2, 3, 'all'] as const).map((term) => {
-                      const isSelected = selectedTerm === term;
+                  {/* 4 Category Filter Pills */}
+                  <div
+                    className="flex flex-wrap gap-2"
+                    role="tablist"
+                    aria-label="Filter homework releases by category"
+                  >
+                    {RELEASE_CATEGORIES.map((cat) => {
+                      const isSelected = selectedCategory === cat.id;
                       return (
                         <MythButton
-                          key={String(term)}
+                          key={cat.id}
                           variant={isSelected ? 'cobalt' : 'white'}
                           size="sm"
-                          onClick={() => setSelectedTerm(term)}
+                          onClick={() => setSelectedCategory(cat.id)}
                         >
-                          {term === 'all' ? 'All Terms' : `Term ${term}`}
+                          {cat.labelEl} • {cat.labelEn} ({cat.count})
                         </MythButton>
                       );
                     })}
                   </div>
 
-                  {/* Level Rows */}
+                  {/* Alphabet Quick-Scheduler: Plan 2-Letter Lesson */}
+                  {selectedCategory === 'alphabet' ? (
+                    <form
+                      onSubmit={handleScheduleLetterPair}
+                      className="flex flex-col gap-3 rounded-2xl border-2 border-aegean-cobalt/40 bg-aegean-sky-soft/45 p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-[15.5px] sm:text-[17px] font-black text-aegean-navy">
+                            Πλάνο Εβδομάδας: 2 Γράμματα • Plan 2-Letter Lesson
+                          </h3>
+                          <p className="text-xs font-bold text-aegean-navy-muted">
+                            Auto-suggests your next 2 unreleased letters. Set today&apos;s lesson release &amp; next week&apos;s due date.
+                          </p>
+                        </div>
+                        <MythBadge tone="cobalt">2-Letter Batch</MythBadge>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="pair-letter-a"
+                            className="mb-1 block text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
+                          >
+                            Γράμμα 1 • Letter 1
+                          </label>
+                          <select
+                            id="pair-letter-a"
+                            value={pairLetterA}
+                            onChange={(e) => setPairLetterA(e.target.value)}
+                            className="min-h-[40px] w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-1.5 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                          >
+                            {ALPHABET_LEVELS.map((lvl) => {
+                              const rel = classroom.releases[lvl.id];
+                              const statusTag =
+                                rel && rel.status !== 'locked'
+                                  ? isReleaseCurrentlyActive(rel)
+                                    ? ' (Open)'
+                                    : ' (Scheduled)'
+                                  : '';
+                              return (
+                                <option key={lvl.id} value={lvl.id}>
+                                  {lvl.titleEl} • {lvl.title.split('•')[1]?.trim() ?? ''}
+                                  {statusTag}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="pair-letter-b"
+                            className="mb-1 block text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
+                          >
+                            Γράμμα 2 • Letter 2
+                          </label>
+                          <select
+                            id="pair-letter-b"
+                            value={pairLetterB}
+                            onChange={(e) => setPairLetterB(e.target.value)}
+                            className="min-h-[40px] w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-1.5 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                          >
+                            {ALPHABET_LEVELS.map((lvl) => {
+                              const rel = classroom.releases[lvl.id];
+                              const statusTag =
+                                rel && rel.status !== 'locked'
+                                  ? isReleaseCurrentlyActive(rel)
+                                    ? ' (Open)'
+                                    : ' (Scheduled)'
+                                  : '';
+                              return (
+                                <option key={lvl.id} value={lvl.id}>
+                                  {lvl.titleEl} • {lvl.title.split('•')[1]?.trim() ?? ''}
+                                  {statusTag}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="pair-release-date"
+                            className="mb-1 block text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
+                          >
+                            Ημερομηνία Ανοίγματος • Release Date
+                          </label>
+                          <input
+                            id="pair-release-date"
+                            type="date"
+                            required
+                            value={pairReleaseDate}
+                            onChange={(e) => setPairReleaseDate(e.target.value)}
+                            className="min-h-[40px] w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-1.5 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="pair-due-date"
+                            className="mb-1 block text-[11px] font-black uppercase tracking-wider text-aegean-navy-muted"
+                          >
+                            Προθεσμία • Due Date
+                          </label>
+                          <input
+                            id="pair-due-date"
+                            type="date"
+                            value={pairDueDate}
+                            onChange={(e) => setPairDueDate(e.target.value)}
+                            className="min-h-[40px] w-full rounded-xl border-2 border-aegean-border bg-cycladic-white px-3 py-1.5 text-sm font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                        <MythButton
+                          type="submit"
+                          variant="gold"
+                          size="portal"
+                          icon={<Calendar className="h-4 w-4" />}
+                        >
+                          Προγραμματισμός 2 Γραμμάτων • Schedule Pair
+                        </MythButton>
+                      </div>
+                    </form>
+                  ) : null}
+
+                  {/* Term Filter Pills (for Odyssey category) */}
+                  {selectedCategory === 'odyssey' ? (
+                    <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter levels by term">
+                      {([1, 2, 3, 'all'] as const).map((term) => {
+                        const isSelected = selectedTerm === term;
+                        return (
+                          <MythButton
+                            key={String(term)}
+                            variant={isSelected ? 'gold' : 'white'}
+                            size="sm"
+                            onClick={() => setSelectedTerm(term)}
+                          >
+                            {term === 'all' ? 'All Terms' : `Term ${term}`}
+                          </MythButton>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
+                  {/* Level / Letter Release Cards */}
                   <div className="flex flex-col gap-3">
                     {filteredLevels.map((level) => {
-                      const release = classroom.releases[level.id] ?? {
-                        levelId: level.id,
-                        status: 'locked' as const,
-                        releaseAt: null,
-                        completedCount: 0,
-                        playingCount: 0,
-                      };
-                      const isUnlocked = release.status === 'unlocked';
-                      const isScheduled = release.status === 'scheduled';
+                      const release = classroom.releases[level.id];
+                      const hasRelease = Boolean(release && release.status !== 'locked');
+                      const isOpen = isReleaseCurrentlyActive(release);
+                      const completedCount = release?.completedCount ?? 0;
+
+                      const draft = draftDates[level.id];
+                      const releaseDateVal =
+                        draft?.releaseDate ?? toDateInputValue(release?.releaseAt, 0);
+                      const dueDateVal =
+                        draft?.dueDate ??
+                        (hasRelease
+                          ? toDateInputValue(release?.dueAt)
+                          : toDateInputValue(null, 7));
 
                       return (
                         <div
                           key={level.id}
-                          className="flex flex-col gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist/45 p-4"
+                          className="flex flex-col gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist/45 p-3.5 sm:p-4"
                         >
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-aegean-navy text-xs font-black text-cycladic-white tabular-nums">
-                                  {level.levelIndex}
+                          <div className="flex flex-col gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded-lg bg-aegean-navy px-1.5 text-xs font-black text-cycladic-white tabular-nums">
+                                {getLevelShortBadge(level)}
+                              </span>
+                              <h3 className="text-[15px] sm:text-[16px] font-black text-aegean-navy">
+                                {level.titleEl}{' '}
+                                <span className="text-aegean-cobalt font-extrabold">
+                                  • {level.title}
                                 </span>
-                                <h3 className="text-[16px] font-black text-aegean-navy">
-                                  Level {level.levelIndex}: {level.title}{' '}
-                                  <span className="text-aegean-cobalt">• {level.titleEl}</span>
-                                </h3>
-                                {isUnlocked ? (
-                                  <MythBadge tone="olive">
-                                    <Unlock className="h-3 w-3" /> Unlocked
-                                  </MythBadge>
-                                ) : isScheduled ? (
-                                  <MythBadge tone="gold">
-                                    <Calendar className="h-3 w-3" /> Scheduled:{' '}
-                                    {formatScheduledBadgeDate(release.releaseAt)}
-                                  </MythBadge>
-                                ) : (
-                                  <MythBadge tone="locked">
-                                    <Lock className="h-3 w-3" /> Locked for Term {level.termNumber}
-                                  </MythBadge>
-                                )}
-                              </div>
-                              <p className="mt-1 text-xs sm:text-sm font-bold text-aegean-navy-muted">
-                                {level.skillTopic} • {level.skillTopicEl} • {level.islandName} •{' '}
-                                <span className="tabular-nums text-aegean-navy">
-                                  {release.completedCount}/{classroom.totalStudents} completed
-                                </span>
-                              </p>
+                              </h3>
+                              {!hasRelease ? (
+                                <MythBadge tone="locked">
+                                  <Lock className="h-3 w-3" /> Κλειδωμένο • Locked
+                                </MythBadge>
+                              ) : isOpen ? (
+                                <MythBadge tone="olive">
+                                  <Unlock className="h-3 w-3" /> Διαθέσιμο • Open
+                                </MythBadge>
+                              ) : (
+                                <MythBadge tone="gold">
+                                  <Calendar className="h-3 w-3" /> Ανοίγει{' '}
+                                  {formatScheduledBadgeDate(release?.releaseAt)} • Opens{' '}
+                                  {formatScheduledBadgeDate(release?.releaseAt)}
+                                </MythBadge>
+                              )}
+                              {hasRelease && release?.dueAt ? (
+                                <MythBadge tone="cobalt">
+                                  Προθεσμία {formatScheduledBadgeDate(release.dueAt)} • Due{' '}
+                                  {formatScheduledBadgeDate(release.dueAt)}
+                                </MythBadge>
+                              ) : null}
                             </div>
+                            <p className="text-xs sm:text-[13px] font-bold text-aegean-navy-muted">
+                              {level.skillTopicEl} • {level.skillTopic} •{' '}
+                              <span className="tabular-nums text-aegean-navy">
+                                {completedCount}/{classroom.totalStudents} completed
+                              </span>
+                            </p>
+                          </div>
 
-                            <div className="flex items-center justify-between gap-3 sm:justify-end">
-                              {!isUnlocked ? (
+                          {/* Inline Release Date & Due Date Controls */}
+                          <div className="flex flex-wrap items-end gap-2 border-t border-aegean-border/60 pt-2.5">
+                            <label className="flex flex-col gap-0.5 text-[11px] font-black text-aegean-navy-muted">
+                              <span>Release Date</span>
+                              <input
+                                type="date"
+                                value={releaseDateVal}
+                                onChange={(e) =>
+                                  setDraftDates((prev) => ({
+                                    ...prev,
+                                    [level.id]: {
+                                      ...prev[level.id],
+                                      releaseDate: e.target.value,
+                                    },
+                                  }))
+                                }
+                                aria-label={`Release date for ${level.title}`}
+                                className="min-h-[36px] rounded-xl border-2 border-aegean-border bg-cycladic-white px-2.5 py-1 text-xs font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                              />
+                            </label>
+
+                            <label className="flex flex-col gap-0.5 text-[11px] font-black text-aegean-navy-muted">
+                              <span>Due Date</span>
+                              <input
+                                type="date"
+                                value={dueDateVal}
+                                onChange={(e) =>
+                                  setDraftDates((prev) => ({
+                                    ...prev,
+                                    [level.id]: {
+                                      ...prev[level.id],
+                                      dueDate: e.target.value,
+                                    },
+                                  }))
+                                }
+                                aria-label={`Due date for ${level.title}`}
+                                className="min-h-[36px] rounded-xl border-2 border-aegean-border bg-cycladic-white px-2.5 py-1 text-xs font-extrabold text-aegean-navy focus:border-aegean-cobalt focus:outline-none"
+                              />
+                            </label>
+
+                            <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+                              <MythButton
+                                variant="cobalt"
+                                size="sm"
+                                icon={<Check className="h-3.5 w-3.5" />}
+                                onClick={() =>
+                                  handleSaveLevelDates(level, releaseDateVal, dueDateVal)
+                                }
+                              >
+                                Αποθήκευση • Set Dates
+                              </MythButton>
+
+                              {!isOpen ? (
                                 <MythButton
                                   variant="olive"
                                   size="sm"
                                   icon={<Unlock className="h-3.5 w-3.5" />}
-                                  onClick={() => {
-                                    playTactileSfx('sparkle');
-                                    handleToggleRelease(level.id, true, release.completedCount);
-                                  }}
+                                  onClick={() => handleQuickOpenNow(level, dueDateVal)}
                                 >
-                                  Unlock Now
+                                  Open Now
                                 </MythButton>
                               ) : null}
 
-                              <MythToggle
-                                checked={isUnlocked}
-                                onChange={(next) =>
-                                  handleToggleRelease(level.id, next, release.completedCount)
-                                }
-                                label={`Toggle release for Level ${level.levelIndex} ${level.title}`}
-                                tone="olive"
-                              />
+                              {hasRelease ? (
+                                <MythButton
+                                  variant="white"
+                                  size="sm"
+                                  icon={<Lock className="h-3.5 w-3.5" />}
+                                  onClick={() => handleRemoveRelease(level, completedCount)}
+                                >
+                                  Αφαίρεση (Κλείδωμα) • Remove Release
+                                </MythButton>
+                              ) : null}
                             </div>
                           </div>
                         </div>
@@ -3397,10 +3762,10 @@ export function TeacherPortalScreen() {
                 </span>
                 <div>
                   <h2 id="relock-level-modal-title" className="text-lg font-black text-aegean-navy">
-                    Re-lock Level {relockTargetLevel.levelIndex}?
+                    Remove Release for {relockTargetLevel.titleEl}?
                   </h2>
                   <p className="text-xs font-bold text-aegean-cobalt">
-                    {relockTargetLevel.title} • {relockTargetLevel.titleEl}
+                    {relockTargetLevel.title} • {relockTargetLevel.skillTopicEl}
                   </p>
                 </div>
               </div>

@@ -12,6 +12,7 @@ import { CookieConsentBanner } from './components/ui/CookieConsentBanner';
 import { MythCrest, ParentGateModal } from './components/ui/MythPrimitives';
 import { MythToastContainer } from './components/ui/MythToast';
 import type { AccountRole } from './core/types';
+import { AlphabetHomeworkScreen } from './features/alphabet/AlphabetHomeworkScreen';
 import { AuthCallbackScreen } from './features/auth/AuthCallbackScreen';
 import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { WelcomeAuthScreen } from './features/auth/WelcomeAuthScreen';
@@ -329,6 +330,22 @@ function AnimatedRoutes() {
             element={
               <RequireRole role="parent" requireChild>
                 <MiniGamesScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/alphabet"
+            element={
+              <RequireRole role="parent" requireChild>
+                <AlphabetHomeworkScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/alphabet/:letterId"
+            element={
+              <RequireRole role="parent" requireChild>
+                <AlphabetHomeworkScreen />
               </RequireRole>
             }
           />
