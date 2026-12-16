@@ -36,6 +36,15 @@ export function LegalFooter({ className = '' }: { className?: string }) {
         >
           For Schools &amp; DPOs
         </Link>
+        <span aria-hidden="true" className="text-aegean-border">
+          •
+        </span>
+        <Link
+          to="/cookies"
+          className="rounded px-1 py-0.5 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-olympus-gold"
+        >
+          Cookie Policy
+        </Link>
       </nav>
       <p className="mt-2 text-[12px] font-bold text-aegean-navy-muted">
         &copy; {year} Mythiko Chorio &bull; Built for Families &amp; Schools

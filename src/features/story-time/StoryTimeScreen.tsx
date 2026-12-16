@@ -47,6 +47,7 @@ import type {
   StoryImageHotspot,
   StoryNodeChoice,
 } from '../../core/types';
+import { trackChildLearningEvent } from '../../services/analyticsTracker';
 import {
   getActiveAudioId,
   getGreekAudioPlaybackPosition,
@@ -907,6 +908,15 @@ export function StoryTimeScreen({ guestPreview = false }: { guestPreview?: boole
       xPct: hotspot.xPct,
       yPct: hotspot.yPct,
     });
+    if (!guestPreview && activeChild) {
+      trackChildLearningEvent({
+        childId: activeChild.id,
+        classroomId: activeChild.classroomId,
+        eventType: 'story_hotspot',
+        targetId: hotspot.wordId,
+        metadata: { storyId: activeFable.id, nodeKey: activeNode.nodeKey },
+      });
+    }
   };
 
   const handleWordChipActivated = (wordId: GreekAudioId) => {

@@ -31,6 +31,7 @@ import { type GreekAudioId } from '../../core/greekAudioCatalog';
 import { ISLAND_QUESTS, type IslandQuestOption } from '../../core/islandQuests';
 import { CURRICULUM_LEVELS, resolveLevelState } from '../../core/levelRelease';
 import type { CurriculumLevel, LevelAvailability } from '../../core/types';
+import { trackChildLearningEvent } from '../../services/analyticsTracker';
 import { playGreekAudio, stopGreekAudio } from '../../services/mythAudio';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
@@ -282,6 +283,15 @@ export function OdysseyMapScreen() {
       setShowHint(false);
       setStepSolved(true);
       playGreekAudio('ui_bravo');
+      if (activeChild) {
+        trackChildLearningEvent({
+          childId: activeChild.id,
+          classroomId: activeChild.classroomId,
+          eventType: 'island_step',
+          targetId: currentStep.audioId,
+          metadata: { levelId: challengeLevel.id, stepId: currentStep.id },
+        });
+      }
     } else {
       setShowHint(true);
       setWrongIndices((prev) => [...prev, optionIdx]);

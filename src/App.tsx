@@ -8,6 +8,7 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom';
+import { CookieConsentBanner } from './components/ui/CookieConsentBanner';
 import { MythCrest, ParentGateModal } from './components/ui/MythPrimitives';
 import { MythToastContainer } from './components/ui/MythToast';
 import type { AccountRole } from './core/types';
@@ -16,6 +17,7 @@ import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { WelcomeAuthScreen } from './features/auth/WelcomeAuthScreen';
 import { ChildHomeScreen } from './features/child-hub/ChildHomeScreen';
 import { MiniGamesScreen } from './features/child-hub/MiniGamesScreen';
+import { CookiePolicyScreen } from './features/legal/CookiePolicyScreen';
 import { PrivacyPolicyScreen } from './features/legal/PrivacyPolicyScreen';
 import { SchoolPrivacySummaryScreen } from './features/legal/SchoolPrivacySummaryScreen';
 import { TermsOfUseScreen } from './features/legal/TermsOfUseScreen';
@@ -25,10 +27,12 @@ import { ProfileSwitchScreen } from './features/profiles/ProfileSwitchScreen';
 import { StoryTimeScreen } from './features/story-time/StoryTimeScreen';
 import { TeacherPortalScreen } from './features/teacher-portal/TeacherPortalScreen';
 import { supabase } from './lib/supabase';
+import { trackAdultProductEvent } from './services/analyticsTracker';
 import {
   getCurrentAuthSession,
   subscribeClassroomRealtime,
 } from './services/platformSupabase';
+import { useCookieConsentStore } from './store/useCookieConsentStore';
 import { usePlatformStore } from './store/usePlatformStore';
 import { showToast } from './store/useToastStore';
 
@@ -193,8 +197,13 @@ function DefaultRoleRedirect() {
 function AnimatedRoutes() {
   const location = useLocation();
   const authInitialized = usePlatformStore((s) => s.authInitialized);
+  const consentChoice = useCookieConsentStore((s) => s.choice);
   const [displayLocation, setDisplayLocation] = useState(location);
   const [stage, setStage] = useState<'in' | 'out'>('in');
+
+  useEffect(() => {
+    trackAdultProductEvent('page_view', location.pathname);
+  }, [location.pathname, consentChoice]);
 
   useEffect(() => {
     if (location.pathname !== displayLocation.pathname) {
@@ -217,12 +226,14 @@ function AnimatedRoutes() {
     location.pathname === '/privacy' ||
     location.pathname === '/terms' ||
     location.pathname === '/schools-privacy' ||
+    location.pathname === '/cookies' ||
     displayLocation.pathname === '/preview/story' ||
     displayLocation.pathname === '/auth/callback' ||
     displayLocation.pathname === '/auth/reset' ||
     displayLocation.pathname === '/privacy' ||
     displayLocation.pathname === '/terms' ||
-    displayLocation.pathname === '/schools-privacy';
+    displayLocation.pathname === '/schools-privacy' ||
+    displayLocation.pathname === '/cookies';
 
   if (!authInitialized && !isImmediatePublicRoute) {
     return <CycladicLoadingScreen />;
@@ -252,6 +263,7 @@ function AnimatedRoutes() {
           <Route path="/privacy" element={<PrivacyPolicyScreen />} />
           <Route path="/terms" element={<TermsOfUseScreen />} />
           <Route path="/schools-privacy" element={<SchoolPrivacySummaryScreen />} />
+          <Route path="/cookies" element={<CookiePolicyScreen />} />
 
           {/* Parent-only Routes */}
           <Route
@@ -390,6 +402,7 @@ export function App() {
   return (
     <BrowserRouter>
       <MythToastContainer />
+      <CookieConsentBanner />
       <AnimatedRoutes />
     </BrowserRouter>
   );
