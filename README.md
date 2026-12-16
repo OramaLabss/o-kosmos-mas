@@ -1,11 +1,10 @@
 # Mythiko Chorio (*Μυθικό Χωριό*)
 
-Greek-first educational game platform and PWA for families, teachers, and young explorers — built with **Vite, React 18, TypeScript, Tailwind CSS v4, Zustand, Three.js (`@react-three/fiber` & `@react-three/drei`), Supabase EU (`eu-west-3` Paris), and Netlify**.
+Greek-first educational game platform and PWA for families, teachers, and learners from Early Years to GCSE — built with **Vite, React 18, TypeScript, Tailwind CSS v4, Zustand, Three.js (`@react-three/fiber` & `@react-three/drei`), Supabase EU (`eu-west-3` Paris), and Cloudflare Workers (Static Assets)**.
 
 - **Production Subdomains:**
   - Primary: `https://mythiko-chorio.oramalabs.dev`
   - Alias: `https://o-kosmos-mas.oramalabs.dev`
-  - Netlify default URL: `https://mythiko-chorio.netlify.app`
   - *(Note: The apex domain `oramalabs.dev` is reserved for another site and must NOT be attached to this project.)*
 
 ---
@@ -35,56 +34,55 @@ npm run build      # TypeScript check + production PWA build
 
 ## 2. Database (Supabase EU — `eu-west-3` Paris)
 
-This application connects to the **Mythiko Chorio** EU Supabase project (`fygvirgwprbizozmuvie`) to support GDPR-K compliance and shared multi-app content (`stories`, `story_nodes`, `vocabulary_words`, `curriculum_levels`, `families`, `children`, `teacher_classes`, `class_memberships`, `class_level_releases`, `child_progress`, `child_rooms`, `game_scores`, `child_souvenirs`, `parent_consents`).
+This application connects to the **Mythiko Chorio** EU Supabase project (`fygvirgwprbizozmuvie`) for GDPR-K compliance and shared multi-app content (`stories`, `story_nodes`, `vocabulary_words`, `curriculum_levels`, `families`, `child_profiles`, `schools`, `classrooms`, `class_level_releases`, `child_level_progress`, `child_learning_events`, `app_analytics_events`, `parent_invites`, `class_weekly_quests`).
 
 Migrations live in `supabase/migrations/`.
 
 ---
 
-## 3. Deploy on Netlify (`mythiko-chorio`)
+## 3. Deploy on Cloudflare Workers (`mythiko-chorio`)
 
-`netlify.toml` pre-configures build, publish, SPA routing, microphone `Permissions-Policy`, immutable asset caching, and serverless functions:
+`wrangler.jsonc`, `worker/index.ts`, and `public/_headers` configure static asset hosting, SPA fallback, immutable `/assets/*` caching, security headers, observability logs/traces, and the `/api/customize-room` Worker route:
 
-- **Netlify Project:** `mythiko-chorio` (`https://app.netlify.com/projects/mythiko-chorio`)
+- **Cloudflare Worker:** `mythiko-chorio` (connected to `OramaLabss/o-kosmos-mas`, auto-deploying on push to `main`)
 - **Build command:** `npm run build`
-- **Publish directory:** `dist`
-- **Functions directory:** `netlify/functions` (serves `POST /api/customize-room`)
+- **Deploy command:** `npx wrangler deploy`
+- **Assets directory:** `dist`
+- **Worker entrypoint:** `worker/index.ts` (serves `POST /api/customize-room` and delegates all other routes to `env.ASSETS`)
 - **Node version:** `22`
 
-### Netlify Environment Variables
-In **Netlify Dashboard → Project configuration → Environment variables**:
+### Cloudflare Environment Variables
+In **Cloudflare Dashboard → Workers & Pages → `mythiko-chorio` → Settings**:
 
-| Variable | Scope | Value |
+| Variable | Section | Value |
 | :--- | :--- | :--- |
-| `VITE_SUPABASE_URL` | Builds & Functions | `https://fygvirgwprbizozmuvie.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | Builds & Functions | Supabase Publishable key (`sb_publishable_...`) |
-| `GEMINI_API_KEY` | Functions (secret) | Optional Google Gemini API key (never prefixed with `VITE_`) |
-| `VITE_R2_ASSETS_BASE_URL` | Optional | Public `.glb` / media CDN base URL |
+| `NODE_VERSION` | Build variables (Production) | `22` |
+| `VITE_SUPABASE_URL` | Build variables (Production) | `https://fygvirgwprbizozmuvie.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | Build variables (Production) | Supabase Publishable key (`sb_publishable_...`) |
+| `GEMINI_API_KEY` | Runtime secrets (Production) | Optional Google Gemini API key (never prefixed with `VITE_`) |
+| `VITE_R2_ASSETS_BASE_URL` | Optional Build variable | Public `.glb` / media CDN base URL |
+
+> **Preview builds:** Keep `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` out of Preview Build variables unless pointing at a separate Staging Supabase project, so preview branches never write to production data.
 
 ---
 
-## 4. Custom Subdomains & Cloudflare DNS Setup
+## 4. Custom Subdomains & Cloudflare HTTPS
 
-Keep apex `oramalabs.dev` detached from this Netlify site. Expose only the two subdomains:
+Keep apex `oramalabs.dev` detached from this Worker. Under **Workers & Pages → `mythiko-chorio` → Settings → Domains & Routes → Add → Custom domain**, attach only:
 
-1. **Netlify Domain Management** (`https://app.netlify.com/projects/mythiko-chorio/domain-management`):
-   - **Remove** `oramalabs.dev` if present.
-   - **Add** `mythiko-chorio.oramalabs.dev` (set as Primary domain).
-   - **Add** `o-kosmos-mas.oramalabs.dev` (Domain alias).
-2. **Cloudflare DNS** (`oramalabs.dev` → DNS → Records):
-   - Add `CNAME` record: **`mythiko-chorio`** → **`mythiko-chorio.netlify.app`** *(Proxy status: DNS only / grey cloud while Netlify provisions Let's Encrypt SSL)*.
-   - Add `CNAME` record: **`o-kosmos-mas`** → **`mythiko-chorio.netlify.app`** *(Proxy status: DNS only / grey cloud while Netlify provisions SSL)*.
-3. Verify **HTTPS / Let's Encrypt SSL** is active for both subdomains under **Domain management → HTTPS**.
+- `mythiko-chorio.oramalabs.dev`
+- `o-kosmos-mas.oramalabs.dev`
+
+Cloudflare automatically provisions proxied DNS records and valid HTTPS/SSL certificates for both hostnames.
 
 ---
 
 ## 5. Supabase Auth URL Configuration
 
-Update the Auth URL allowlist in `https://supabase.com/dashboard/project/fygvirgwprbizozmuvie/auth/url-configuration`:
+Auth URL allowlist in `https://supabase.com/dashboard/project/fygvirgwprbizozmuvie/auth/url-configuration`:
 
 - **Site URL:** `https://mythiko-chorio.oramalabs.dev`
 - **Redirect URLs:**
   - `https://mythiko-chorio.oramalabs.dev/**`
   - `https://o-kosmos-mas.oramalabs.dev/**`
-  - `https://mythiko-chorio.netlify.app/**`
   - `http://localhost:5173/**`

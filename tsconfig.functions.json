@@ -17,7 +17,7 @@
   },
   "include": [
     "functions/**/*.ts",
-    "netlify/functions/**/*.ts",
+    "worker/**/*.ts",
     "src/types/**/*.ts"
   ]
 }

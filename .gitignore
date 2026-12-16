@@ -4,8 +4,7 @@ dist
 dist-ssr
 *.local
 
-# Netlify, Cloudflare & environment secrets (NEVER commit API keys)
-.netlify
+# Cloudflare & environment secrets (NEVER commit API keys)
 .wrangler
 .dev.vars
 .env
