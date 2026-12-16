@@ -1,7 +1,8 @@
-import { useRef, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GreekAudioId } from '../../core/greekAudioCatalog';
+import type { PlayfulVillageActionId } from '../../core/villageStarShop';
 
 function setPointerCursor(active: boolean) {
   document.body.style.cursor = active ? 'pointer' : 'auto';
@@ -11,6 +12,7 @@ interface InteractiveWordMeshProps {
   wordId: GreekAudioId;
   onWordTap?: (wordId: GreekAudioId) => void;
   onAlsoWalkTo?: (pt: [number, number, number]) => void;
+  onExtraClick?: () => void;
   position?: [number, number, number];
   rotation?: [number, number, number];
   children: ReactNode;
@@ -25,6 +27,7 @@ function InteractiveWordMesh({
   wordId,
   onWordTap,
   onAlsoWalkTo,
+  onExtraClick,
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   children,
@@ -48,6 +51,7 @@ function InteractiveWordMesh({
     e.stopPropagation();
     bounceRef.current = 1;
     onWordTap?.(wordId);
+    onExtraClick?.();
     if (onAlsoWalkTo) {
       onAlsoWalkTo([e.point.x, e.point.y, e.point.z]);
     }
@@ -136,10 +140,107 @@ function MoonStarsMobile({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) => 
 }
 
 /**
+ * Pre-allocated rising cluster of 3 golden/coral heart-star particles.
+ * Zero per-frame allocations: stays hidden until `timerRef.current > 0`.
+ */
+function RisingSparkleCluster({
+  timerRef,
+  duration,
+  baseY = 0.65,
+  variant = 'hearts',
+}: {
+  timerRef: { current: number };
+  duration: number;
+  baseY?: number;
+  variant?: 'hearts' | 'stars';
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const p0Ref = useRef<THREE.Mesh>(null);
+  const p1Ref = useRef<THREE.Mesh>(null);
+  const p2Ref = useRef<THREE.Mesh>(null);
+
+  useFrame((state) => {
+    const group = groupRef.current;
+    if (!group) return;
+    const remaining = timerRef.current;
+    if (remaining <= 0) {
+      if (group.visible) group.visible = false;
+      return;
+    }
+    if (!group.visible) group.visible = true;
+
+    const p = 1 - remaining / duration;
+    const t = state.clock.elapsedTime;
+    const scaleEnv = Math.sin(p * Math.PI);
+    const meshes = [p0Ref.current, p1Ref.current, p2Ref.current];
+    const offsets = [-0.26, 0, 0.26];
+    const zOffsets = [0.12, -0.14, 0.08];
+
+    for (let i = 0; i < 3; i++) {
+      const mesh = meshes[i];
+      if (!mesh) continue;
+      const stagger = Math.min(1, Math.max(0, p * 1.18 - i * 0.1));
+      mesh.position.set(
+        offsets[i] * (0.6 + stagger * 0.9) + Math.sin(t * 6 + i * 2) * 0.05,
+        baseY + stagger * 0.92 + i * 0.08,
+        zOffsets[i] * (0.6 + stagger * 0.8),
+      );
+      mesh.rotation.y = t * 4.5 + i * 1.4;
+      mesh.rotation.x = t * 2.2 + i;
+      const s = Math.max(0.001, scaleEnv * (i === 1 ? 1.15 : 0.92));
+      mesh.scale.setScalar(s);
+    }
+  });
+
+  const isStars = variant === 'stars';
+
+  return (
+    <group ref={groupRef} visible={false}>
+      <mesh ref={p0Ref}>
+        {isStars ? <octahedronGeometry args={[0.085, 0]} /> : <sphereGeometry args={[0.07, 10, 10]} />}
+        <meshStandardMaterial
+          color={isStars ? '#fde047' : '#fb7185'}
+          emissive={isStars ? '#f59e0b' : '#f43f5e'}
+          emissiveIntensity={0.75}
+          roughness={0.2}
+        />
+      </mesh>
+      <mesh ref={p1Ref}>
+        <octahedronGeometry args={[0.095, 0]} />
+        <meshStandardMaterial
+          color="#fde047"
+          emissive="#facc15"
+          emissiveIntensity={0.85}
+          roughness={0.2}
+        />
+      </mesh>
+      <mesh ref={p2Ref}>
+        {isStars ? <octahedronGeometry args={[0.08, 0]} /> : <sphereGeometry args={[0.068, 10, 10]} />}
+        <meshStandardMaterial
+          color={isStars ? '#fef08a' : '#fb923c'}
+          emissive={isStars ? '#eab308' : '#f97316'}
+          emissiveIntensity={0.75}
+          roughness={0.2}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+/**
  * Animated Garden Pets: Puppy (word_skilos), Cozy Cat (word_gata),
  * Fluffy Sheep (word_provato), and Fluttering Butterfly (word_petalouda).
+ * Clicking any pet triggers a 1.6s joyful hop + wiggle/spin + rising heart-star sparkles.
  */
-function AnimatedGardenPets({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) => void }) {
+function AnimatedGardenPets({
+  onWordTap,
+  onPlayfulAction,
+  puppyTimerRef,
+}: {
+  onWordTap?: (wordId: GreekAudioId) => void;
+  onPlayfulAction?: (actionId: PlayfulVillageActionId) => void;
+  puppyTimerRef: { current: number };
+}) {
   const puppyTailRef = useRef<THREE.Mesh>(null);
   const puppyBodyRef = useRef<THREE.Group>(null);
   const catBodyRef = useRef<THREE.Group>(null);
@@ -150,26 +251,85 @@ function AnimatedGardenPets({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) 
   const butterflyLeftWingRef = useRef<THREE.Mesh>(null);
   const butterflyRightWingRef = useRef<THREE.Mesh>(null);
 
-  useFrame((state) => {
+  const catTimerRef = useRef(0);
+  const sheepTimerRef = useRef(0);
+
+  useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
-    if (puppyTailRef.current) {
-      puppyTailRef.current.rotation.z = Math.sin(t * 9) * 0.48;
+    const dt = Math.min(delta, 0.05);
+
+    if (puppyTimerRef.current > 0) {
+      puppyTimerRef.current = Math.max(0, puppyTimerRef.current - dt);
     }
-    if (puppyBodyRef.current) {
-      puppyBodyRef.current.position.y = Math.abs(Math.sin(t * 3.2)) * 0.04;
+    if (catTimerRef.current > 0) {
+      catTimerRef.current = Math.max(0, catTimerRef.current - dt);
     }
-    if (catBodyRef.current) {
-      catBodyRef.current.scale.y = 1 + Math.sin(t * 2.2) * 0.035;
+    if (sheepTimerRef.current > 0) {
+      sheepTimerRef.current = Math.max(0, sheepTimerRef.current - dt);
     }
-    if (catTailRef.current) {
-      catTailRef.current.rotation.z = Math.sin(t * 2.1) * 0.25;
+
+    // Puppy animation + joyful hop/spin
+    if (puppyTimerRef.current > 0) {
+      const p = 1 - puppyTimerRef.current / 1.6;
+      if (puppyTailRef.current) {
+        puppyTailRef.current.rotation.z = Math.sin(t * 24) * 0.72;
+      }
+      if (puppyBodyRef.current) {
+        puppyBodyRef.current.position.y = Math.abs(Math.sin(p * Math.PI * 3)) * 0.34;
+        puppyBodyRef.current.rotation.y = p * Math.PI * 2 + Math.sin(p * Math.PI * 6) * 0.18;
+      }
+    } else {
+      if (puppyTailRef.current) {
+        puppyTailRef.current.rotation.z = Math.sin(t * 9) * 0.48;
+      }
+      if (puppyBodyRef.current) {
+        puppyBodyRef.current.position.y = Math.abs(Math.sin(t * 3.2)) * 0.04;
+        puppyBodyRef.current.rotation.y = 0;
+      }
     }
-    if (sheepHeadRef.current) {
-      sheepHeadRef.current.rotation.x = 0.25 + Math.sin(t * 1.8) * 0.18;
+
+    // Cat animation + happy hop/wiggle
+    if (catTimerRef.current > 0) {
+      const p = 1 - catTimerRef.current / 1.6;
+      if (catBodyRef.current) {
+        catBodyRef.current.position.y = Math.abs(Math.sin(p * Math.PI * 2.5)) * 0.28;
+        catBodyRef.current.rotation.y = Math.sin(p * Math.PI * 4) * 0.58;
+        catBodyRef.current.scale.y = 1 + Math.sin(p * Math.PI * 5) * 0.14;
+      }
+      if (catTailRef.current) {
+        catTailRef.current.rotation.z = Math.sin(t * 16) * 0.58;
+      }
+    } else {
+      if (catBodyRef.current) {
+        catBodyRef.current.position.y = 0;
+        catBodyRef.current.rotation.y = 0;
+        catBodyRef.current.scale.y = 1 + Math.sin(t * 2.2) * 0.035;
+      }
+      if (catTailRef.current) {
+        catTailRef.current.rotation.z = Math.sin(t * 2.1) * 0.25;
+      }
     }
-    if (sheepBodyRef.current) {
-      sheepBodyRef.current.position.y = Math.sin(t * 1.8) * 0.015;
+
+    // Sheep animation + bouncy wool-hop/wiggle
+    if (sheepTimerRef.current > 0) {
+      const p = 1 - sheepTimerRef.current / 1.6;
+      if (sheepBodyRef.current) {
+        sheepBodyRef.current.position.y = Math.abs(Math.sin(p * Math.PI * 3)) * 0.3;
+        sheepBodyRef.current.rotation.y = Math.sin(p * Math.PI * 4) * 0.45;
+      }
+      if (sheepHeadRef.current) {
+        sheepHeadRef.current.rotation.x = -0.1 + Math.sin(p * Math.PI * 6) * 0.24;
+      }
+    } else {
+      if (sheepHeadRef.current) {
+        sheepHeadRef.current.rotation.x = 0.25 + Math.sin(t * 1.8) * 0.18;
+      }
+      if (sheepBodyRef.current) {
+        sheepBodyRef.current.position.y = Math.sin(t * 1.8) * 0.015;
+        sheepBodyRef.current.rotation.y = 0;
+      }
     }
+
     if (butterflyOrbitRef.current) {
       const angle = t * 1.1;
       butterflyOrbitRef.current.position.set(
@@ -218,9 +378,14 @@ function AnimatedGardenPets({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) 
       <InteractiveWordMesh
         wordId="word_skilos"
         onWordTap={onWordTap}
+        onExtraClick={() => {
+          puppyTimerRef.current = 1.6;
+          onPlayfulAction?.('pet_puppy');
+        }}
         position={[-5.5, 0, -13.7]}
         rotation={[0, 0.45, 0]}
       >
+        <RisingSparkleCluster timerRef={puppyTimerRef} duration={1.6} baseY={0.62} variant="hearts" />
         <group ref={puppyBodyRef}>
           {/* Torso */}
           <mesh position={[0, 0.24, 0]} castShadow>
@@ -279,9 +444,14 @@ function AnimatedGardenPets({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) 
       <InteractiveWordMesh
         wordId="word_gata"
         onWordTap={onWordTap}
+        onExtraClick={() => {
+          catTimerRef.current = 1.6;
+          onPlayfulAction?.('pet_cat');
+        }}
         position={[-2.35, 0, -12.5]}
         rotation={[0, 0.7, 0]}
       >
+        <RisingSparkleCluster timerRef={catTimerRef} duration={1.6} baseY={0.55} variant="hearts" />
         <group ref={catBodyRef}>
           <mesh position={[0, 0.16, 0]} castShadow>
             <sphereGeometry args={[0.17, 14, 12]} />
@@ -321,9 +491,14 @@ function AnimatedGardenPets({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) 
       <InteractiveWordMesh
         wordId="word_provato"
         onWordTap={onWordTap}
+        onExtraClick={() => {
+          sheepTimerRef.current = 1.6;
+          onPlayfulAction?.('pet_sheep');
+        }}
         position={[12.3, 0, -13.6]}
         rotation={[0, -0.6, 0]}
       >
+        <RisingSparkleCluster timerRef={sheepTimerRef} duration={1.6} baseY={0.68} variant="hearts" />
         <group ref={sheepBodyRef}>
           {/* Legs */}
           {[
@@ -500,6 +675,335 @@ function AnimatedAegeanSea({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) =
 }
 
 /**
+ * Interactive Climbable Aegean Bed (word_krevati) with springy 1.2s boing bounce
+ * on the mattress/pillows + rising golden sleepy stars.
+ */
+function AnimatedAegeanBed({
+  onWordTap,
+  onWalkTo,
+  onPlayfulAction,
+}: {
+  onWordTap?: (wordId: GreekAudioId) => void;
+  onWalkTo: (pt: [number, number, number]) => void;
+  onPlayfulAction?: (actionId: PlayfulVillageActionId) => void;
+}) {
+  const mattressRef = useRef<THREE.Group>(null);
+  const bounceTimerRef = useRef(0);
+
+  useFrame((_state, delta) => {
+    if (bounceTimerRef.current <= 0) return;
+    const dt = Math.min(delta, 0.05);
+    bounceTimerRef.current = Math.max(0, bounceTimerRef.current - dt);
+
+    const group = mattressRef.current;
+    if (!group) return;
+
+    if (bounceTimerRef.current <= 0) {
+      group.position.y = 0;
+      group.scale.set(1, 1, 1);
+      return;
+    }
+
+    const p = 1 - bounceTimerRef.current / 1.2;
+    const spring = Math.sin(p * Math.PI * 4) * Math.exp(-p * 2.6);
+    group.position.y = Math.max(-0.04, spring * 0.24);
+    group.scale.set(1 - spring * 0.05, 1 + spring * 0.16, 1 - spring * 0.05);
+  });
+
+  return (
+    <InteractiveWordMesh
+      wordId="word_krevati"
+      onWordTap={onWordTap}
+      onAlsoWalkTo={onWalkTo}
+      onExtraClick={() => {
+        bounceTimerRef.current = 1.2;
+        onPlayfulAction?.('bounce_bed');
+      }}
+      position={[16.52, 0, -5.6]}
+    >
+      <RisingSparkleCluster timerRef={bounceTimerRef} duration={1.2} baseY={0.82} variant="stars" />
+
+      {/* Bed base */}
+      <mesh position={[-0.1, 0.2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[2.0, 0.36, 1.85]} />
+        <meshStandardMaterial color="#d97706" roughness={0.6} />
+      </mesh>
+
+      {/* Springy mattress, blanket & pillows */}
+      <group ref={mattressRef}>
+        <mesh position={[-0.12, 0.46, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.92, 0.2, 1.76]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.65} />
+        </mesh>
+        <mesh position={[-0.36, 0.47, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.38, 0.21, 1.78]} />
+          <meshStandardMaterial color="#38bdf8" roughness={0.7} />
+        </mesh>
+        {[-0.42, 0.42].map((pz, idx) => (
+          <mesh key={idx} position={[0.56, 0.6, pz]} castShadow>
+            <boxGeometry args={[0.36, 0.12, 0.64]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.75} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Headboard */}
+      <mesh position={[0.98, 0.44, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.24, 0.82, 1.9]} />
+        <meshStandardMaterial color="#1d74d2" roughness={0.5} />
+      </mesh>
+    </InteractiveWordMesh>
+  );
+}
+
+/**
+ * Interactive Climbable Wooden Fishing Boat (word_karavi) with 1.8s wave-rock,
+ * forward glide bob & expanding turquoise foam splash ring around the hull.
+ */
+function AnimatedFishingBoat({
+  onWordTap,
+  onWalkTo,
+  onPlayfulAction,
+}: {
+  onWordTap?: (wordId: GreekAudioId) => void;
+  onWalkTo: (pt: [number, number, number]) => void;
+  onPlayfulAction?: (actionId: PlayfulVillageActionId) => void;
+}) {
+  const hullRef = useRef<THREE.Group>(null);
+  const splashRingRef = useRef<THREE.Mesh>(null);
+  const splashMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const sailTimerRef = useRef(0);
+
+  useFrame((_state, delta) => {
+    if (sailTimerRef.current <= 0) return;
+    const dt = Math.min(delta, 0.05);
+    sailTimerRef.current = Math.max(0, sailTimerRef.current - dt);
+
+    const hull = hullRef.current;
+    const ring = splashRingRef.current;
+    const mat = splashMatRef.current;
+
+    if (sailTimerRef.current <= 0) {
+      if (hull) {
+        hull.position.set(0, 0, 0);
+        hull.rotation.set(0, 0, 0);
+      }
+      if (ring) {
+        ring.visible = false;
+        ring.scale.setScalar(1);
+      }
+      if (mat) mat.opacity = 0;
+      return;
+    }
+
+    const p = 1 - sailTimerRef.current / 1.8;
+    const env = Math.sin(p * Math.PI);
+
+    if (hull) {
+      hull.rotation.z = Math.sin(p * Math.PI * 5) * 0.14 * env;
+      hull.rotation.x = Math.cos(p * Math.PI * 4) * 0.09 * env;
+      hull.position.y = Math.abs(Math.sin(p * Math.PI * 3)) * 0.16 * env;
+      hull.position.x = Math.sin(p * Math.PI * 2) * 0.24 * env;
+    }
+    if (ring) {
+      ring.visible = true;
+      const expand = 0.72 + p * 1.15;
+      ring.scale.set(expand * 1.25, expand * 0.85, 1);
+    }
+    if (mat) {
+      mat.opacity = Math.max(0, (1 - p) * 0.82);
+    }
+  });
+
+  return (
+    <InteractiveWordMesh
+      wordId="word_karavi"
+      onWordTap={onWordTap}
+      onAlsoWalkTo={onWalkTo}
+      onExtraClick={() => {
+        sailTimerRef.current = 1.8;
+        onPlayfulAction?.('sail_boat');
+      }}
+      position={[12.5, 0, 12.8]}
+    >
+      {/* Expanding turquoise foam splash ring */}
+      <mesh
+        ref={splashRingRef}
+        position={[0, 0.04, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        visible={false}
+      >
+        <ringGeometry args={[0.92, 1.18, 28]} />
+        <meshBasicMaterial
+          ref={splashMatRef}
+          color="#67e8f9"
+          transparent
+          opacity={0}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      <group ref={hullRef}>
+        {/* Hull & Deck */}
+        <mesh position={[0, 0.24, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.5, 0.48, 1.24]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.3, 0.08, 1.08]} />
+          <meshStandardMaterial color="#d97706" roughness={0.65} />
+        </mesh>
+        {/* Aegean blue gunwale stripe */}
+        <mesh position={[0, 0.42, 0.63]}>
+          <boxGeometry args={[2.52, 0.12, 0.04]} />
+          <meshStandardMaterial color="#1d74d2" />
+        </mesh>
+        <mesh position={[0, 0.42, -0.63]}>
+          <boxGeometry args={[2.52, 0.12, 0.04]} />
+          <meshStandardMaterial color="#1d74d2" />
+        </mesh>
+        {/* Mast & white triangular sail */}
+        <mesh position={[-0.2, 1.22, 0]} castShadow>
+          <cylinderGeometry args={[0.04, 0.05, 1.55, 8]} />
+          <meshStandardMaterial color="#78350f" />
+        </mesh>
+        <mesh position={[0.18, 1.32, 0]} rotation={[0, 0, -0.22]} castShadow>
+          <coneGeometry args={[0.48, 1.1, 3]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.5} />
+        </mesh>
+      </group>
+    </InteractiveWordMesh>
+  );
+}
+
+/**
+ * Star Shop Prop: Colourful Aegean Diamond Kite swaying in the sea breeze (`prop_aegean_kite`).
+ */
+function AegeanKiteProp({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) => void }) {
+  const kiteRef = useRef<THREE.Group>(null);
+  const tail0Ref = useRef<THREE.Mesh>(null);
+  const tail1Ref = useRef<THREE.Mesh>(null);
+  const tail2Ref = useRef<THREE.Mesh>(null);
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    if (kiteRef.current) {
+      kiteRef.current.position.y = 3.6 + Math.sin(t * 1.9) * 0.16;
+      kiteRef.current.position.x = 5.2 + Math.cos(t * 1.2) * 0.14;
+      kiteRef.current.rotation.z = Math.sin(t * 1.7) * 0.16;
+      kiteRef.current.rotation.y = Math.sin(t * 1.1) * 0.22;
+    }
+    if (tail0Ref.current) tail0Ref.current.position.x = Math.sin(t * 4.2) * 0.1;
+    if (tail1Ref.current) tail1Ref.current.position.x = Math.sin(t * 4.2 - 0.9) * 0.14;
+    if (tail2Ref.current) tail2Ref.current.position.x = Math.sin(t * 4.2 - 1.8) * 0.18;
+  });
+
+  return (
+    <group ref={kiteRef} position={[5.2, 3.6, 10.6]}>
+      <InteractiveWordMesh wordId="word_paralia" onWordTap={onWordTap}>
+        {/* Diamond kite sail */}
+        <mesh rotation={[0.15, 0, Math.PI / 4]} castShadow>
+          <boxGeometry args={[0.68, 0.68, 0.04]} />
+          <meshStandardMaterial color="#0284c7" roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0, 0.025]} rotation={[0.15, 0, Math.PI / 4]}>
+          <boxGeometry args={[0.42, 0.42, 0.02]} />
+          <meshStandardMaterial color="#fde047" emissive="#facc15" emissiveIntensity={0.25} />
+        </mesh>
+        {/* Cross wooden spars */}
+        <mesh position={[0, 0, -0.02]}>
+          <boxGeometry args={[0.03, 0.95, 0.03]} />
+          <meshStandardMaterial color="#b45309" />
+        </mesh>
+        <mesh position={[0, 0, -0.02]}>
+          <boxGeometry args={[0.95, 0.03, 0.03]} />
+          <meshStandardMaterial color="#b45309" />
+        </mesh>
+        {/* Streaming tail ribbons */}
+        <mesh ref={tail0Ref} position={[0, -0.68, 0]} rotation={[0, 0, 0.2]}>
+          <boxGeometry args={[0.14, 0.18, 0.02]} />
+          <meshStandardMaterial color="#fb7185" roughness={0.4} />
+        </mesh>
+        <mesh ref={tail1Ref} position={[0, -0.96, 0]} rotation={[0, 0, -0.25]}>
+          <boxGeometry args={[0.14, 0.18, 0.02]} />
+          <meshStandardMaterial color="#fde047" roughness={0.4} />
+        </mesh>
+        <mesh ref={tail2Ref} position={[0, -1.24, 0]} rotation={[0, 0, 0.2]}>
+          <boxGeometry args={[0.14, 0.18, 0.02]} />
+          <meshStandardMaterial color="#38bdf8" roughness={0.4} />
+        </mesh>
+      </InteractiveWordMesh>
+    </group>
+  );
+}
+
+/**
+ * Star Shop Prop: Deluxe Golden Starlight Mobile above the Bedroom bed (`prop_star_mobile`).
+ */
+function StarShopMobileProp({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) => void }) {
+  const mobileRef = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    if (mobileRef.current) {
+      mobileRef.current.rotation.y = state.clock.elapsedTime * 0.55;
+      mobileRef.current.position.y = 2.7 + Math.sin(state.clock.elapsedTime * 1.5) * 0.05;
+    }
+  });
+
+  return (
+    <group ref={mobileRef} position={[16.3, 2.7, -5.6]}>
+      {/* Gleaming golden ring hoop */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[0.56, 0.026, 10, 28]} />
+        <meshStandardMaterial color="#f59e0b" metalness={0.7} roughness={0.22} />
+      </mesh>
+
+      {/* Glowing Crescent Moon (word_feggari) */}
+      <InteractiveWordMesh wordId="word_feggari" onWordTap={onWordTap} position={[0, -0.34, 0]}>
+        <mesh rotation={[0, 0, 0.4]} castShadow>
+          <torusGeometry args={[0.2, 0.06, 12, 22, Math.PI * 1.38]} />
+          <meshStandardMaterial
+            color="#fef08a"
+            emissive="#facc15"
+            emissiveIntensity={0.65}
+            roughness={0.2}
+          />
+        </mesh>
+      </InteractiveWordMesh>
+
+      {/* Four Hanging Golden Stars (word_asteri) */}
+      {[
+        [-0.48, -0.28, 0],
+        [0.48, -0.3, 0],
+        [0, -0.26, 0.48],
+        [0, -0.32, -0.48],
+      ].map(([sx, sy, sz], idx) => (
+        <InteractiveWordMesh
+          key={idx}
+          wordId="word_asteri"
+          onWordTap={onWordTap}
+          position={[sx, sy, sz]}
+        >
+          <mesh position={[0, 0.14, 0]}>
+            <cylinderGeometry args={[0.006, 0.006, 0.28, 4]} />
+            <meshStandardMaterial color="#fde68a" />
+          </mesh>
+          <mesh rotation={[0.4, idx * 0.9, 0]} castShadow>
+            <octahedronGeometry args={[0.12, 0]} />
+            <meshStandardMaterial
+              color="#fde047"
+              emissive="#f59e0b"
+              emissiveIntensity={0.6}
+              roughness={0.2}
+            />
+          </mesh>
+        </InteractiveWordMesh>
+      ))}
+    </group>
+  );
+}
+
+/**
  * Full Aegean Village Expansion:
  * - East Wing (Bedroom, Study / Home Office, Agora Food & Colours Room)
  * - North Olive & Pet Garden
@@ -508,10 +1012,17 @@ function AnimatedAegeanSea({ onWordTap }: { onWordTap?: (wordId: GreekAudioId) =
 export function VillageExpansionWorld({
   onWalkTo,
   onWordTap,
+  unlockedPropIds = [],
+  onPlayfulAction,
 }: {
   onWalkTo: (pt: [number, number, number]) => void;
   onWordTap?: (wordId: GreekAudioId) => void;
+  unlockedPropIds?: string[];
+  onPlayfulAction?: (actionId: PlayfulVillageActionId) => void;
 }) {
+  const puppyTimerRef = useRef(0);
+  const unlockedSet = useMemo(() => new Set(unlockedPropIds), [unlockedPropIds]);
+
   const handleWalkClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     onWalkTo([e.point.x, e.point.y, e.point.z]);
@@ -702,40 +1213,12 @@ export function VillageExpansionWorld({
       {/* 3. ROOM 1: BEDROOM (Υπνοδωμάτιο, x in [9, 18.5], z in [-8, -2.5])   */}
       {/* =================================================================== */}
       <group name="east-wing-bedroom">
-        {/* Climbable Aegean Bed (word_krevati, mattress y=0.56, headboard y=0.85) */}
-        <InteractiveWordMesh
-          wordId="word_krevati"
+        {/* Climbable Aegean Bed with springy boing bounce + sleepy stars */}
+        <AnimatedAegeanBed
           onWordTap={onWordTap}
-          onAlsoWalkTo={onWalkTo}
-          position={[16.52, 0, -5.6]}
-        >
-          {/* Bed base */}
-          <mesh position={[-0.1, 0.2, 0]} castShadow receiveShadow>
-            <boxGeometry args={[2.0, 0.36, 1.85]} />
-            <meshStandardMaterial color="#d97706" roughness={0.6} />
-          </mesh>
-          {/* Crisp mattress & Aegean blue blanket */}
-          <mesh position={[-0.12, 0.46, 0]} castShadow receiveShadow>
-            <boxGeometry args={[1.92, 0.2, 1.76]} />
-            <meshStandardMaterial color="#ffffff" roughness={0.65} />
-          </mesh>
-          <mesh position={[-0.36, 0.47, 0]} castShadow receiveShadow>
-            <boxGeometry args={[1.38, 0.21, 1.78]} />
-            <meshStandardMaterial color="#38bdf8" roughness={0.7} />
-          </mesh>
-          {/* Pillows */}
-          {[-0.42, 0.42].map((pz, idx) => (
-            <mesh key={idx} position={[0.56, 0.6, pz]} castShadow>
-              <boxGeometry args={[0.36, 0.12, 0.64]} />
-              <meshStandardMaterial color="#f8fafc" roughness={0.75} />
-            </mesh>
-          ))}
-          {/* Headboard */}
-          <mesh position={[0.98, 0.44, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.24, 0.82, 1.9]} />
-            <meshStandardMaterial color="#1d74d2" roughness={0.5} />
-          </mesh>
-        </InteractiveWordMesh>
+          onWalkTo={onWalkTo}
+          onPlayfulAction={onPlayfulAction}
+        />
 
         {/* Climbable Bedside Stool (y=0.42) */}
         <group
@@ -802,8 +1285,12 @@ export function VillageExpansionWorld({
           )}
         </InteractiveWordMesh>
 
-        {/* Hanging Moon & Stars Mobile */}
-        <MoonStarsMobile onWordTap={onWordTap} />
+        {/* Hanging Moon & Stars Mobile (upgraded when prop_star_mobile is unlocked) */}
+        {unlockedSet.has('prop_star_mobile') ? (
+          <StarShopMobileProp onWordTap={onWordTap} />
+        ) : (
+          <MoonStarsMobile onWordTap={onWordTap} />
+        )}
       </group>
 
       {/* =================================================================== */}
@@ -923,6 +1410,56 @@ export function VillageExpansionWorld({
             <meshStandardMaterial color="#f8fafc" roughness={0.6} />
           </mesh>
         </group>
+
+        {/* Star Shop Prop: Brass Stargazing Telescope on Tripod (prop_brass_telescope) */}
+        {unlockedSet.has('prop_brass_telescope') ? (
+          <InteractiveWordMesh
+            wordId="word_asteri"
+            onWordTap={onWordTap}
+            position={[15.8, 0.0, 2.0]}
+            rotation={[0, -0.7, 0]}
+          >
+            {/* Three wooden tripod legs */}
+            {[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((ang, idx) => (
+              <mesh
+                key={idx}
+                position={[Math.cos(ang) * 0.18, 0.46, Math.sin(ang) * 0.18]}
+                rotation={[Math.sin(ang) * 0.28, 0, -Math.cos(ang) * 0.28]}
+                castShadow
+              >
+                <cylinderGeometry args={[0.024, 0.03, 0.98, 8]} />
+                <meshStandardMaterial color="#92400e" roughness={0.65} />
+              </mesh>
+            ))}
+            {/* Brass mount hub */}
+            <mesh position={[0, 0.94, 0]} castShadow>
+              <sphereGeometry args={[0.06, 10, 10]} />
+              <meshStandardMaterial color="#d97706" metalness={0.75} roughness={0.25} />
+            </mesh>
+            {/* Polished brass optical tube tilted toward sky */}
+            <group position={[0, 1.04, 0]} rotation={[0.52, 0, 0]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+                <cylinderGeometry args={[0.075, 0.05, 0.82, 14]} />
+                <meshStandardMaterial color="#f59e0b" metalness={0.8} roughness={0.2} />
+              </mesh>
+              {/* Sky lens */}
+              <mesh position={[0, 0, -0.42]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.078, 0.078, 0.04, 14]} />
+                <meshStandardMaterial
+                  color="#38bdf8"
+                  emissive="#0ea5e9"
+                  emissiveIntensity={0.45}
+                  roughness={0.15}
+                />
+              </mesh>
+              {/* Eyepiece */}
+              <mesh position={[0, 0, 0.46]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.032, 0.04, 0.12, 10]} />
+                <meshStandardMaterial color="#1e293b" roughness={0.35} />
+              </mesh>
+            </group>
+          </InteractiveWordMesh>
+        ) : null}
       </group>
 
       {/* =================================================================== */}
@@ -1262,7 +1799,85 @@ export function VillageExpansionWorld({
         ))}
 
         {/* Animated Friendly Pets */}
-        <AnimatedGardenPets onWordTap={onWordTap} />
+        <AnimatedGardenPets
+          onWordTap={onWordTap}
+          onPlayfulAction={onPlayfulAction}
+          puppyTimerRef={puppyTimerRef}
+        />
+
+        {/* Star Shop Prop: Golden Pet Treat Bowl with Kibble (prop_pet_treat_bowl) */}
+        {unlockedSet.has('prop_pet_treat_bowl') ? (
+          <InteractiveWordMesh
+            wordId="word_skilos"
+            onWordTap={onWordTap}
+            onExtraClick={() => {
+              puppyTimerRef.current = 1.6;
+              onPlayfulAction?.('pet_puppy');
+            }}
+            position={[1.6, 0.0, -10.8]}
+          >
+            {/* Gleaming golden ceramic/metal bowl */}
+            <mesh position={[0, 0.09, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.24, 0.28, 0.18, 16]} />
+              <meshStandardMaterial color="#f59e0b" metalness={0.65} roughness={0.25} />
+            </mesh>
+            {/* Inner dish */}
+            <mesh position={[0, 0.165, 0]}>
+              <cylinderGeometry args={[0.2, 0.2, 0.03, 16]} />
+              <meshStandardMaterial color="#fef3c7" roughness={0.4} />
+            </mesh>
+            {/* Crunchy kibble nuggets */}
+            {[
+              [-0.07, 0.19, 0.05],
+              [0.06, 0.195, -0.04],
+              [0.0, 0.2, 0.02],
+              [-0.04, 0.19, -0.07],
+              [0.08, 0.19, 0.06],
+            ].map(([kx, ky, kz], idx) => (
+              <mesh key={idx} position={[kx, ky, kz]} castShadow>
+                <sphereGeometry args={[0.042, 8, 8]} />
+                <meshStandardMaterial color="#78350f" roughness={0.75} />
+              </mesh>
+            ))}
+          </InteractiveWordMesh>
+        ) : null}
+
+        {/* Star Shop Prop: Warm Golden Fairy-Lantern & Olive Garland Archway (prop_olive_garland) */}
+        {unlockedSet.has('prop_olive_garland') ? (
+          <InteractiveWordMesh
+            wordId="word_elia"
+            onWordTap={onWordTap}
+            position={[6.5, 2.75, -11.4]}
+          >
+            {/* Twin wooden garden posts reaching down to ground */}
+            {[-1.35, 1.35].map((px, idx) => (
+              <mesh key={idx} position={[px, -1.35, 0]} castShadow>
+                <cylinderGeometry args={[0.065, 0.075, 2.8, 8]} />
+                <meshStandardMaterial color="#78350f" roughness={0.75} />
+              </mesh>
+            ))}
+            {/* Olive-leaf curved garland arch */}
+            <mesh position={[0, -0.15, 0]} castShadow>
+              <torusGeometry args={[1.36, 0.075, 8, 22, Math.PI]} />
+              <meshStandardMaterial color="#65a30d" roughness={0.65} />
+            </mesh>
+            {/* Warm glowing golden fairy lanterns along the arch */}
+            {[-1.05, -0.55, 0, 0.55, 1.05].map((lx, idx) => {
+              const ly = Math.sqrt(Math.max(0.05, 1.36 * 1.36 - lx * lx)) - 0.22;
+              return (
+                <mesh key={idx} position={[lx, ly, 0.04]} castShadow>
+                  <sphereGeometry args={[0.09, 10, 10]} />
+                  <meshStandardMaterial
+                    color="#fef08a"
+                    emissive="#f59e0b"
+                    emissiveIntensity={0.95}
+                    roughness={0.2}
+                  />
+                </mesh>
+              );
+            })}
+          </InteractiveWordMesh>
+        ) : null}
       </group>
 
       {/* =================================================================== */}
@@ -1455,41 +2070,47 @@ export function VillageExpansionWorld({
           ))}
         </group>
 
-        {/* Climbable Wooden Fishing Boat (word_karavi, deck y=0.48) */}
-        <InteractiveWordMesh
-          wordId="word_karavi"
+        {/* Climbable Wooden Fishing Boat with 1.8s wave-rock & splash ring */}
+        <AnimatedFishingBoat
           onWordTap={onWordTap}
-          onAlsoWalkTo={onWalkTo}
-          position={[12.5, 0, 12.8]}
-        >
-          {/* Hull & Deck */}
-          <mesh position={[0, 0.24, 0]} castShadow receiveShadow>
-            <boxGeometry args={[2.5, 0.48, 1.24]} />
-            <meshStandardMaterial color="#ffffff" roughness={0.55} />
-          </mesh>
-          <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
-            <boxGeometry args={[2.3, 0.08, 1.08]} />
-            <meshStandardMaterial color="#d97706" roughness={0.65} />
-          </mesh>
-          {/* Aegean blue gunwale stripe */}
-          <mesh position={[0, 0.42, 0.63]}>
-            <boxGeometry args={[2.52, 0.12, 0.04]} />
-            <meshStandardMaterial color="#1d74d2" />
-          </mesh>
-          <mesh position={[0, 0.42, -0.63]}>
-            <boxGeometry args={[2.52, 0.12, 0.04]} />
-            <meshStandardMaterial color="#1d74d2" />
-          </mesh>
-          {/* Mast & white triangular sail */}
-          <mesh position={[-0.2, 1.22, 0]} castShadow>
-            <cylinderGeometry args={[0.04, 0.05, 1.55, 8]} />
-            <meshStandardMaterial color="#78350f" />
-          </mesh>
-          <mesh position={[0.18, 1.32, 0]} rotation={[0, 0, -0.22]} castShadow>
-            <coneGeometry args={[0.48, 1.1, 3]} />
-            <meshStandardMaterial color="#f8fafc" roughness={0.5} />
-          </mesh>
-        </InteractiveWordMesh>
+          onWalkTo={onWalkTo}
+          onPlayfulAction={onPlayfulAction}
+        />
+
+        {/* Star Shop Prop: Bright Aegean Sand Bucket & Yellow Spade (prop_sand_bucket) */}
+        {unlockedSet.has('prop_sand_bucket') ? (
+          <InteractiveWordMesh
+            wordId="word_ammos"
+            onWordTap={onWordTap}
+            position={[-0.3, 0.0, 12.1]}
+          >
+            {/* Bright Aegean blue & coral bucket */}
+            <mesh position={[0, 0.18, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.2, 0.14, 0.36, 14]} />
+              <meshStandardMaterial color="#0ea5e9" roughness={0.35} />
+            </mesh>
+            <mesh position={[0, 0.34, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.205, 0.025, 8, 18]} />
+              <meshStandardMaterial color="#fb7185" roughness={0.4} />
+            </mesh>
+            {/* Yellow beach spade */}
+            <group position={[0.14, 0.28, 0.04]} rotation={[0.15, 0, -0.35]}>
+              <mesh position={[0, 0.14, 0]} castShadow>
+                <cylinderGeometry args={[0.022, 0.022, 0.36, 8]} />
+                <meshStandardMaterial color="#facc15" roughness={0.4} />
+              </mesh>
+              <mesh position={[0, -0.04, 0]} castShadow>
+                <boxGeometry args={[0.13, 0.15, 0.025]} />
+                <meshStandardMaterial color="#eab308" roughness={0.4} />
+              </mesh>
+            </group>
+          </InteractiveWordMesh>
+        ) : null}
+
+        {/* Star Shop Prop: Swaying Aegean Diamond Kite above beach (prop_aegean_kite) */}
+        {unlockedSet.has('prop_aegean_kite') ? (
+          <AegeanKiteProp onWordTap={onWordTap} />
+        ) : null}
 
         {/* Shimmering Aegean Sea + Jumping Dolphin & Fish */}
         <AnimatedAegeanSea onWordTap={onWordTap} />

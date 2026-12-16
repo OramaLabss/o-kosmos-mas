@@ -7,9 +7,11 @@ import {
   Compass,
   Lightbulb,
   Lock,
+  MapPin,
   Maximize2,
   Minimize2,
   RotateCcw,
+  ShoppingBag,
   Sparkles,
   Star,
   Trophy,
@@ -34,6 +36,15 @@ import {
   isTrophyUnlockedForChild,
   type VillageTrophyDef,
 } from '../../core/villageTrophies';
+import {
+  PLAYFUL_VILLAGE_REACTIONS,
+  VILLAGE_STAR_PROPS,
+  getUnlockedVillagePropIds,
+  isVillagePropUnlocked,
+  type PlayfulVillageActionId,
+  type VillageStarProp,
+  type VillageStarPropId,
+} from '../../core/villageStarShop';
 import { trackChildLearningEvent } from '../../services/analyticsTracker';
 import { playGreekAudio, playTactileSfx } from '../../services/mythAudio';
 import { saveCloudRoomState, saveLocalRoomState } from '../../services/roomPersistence';
@@ -42,10 +53,20 @@ import { usePlatformStore } from '../../store/usePlatformStore';
 import { useRoomStore } from '../../store/useRoomStore';
 import { showToast } from '../../store/useToastStore';
 
+const STAR_PROP_VISIT_POSITIONS: Record<VillageStarPropId, [number, number, number]> = {
+  prop_sand_bucket: [0.4, 0, 11.4],
+  prop_aegean_kite: [4.8, 0, 11.8],
+  prop_pet_treat_bowl: [2.2, 0, -10.5],
+  prop_olive_garland: [5.8, 0, -12.2],
+  prop_brass_telescope: [14.5, 0, 1.8],
+  prop_star_mobile: [14.2, 0, -5.4],
+};
+
 export function OpenWorldVillageScreen() {
   const navigate = useNavigate();
   const [playCornerCelebrationCount, setPlayCornerCelebrationCount] = useState(0);
   const [trophiesOpen, setTrophiesOpen] = useState(false);
+  const [starShopOpen, setStarShopOpen] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [activeZoneId, setActiveZoneId] = useState<VillageZoneId>('home');
   const [zonesOpen, setZonesOpen] = useState(() =>
@@ -54,6 +75,10 @@ export function OpenWorldVillageScreen() {
       : true,
   );
   const [tappedWord, setTappedWord] = useState<{ wordId: GreekAudioId; stamp: number } | null>(null);
+  const [playfulReaction, setPlayfulReaction] = useState<{
+    actionId: PlayfulVillageActionId;
+    stamp: number;
+  } | null>(null);
   const [huntActive, setHuntActive] = useState(true);
   const [huntExpanded, setHuntExpanded] = useState(() =>
     typeof window !== 'undefined'
@@ -70,6 +95,7 @@ export function OpenWorldVillageScreen() {
   const activeChildId = usePlatformStore((s) => s.activeChildId);
   const authUser = usePlatformStore((s) => s.authUser);
   const unlockTrophyWithStars = usePlatformStore((s) => s.unlockTrophyWithStars);
+  const unlockVillagePropWithStars = usePlatformStore((s) => s.unlockVillagePropWithStars);
   const recordMiniGameResult = usePlatformStore((s) => s.recordMiniGameResult);
   const activeChild = childrenList.find((c) => c.id === activeChildId) ?? childrenList[0];
 
@@ -87,6 +113,15 @@ export function OpenWorldVillageScreen() {
     }, 4500);
     return () => window.clearTimeout(timer);
   }, [tappedWord]);
+
+  // Auto-clear the cheerful playful reaction pill after 2.6s
+  useEffect(() => {
+    if (!playfulReaction) return;
+    const timer = window.setTimeout(() => {
+      setPlayfulReaction(null);
+    }, 2600);
+    return () => window.clearTimeout(timer);
+  }, [playfulReaction]);
 
   // Clean up any delayed celebration cue on unmount
   useEffect(() => {
@@ -136,10 +171,14 @@ export function OpenWorldVillageScreen() {
   }, [currentState, activeChild?.id, authUser, setSyncStatus]);
 
   const unlockedCount = getUnlockedTrophiesForChild(activeChild).length;
+  const unlockedPropIds = getUnlockedVillagePropIds(activeChild);
   const currentTarget = !huntComplete ? huntItems[huntIndex] ?? null : null;
   const currentTargetEntry = currentTarget ? GREEK_AUDIO_CATALOG[currentTarget.wordId] : null;
   const currentTargetZone = currentTarget ? getVillageZoneById(currentTarget.zoneId) : null;
   const tappedWordEntry = tappedWord ? GREEK_AUDIO_CATALOG[tappedWord.wordId] : null;
+  const activePlayfulReaction = playfulReaction
+    ? PLAYFUL_VILLAGE_REACTIONS[playfulReaction.actionId]
+    : null;
 
   const scheduleDelayedGreekCue = useCallback((cueId: GreekAudioId) => {
     if (huntAudioTimerRef.current !== null) {
@@ -233,6 +272,63 @@ export function OpenWorldVillageScreen() {
     [moveCharacter],
   );
 
+  const handlePlayfulAction = useCallback(
+    (actionId: PlayfulVillageActionId) => {
+      setPlayfulReaction({ actionId, stamp: Date.now() });
+      trackChildLearningEvent({
+        childId: activeChild?.id,
+        classroomId: activeChild?.classroomId,
+        eventType: 'village_interaction',
+        targetId: actionId,
+      });
+    },
+    [activeChild?.id, activeChild?.classroomId],
+  );
+
+  const handleVisitStarProp = useCallback(
+    (prop: VillageStarProp) => {
+      playTactileSfx('pop');
+      setStarShopOpen(false);
+      setActiveZoneId(prop.zoneId);
+      const visitPos =
+        STAR_PROP_VISIT_POSITIONS[prop.id] ??
+        getVillageZoneById(prop.zoneId)?.targetPos ??
+        prop.targetPos;
+      moveCharacter(visitPos);
+    },
+    [moveCharacter],
+  );
+
+  const handleUnlockStarProp = useCallback(
+    (prop: VillageStarProp) => {
+      if (!activeChild) return;
+      const res = unlockVillagePropWithStars(activeChild.id, prop.id);
+      if (res.ok) {
+        playGreekAudio(prop.audioId);
+        showToast({
+          message: `Νέο Αντικείμενο! • ${prop.nameEl}`,
+          subMessage: `${prop.nameEn} placed in ${prop.zoneLabelEn}!`,
+          tone: 'gold',
+        });
+        setStarShopOpen(false);
+        setActiveZoneId(prop.zoneId);
+        const visitPos =
+          STAR_PROP_VISIT_POSITIONS[prop.id] ??
+          getVillageZoneById(prop.zoneId)?.targetPos ??
+          prop.targetPos;
+        moveCharacter(visitPos);
+      } else {
+        playTactileSfx('lock');
+        showToast({
+          message: 'Χρειάζονται περισσότερα αστέρια • Need More Stars',
+          subMessage: res.error,
+          tone: 'danger',
+        });
+      }
+    },
+    [activeChild, moveCharacter, unlockVillagePropWithStars],
+  );
+
   const handleUnlockTrophy = (trophy: VillageTrophyDef) => {
     if (!activeChild) return;
     const res = unlockTrophyWithStars(activeChild.id, trophy.id);
@@ -255,41 +351,63 @@ export function OpenWorldVillageScreen() {
 
   return (
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-amber-50">
-      <RoomScene onEnterPlayCorner={handleEnterPlayCorner} onWordTap={handleVillageWordTap} />
+      <RoomScene
+        onEnterPlayCorner={handleEnterPlayCorner}
+        onWordTap={handleVillageWordTap}
+        unlockedPropIds={unlockedPropIds}
+        onPlayfulAction={handlePlayfulAction}
+      />
       <KidControls playCornerCelebrationCount={playCornerCelebrationCount} hudHidden={hudHidden} />
 
-      {/* Non-shifting floating bilingual Greek word pill at top-center */}
-      {tappedWordEntry ? (
-        <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+3.5rem)] z-40 flex justify-center px-3 sm:top-[calc(env(safe-area-inset-top)+4.75rem)]">
-          <div
-            role="status"
-            aria-live="polite"
-            className="myth-panel-static pointer-events-auto flex max-w-[min(92vw,380px)] items-center gap-3 rounded-full border-aegean-cobalt bg-cycladic-white/95 py-1.5 pr-2 pl-4 shadow-lg backdrop-blur-md"
-          >
-            <div className="min-w-0">
-              <div className="truncate text-[14.5px] font-black text-aegean-navy sm:text-[15.5px]">
-                {tappedWordEntry.el} • {tappedWordEntry.en}
-              </div>
-              {tappedWordEntry.phonetic ? (
-                <div className="truncate text-[11.5px] font-bold italic text-aegean-cobalt">
-                  {tappedWordEntry.phonetic}
-                </div>
-              ) : null}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                playGreekAudio(tappedWordEntry.id);
-                setTappedWord({ wordId: tappedWordEntry.id, stamp: Date.now() });
-              }}
-              aria-label={`Άκουσε ξανά: ${tappedWordEntry.el} • Replay ${tappedWordEntry.en}`}
-              title="Replay Greek Pronunciation"
-              className="myth-tactile myth-btn-white flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+      {/* Non-shifting floating bilingual Greek word pill & playful reaction pill at top-center */}
+      {tappedWordEntry || activePlayfulReaction ? (
+        <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+3.5rem)] z-40 flex flex-col items-center gap-1.5 px-3 sm:top-[calc(env(safe-area-inset-top)+4.75rem)]">
+          {tappedWordEntry ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="myth-panel-static pointer-events-auto flex max-w-[min(92vw,380px)] items-center gap-3 rounded-full border-aegean-cobalt bg-cycladic-white/95 py-1.5 pr-2 pl-4 shadow-lg backdrop-blur-md"
             >
-              <Volume2 className="h-4 w-4 text-aegean-cobalt" strokeWidth={2.5} aria-hidden="true" />
-            </button>
-          </div>
+              <div className="min-w-0">
+                <div className="truncate text-[14.5px] font-black text-aegean-navy sm:text-[15.5px]">
+                  {tappedWordEntry.el} • {tappedWordEntry.en}
+                </div>
+                {tappedWordEntry.phonetic ? (
+                  <div className="truncate text-[11.5px] font-bold italic text-aegean-cobalt">
+                    {tappedWordEntry.phonetic}
+                  </div>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playGreekAudio(tappedWordEntry.id);
+                  setTappedWord({ wordId: tappedWordEntry.id, stamp: Date.now() });
+                }}
+                aria-label={`Άκουσε ξανά: ${tappedWordEntry.el} • Replay ${tappedWordEntry.en}`}
+                title="Replay Greek Pronunciation"
+                className="myth-tactile myth-btn-white flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              >
+                <Volume2 className="h-4 w-4 text-aegean-cobalt" strokeWidth={2.5} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+
+          {activePlayfulReaction ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="myth-panel-static flex max-w-[min(92vw,360px)] items-center gap-2 rounded-full border-olympus-gold-border bg-olympus-gold/95 px-3.5 py-1.5 text-center shadow-lg backdrop-blur-md"
+            >
+              <span className="text-[16px] leading-none" aria-hidden="true">
+                {activePlayfulReaction.emoji}
+              </span>
+              <span className="truncate text-[12.5px] font-black text-aegean-navy sm:text-[13.5px]">
+                {activePlayfulReaction.titleEl} • {activePlayfulReaction.titleEn}
+              </span>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -411,17 +529,29 @@ export function OpenWorldVillageScreen() {
               <span>Κυνήγι</span>
             </button>
 
-            {/* Desktop Trophies & Hide-HUD buttons */}
+            {/* Desktop Trophies, Star Shop & Hide-HUD buttons */}
             <MythButton
               variant="gold"
               size="portal"
               icon={<Trophy className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.5} aria-hidden="true" />}
               onClick={() => setTrophiesOpen(true)}
               aria-label={`Έπαθλα • Trophies (${unlockedCount}/${VILLAGE_TROPHIES.length})`}
-              title="Village Trophies & Star Shop"
+              title="Village Trophies"
               className="pointer-events-auto hidden min-h-[42px] px-3.5 py-1.5 text-[14px] text-aegean-navy md:inline-flex"
             >
               Έπαθλα ({unlockedCount}/{VILLAGE_TROPHIES.length})
+            </MythButton>
+
+            <MythButton
+              variant="cobalt"
+              size="portal"
+              icon={<ShoppingBag className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.5} aria-hidden="true" />}
+              onClick={() => setStarShopOpen(true)}
+              aria-label={`Κατάστημα • Star Shop (${unlockedPropIds.length}/${VILLAGE_STAR_PROPS.length})`}
+              title="Village Star Shop"
+              className="pointer-events-auto hidden min-h-[42px] px-3.5 py-1.5 text-[14px] md:inline-flex"
+            >
+              Κατάστημα ({unlockedPropIds.length}/{VILLAGE_STAR_PROPS.length})
             </MythButton>
 
             <button
@@ -444,7 +574,7 @@ export function OpenWorldVillageScreen() {
       {/* Sleek non-overlapping Quick Zone Jump Bar, Mobile Corner Actions & Greek Scavenger Hunt HUD */}
       {!hudHidden && (
         <>
-          {/* Mobile Compact Bottom-Left Corner Pills (Trophies + Hide HUD) tucked with safe-area */}
+          {/* Mobile Compact Bottom-Left Corner Pills (Trophies + Star Shop + Hide HUD) tucked with safe-area */}
           <div className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] left-2.5 z-20 flex items-center gap-1.5 md:hidden">
             <button
               type="button"
@@ -460,6 +590,19 @@ export function OpenWorldVillageScreen() {
               <span className="tabular-nums">
                 {unlockedCount}/{VILLAGE_TROPHIES.length}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playTactileSfx('pop');
+                setStarShopOpen(true);
+              }}
+              aria-label={`Κατάστημα • Shop (${unlockedPropIds.length}/${VILLAGE_STAR_PROPS.length})`}
+              title="Κατάστημα • Star Shop"
+              className="myth-tactile myth-btn-cobalt pointer-events-auto inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-black shadow-md"
+            >
+              <span aria-hidden="true">🛍️</span>
+              <span>Κατάστημα</span>
             </button>
             <button
               type="button"
@@ -767,6 +910,138 @@ export function OpenWorldVillageScreen() {
                     <span className="myth-locked-flat inline-flex w-full items-center justify-center gap-1.5 rounded-[14px] px-3 py-2 text-[13px] font-extrabold">
                       <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
                       <span>Χρειάζονται {trophy.starCost} ★ • Play Games/Map</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </MythModal>
+
+      {/* Village Star Shop Modal */}
+      <MythModal
+        open={starShopOpen}
+        onClose={() => setStarShopOpen(false)}
+        ariaLabelledBy="village-star-shop-title"
+        maxWidthClass="max-w-3xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2
+                id="village-star-shop-title"
+                className="text-xl font-black text-aegean-navy sm:text-2xl"
+              >
+                🛍️ Κατάστημα Αστεριών • Star Shop
+              </h2>
+              {activeChild ? (
+                <MythBadge tone="gold" className="tabular-nums">
+                  <Star className="h-4 w-4 fill-aegean-navy" strokeWidth={2.4} aria-hidden="true" />
+                  {activeChild.starBalance} ★
+                </MythBadge>
+              ) : null}
+            </div>
+            <p className="mt-1.5 text-sm font-bold text-aegean-navy-muted">
+              Χρησιμοποίησε τα αστέρια σου (★) για να στολίσεις το 3D χωριό σου με παιχνίδια και μαγικά αντικείμενα!
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTactileSfx('pop');
+              setStarShopOpen(false);
+            }}
+            aria-label="Κλείσιμο • Close Star Shop"
+            className="myth-tactile myth-btn-white flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+          >
+            <X className="h-5 w-5" strokeWidth={2.6} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          {VILLAGE_STAR_PROPS.map((prop) => {
+            const unlocked = isVillagePropUnlocked(activeChild, prop);
+            const canAfford = (activeChild?.starBalance ?? 0) >= prop.starCost;
+
+            return (
+              <div
+                key={prop.id}
+                className={`myth-panel-static flex flex-col justify-between gap-3 rounded-[22px] p-4 ${
+                  unlocked ? 'bg-olive-tint/60' : 'bg-cycladic-white'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-aegean-border bg-olympus-cream text-3xl">
+                    <span aria-hidden="true">{prop.emoji}</span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-[16px] font-black text-aegean-navy">
+                          {prop.nameEl}
+                        </h3>
+                        <p className="truncate text-[13px] font-extrabold text-aegean-cobalt">
+                          {prop.nameEn}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => playGreekAudio(prop.audioId)}
+                        aria-label={`Άκουσε στα Ελληνικά • Listen to ${prop.nameEl}`}
+                        title="Listen in Greek"
+                        className="myth-tactile myth-btn-white flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                      >
+                        <Volume2 className="h-4 w-4 text-aegean-cobalt" strokeWidth={2.5} aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <MythBadge tone="cobalt" className="px-2 py-0.5 text-[11px]">
+                        {prop.zoneLabelEl} • {prop.zoneLabelEn}
+                      </MythBadge>
+                    </div>
+
+                    <p className="mt-1.5 text-[12px] font-bold leading-snug text-aegean-navy-muted">
+                      {prop.descriptionEl}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {unlocked ? (
+                    <>
+                      <MythBadge tone="olive" className="flex-1 justify-center py-1.5 text-[12px]">
+                        <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+                        <span>✓ Στο Χωριό • Placed</span>
+                      </MythBadge>
+                      <button
+                        type="button"
+                        onClick={() => handleVisitStarProp(prop)}
+                        aria-label={`Δες το ${prop.nameEl} • Visit ${prop.nameEn}`}
+                        className="myth-tactile myth-btn-cobalt inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[12px] px-3 py-1.5 text-[12.5px] font-extrabold"
+                      >
+                        <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+                        <span>Δες το • Visit</span>
+                      </button>
+                    </>
+                  ) : canAfford ? (
+                    <MythButton
+                      variant="gold"
+                      size="portal"
+                      icon={<Sparkles className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />}
+                      onClick={() => handleUnlockStarProp(prop)}
+                      className="w-full min-h-[42px] py-2 text-[14px] text-aegean-navy"
+                    >
+                      Αγορά • Unlock ({prop.starCost} ★)
+                    </MythButton>
+                  ) : (
+                    <span className="myth-locked-flat inline-flex w-full items-center justify-center gap-1.5 rounded-[14px] px-3 py-2 text-[13px] font-extrabold">
+                      <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+                      <span>Αγορά • Unlock ({prop.starCost} ★)</span>
                     </span>
                   )}
                 </div>

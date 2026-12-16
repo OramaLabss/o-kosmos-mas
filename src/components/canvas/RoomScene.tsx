@@ -8,6 +8,7 @@ import {
   getClimbableSurfaceHeight,
 } from '../../utils/roomPhysics';
 import type { GreekAudioId } from '../../core/greekAudioCatalog';
+import type { PlayfulVillageActionId } from '../../core/villageStarShop';
 import { Character } from './Character';
 import { PropCatalog } from './PropCatalog';
 import { VillageExpansionWorld } from './VillageExpansionWorld';
@@ -1857,9 +1858,16 @@ function TapTargetRing({ position }: { position: [number, number, number] | null
 export interface RoomSceneProps {
   onEnterPlayCorner?: () => void;
   onWordTap?: (wordId: GreekAudioId) => void;
+  unlockedPropIds?: string[];
+  onPlayfulAction?: (actionId: PlayfulVillageActionId) => void;
 }
 
-export function RoomScene({ onEnterPlayCorner, onWordTap }: RoomSceneProps) {
+export function RoomScene({
+  onEnterPlayCorner,
+  onWordTap,
+  unlockedPropIds,
+  onPlayfulAction,
+}: RoomSceneProps) {
   const wallColor = useRoomStore((s) => s.currentState.wallColor);
   const floorColor = useRoomStore((s) => s.currentState.floorColor);
   const rugColor = useRoomStore((s) => s.currentState.rugColor);
@@ -2035,7 +2043,12 @@ export function RoomScene({ onEnterPlayCorner, onWordTap }: RoomSceneProps) {
         <TapTargetRing position={tapTarget} />
 
         {/* === EXPANDED 36x33 AEGEAN VILLAGE ESTATE (EAST WING, NORTH GARDEN, SOUTH BEACH) === */}
-        <VillageExpansionWorld onWalkTo={handleWalkTo} onWordTap={onWordTap} />
+        <VillageExpansionWorld
+          onWalkTo={handleWalkTo}
+          onWordTap={onWordTap}
+          unlockedPropIds={unlockedPropIds}
+          onPlayfulAction={onPlayfulAction}
+        />
 
         {/* === CYCLADIC MARBLE TROPHY SHELF ALCOVE === */}
         <VillageTrophyShelf />
