@@ -402,8 +402,9 @@ export function PlatformAdminScreen() {
       {/* Header */}
       <header className="border-b-[2.5px] border-aegean-border bg-aegean-navy text-cycladic-white">
         <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <MythCrest primary="en" clickable />
+          <div className="flex items-center gap-3.5">
+            <MythCrest dark primary="en" clickable />
+            <span className="hidden h-6 w-px bg-white/20 sm:inline-block" aria-hidden="true" />
             <MythBadge tone="gold">PLATFORM ADMIN</MythBadge>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
