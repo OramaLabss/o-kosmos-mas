@@ -1,19 +1,12 @@
-# Mythiko Chorio — Branded Supabase Auth Email Templates
+# Supabase Auth Email Templates — Mythiko Chorio
 
-Paste these HTML templates into your EU Supabase Dashboard (**Authentication → Email Templates**) so parents and teachers receive branded bilingual Mythiko Chorio emails:
+Copy each template's HTML into **Supabase Dashboard → Authentication → Emails → Templates** (`https://supabase.com/dashboard/project/fygvirgwprbizozmuvie/auth/templates`).
 
-1. **Confirm signup**
-   - Subject: `Μυθικό Χωριό • Confirm your Mythiko Chorio account`
-   - Body: paste contents of `confirm-signup.html`
-
-2. **Reset password**
-   - Subject: `Μυθικό Χωριό • Reset your Mythiko Chorio password`
-   - Body: paste contents of `reset-password.html`
-
-3. **Redirect URLs** (**Authentication → URL Configuration → Redirect URLs**):
-   - `https://mythiko-chorio.oramalabs.dev/auth/callback`
-   - `https://mythiko-chorio.oramalabs.dev/auth/reset`
-   - `https://o-kosmos-mas.oramalabs.dev/auth/callback`
-   - `https://o-kosmos-mas.oramalabs.dev/auth/reset`
-   - `http://localhost:5173/auth/callback`
-   - `http://localhost:5173/auth/reset`
+| Supabase Template | Suggested Subject Line | HTML File |
+| :--- | :--- | :--- |
+| **Confirm sign up** | `Confirm your Mythiko Chorio account • Μυθικό Χωριό` | `01-confirm-signup.html` |
+| **Invite user** | `You're invited to Mythiko Chorio • Μυθικό Χωριό` | `02-invite-user.html` |
+| **Magic link or OTP** | `Your Mythiko Chorio sign-in link & code` | `03-magic-link-otp.html` |
+| **Change email address** | `Confirm your new Mythiko Chorio email address` | `04-change-email.html` |
+| **Reset password** | `Reset your Mythiko Chorio password` | `05-reset-password.html` |
+| **Reauthentication** | `Your Mythiko Chorio security code` | `06-reauthentication.html` |
