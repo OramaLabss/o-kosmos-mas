@@ -503,20 +503,20 @@ export function ParentHomeScreen() {
       <div className="flex-1 min-w-0 min-h-0 md:h-full flex flex-col overflow-hidden">
         {/* Pinned Top Header */}
         <header className="shrink-0 z-30 md:z-20 border-b-[2.5px] border-aegean-border bg-cycladic-white">
-          <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-1.5 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3 md:py-4 lg:px-8">
-            {/* Compact Mobile Top Row (< md) */}
-            <div className="flex items-center justify-between gap-2 md:hidden">
-              <div className="flex min-w-0 items-center gap-1.5">
+          <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-2.5 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-4 md:py-4 lg:px-8">
+            {/* Compact Top Bar (< md, when left sidebar is hidden) */}
+            <div className="flex items-center justify-between gap-3 md:hidden">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <MythCrest primary="en" clickable />
-                <MythBadge tone="cobalt" className="hidden sm:inline-flex">
+                <MythBadge tone="cobalt" className="hidden sm:inline-flex shrink-0 whitespace-nowrap">
                   PARENT HUB
                 </MythBadge>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-2">
                 <MythButton
                   variant="gold"
                   size="sm"
-                  className="min-h-[34px] px-2.5 py-1 text-xs"
+                  className="min-h-[36px] whitespace-nowrap px-3 py-1.5 text-xs sm:text-[13px]"
                   icon={<Sparkles className="h-3.5 w-3.5" />}
                   onClick={handleSwitchToKidMode}
                 >
@@ -527,21 +527,23 @@ export function ParentHomeScreen() {
                   size="sm"
                   disabled={signingOut}
                   aria-label="Sign Out"
-                  className="min-h-[34px] px-2.5 py-1 text-xs sm:hidden"
+                  className="min-h-[36px] whitespace-nowrap px-2.5 py-1.5 text-xs sm:px-3 sm:text-[13px]"
                   icon={<LogOut className="h-3.5 w-3.5" strokeWidth={2.5} />}
                   onClick={() => void handleSignOut()}
                 >
-                  <span className="sr-only">Sign Out</span>
+                  <span className="hidden sm:inline">{signingOut ? 'Signing Out...' : 'Sign Out'}</span>
+                  <span className="sr-only sm:hidden">Sign Out</span>
                 </MythButton>
               </div>
             </div>
 
-            <div className="flex min-w-0 items-center justify-between gap-2 sm:block">
-              <div className="min-w-0">
-                <h1 className="truncate text-[17px] sm:text-[26px] lg:text-[30px] font-black tracking-tight text-aegean-navy leading-tight">
+            {/* Greeting + Primary Action Row */}
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-3 border-t border-aegean-border/50 pt-2.5 md:border-t-0 md:pt-0">
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-[19px] sm:text-[24px] lg:text-[28px] font-black tracking-tight text-aegean-navy leading-tight">
                   Good Evening, {family.parentName}
                 </h1>
-                <p className="mt-0.5 hidden sm:block text-[14px] font-bold text-aegean-navy-muted">
+                <p className="mt-0.5 hidden sm:block text-[13.5px] font-bold text-aegean-navy-muted">
                   {classroom
                     ? `Celebrate Odyssey milestones, school updates from ${classroom.teacherDisplayName}, and calm bedtime balance.`
                     : 'Celebrate Odyssey milestones, bilingual Greek practice, and calm bedtime balance.'}
@@ -551,19 +553,20 @@ export function ParentHomeScreen() {
               <MythButton
                 variant="cobalt"
                 size="sm"
-                className="shrink-0 min-h-[34px] px-2.5 py-1 text-xs sm:hidden"
-                icon={<Plus className="h-3.5 w-3.5" strokeWidth={2.8} />}
+                className="shrink-0 min-h-[38px] whitespace-nowrap px-3.5 py-1.5 text-xs sm:min-h-[42px] sm:px-4 sm:text-[14px] md:hidden"
+                icon={<Plus className="h-4 w-4" strokeWidth={2.8} />}
                 onClick={() => setShowAddModal(true)}
               >
                 Add Child
               </MythButton>
             </div>
 
-            <div className="hidden sm:flex flex-wrap items-center gap-2">
+            {/* Desktop/Tablet-with-sidebar Action Controls (md+) */}
+            <div className="hidden md:flex shrink-0 items-center gap-2.5">
               <MythButton
                 variant="cobalt"
-                size="sm"
-                className="sm:min-h-[46px] sm:px-5 sm:py-2.5 sm:rounded-[14px] sm:text-[15px]"
+                size="portal"
+                className="whitespace-nowrap"
                 icon={<Plus className="h-4 w-4" strokeWidth={2.8} />}
                 onClick={() => setShowAddModal(true)}
               >
@@ -571,9 +574,9 @@ export function ParentHomeScreen() {
               </MythButton>
               <MythButton
                 variant="white"
-                size="sm"
+                size="portal"
+                className="whitespace-nowrap"
                 disabled={signingOut}
-                className="sm:min-h-[46px] sm:px-4 sm:py-2.5 sm:rounded-[14px] sm:text-[15px]"
                 icon={<LogOut className="h-4 w-4" strokeWidth={2.5} />}
                 onClick={() => void handleSignOut()}
               >
