@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Lock, LogOut, Plus, Sparkles, Volume2 } from 'lucide-react';
+import { Lock, LogOut, Plus, ShieldCheck, Sparkles, Volume2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { LegalFooter } from '../../components/ui/LegalFooter';
 import {
@@ -58,6 +58,7 @@ function getProfilePortraitSrc(
 export function ProfileSwitchScreen() {
   const navigate = useNavigate();
   const children = usePlatformStore((s) => s.children);
+  const isPlatformAdmin = usePlatformStore((s) => s.isPlatformAdmin);
   const classroom = usePlatformStore((s) => s.classroom);
   const hasLinkedSchool = Boolean(classroom && children.some((c) => Boolean(c.classroomId)));
   const pendingInviteCode = usePlatformStore((s) => s.pendingInviteCode);
@@ -237,7 +238,17 @@ export function ProfileSwitchScreen() {
               />
             ) : null}
           </div>
-          <div className="flex w-auto shrink-0 sm:w-[110px] justify-end">
+          <div className="flex w-auto shrink-0 items-center justify-end gap-2">
+            {isPlatformAdmin ? (
+              <MythButton
+                variant="gold"
+                size="sm"
+                icon={<ShieldCheck className="h-4 w-4" />}
+                onClick={() => navigate('/admin')}
+              >
+                Admin
+              </MythButton>
+            ) : null}
             <MythButton
               variant="white"
               size="sm"

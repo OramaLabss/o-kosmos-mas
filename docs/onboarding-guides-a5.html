@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mythiko Chorio (Μυθικό Χωριό) — A5 Onboarding Guides</title>
+  <style>
+    :root {
+      --cobalt: #0B4F9C;
+      --cobalt-dark: #072F63;
+      --sky: #1D74D2;
+      --sky-soft: #E6F4FE;
+      --mist: #EDF5FF;
+      --border: #BFD8F6;
+      --navy: #0B2545;
+      --muted: #334E6E;
+      --white: #FFFFFF;
+      --olive: #166534;
+      --olive-tint: #ECFDF5;
+      --gold: #FBBF24;
+      --gold-border: #D97706;
+      --gold-dark: #92400E;
+      --cream: #FFFBEB;
+      --terracotta: #B45309;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Avenir Next', system-ui, -apple-system, sans-serif;
+      background: #DCE8F7;
+      color: var(--navy);
+      -webkit-font-smoothing: antialiased;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+
+    /* Screen-only toolbar */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 20px;
+      background: var(--navy);
+      color: var(--white);
+      box-shadow: 0 4px 16px rgba(11, 37, 69, 0.25);
+    }
+
+    .toolbar-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+    }
+
+    .toolbar-title span {
+      color: var(--gold);
+    }
+
+    .toolbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--white);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 120ms ease, transform 80ms ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn.active {
+      background: var(--white);
+      color: var(--navy);
+      border-color: var(--white);
+    }
+
+    .btn-print {
+      background: var(--gold);
+      color: var(--navy);
+      border-color: var(--gold-border);
+      padding: 7px 16px;
+    }
+
+    .btn-print:hover {
+      background: #FCD34D;
+    }
+
+    /* Sheet wrapper */
+    .sheets {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      padding: 24px 16px 48px;
+    }
+
+    /* Exact A5 Portrait Page: 148mm x 210mm */
+    .a5-page {
+      width: 148mm;
+      height: 210mm;
+      background: var(--white);
+      border-radius: 6px;
+      box-shadow: 0 12px 32px rgba(11, 37, 69, 0.16);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .a5-page.hidden {
+      display: none;
+    }
+
+    /* Header Band */
+    .page-header {
+      padding: 9mm 10mm 6.5mm;
+      color: var(--white);
+      position: relative;
+    }
+
+    .theme-admin .page-header {
+      background: linear-gradient(135deg, #0B2545 0%, #0B4F9C 100%);
+    }
+
+    .theme-teacher .page-header {
+      background: linear-gradient(135deg, #0B4F9C 0%, #1D74D2 100%);
+    }
+
+    .theme-parent .page-header {
+      background: linear-gradient(135deg, #0D4221 0%, #166534 100%);
+    }
+
+    .theme-kid .page-header {
+      background: linear-gradient(135deg, #B45309 0%, #D97706 60%, #F59E0B 100%);
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 3.5mm;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 8.5pt;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--white);
+      opacity: 0.95;
+    }
+
+    .brand-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+      display: inline-block;
+    }
+
+    .role-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 7.5pt;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.2);
+      color: var(--white);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .page-title {
+      font-size: 16pt;
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+    }
+
+    .page-subtitle {
+      margin-top: 1.8mm;
+      font-size: 8.5pt;
+      font-weight: 600;
+      line-height: 1.35;
+      opacity: 0.92;
+    }
+
+    /* Body */
+    .page-body {
+      flex: 1;
+      padding: 5.5mm 10mm 5mm;
+      display: flex;
+      flex-direction: column;
+      gap: 4mm;
+    }
+
+    .section-label {
+      font-size: 7.5pt;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--cobalt);
+      margin-bottom: 2mm;
+    }
+
+    .theme-parent .section-label {
+      color: var(--olive);
+    }
+
+    .theme-kid .section-label {
+      color: var(--terracotta);
+    }
+
+    /* Numbered Steps */
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 2.8mm;
+    }
+
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 3mm;
+      padding: 2.6mm 3.2mm;
+      border-radius: 9px;
+      background: var(--mist);
+      border: 1.2px solid var(--border);
+    }
+
+    .theme-parent .step {
+      background: #F4FBF7;
+      border-color: #BBE7CD;
+    }
+
+    .theme-kid .step {
+      background: var(--cream);
+      border-color: #FCD34D;
+    }
+
+    .step-num {
+      flex-shrink: 0;
+      width: 6mm;
+      height: 6mm;
+      border-radius: 50%;
+      background: var(--cobalt);
+      color: var(--white);
+      font-size: 9pt;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 0.2mm;
+    }
+
+    .theme-parent .step-num {
+      background: var(--olive);
+    }
+
+    .theme-kid .step-num {
+      background: var(--terracotta);
+    }
+
+    .step-content h3 {
+      font-size: 9.2pt;
+      font-weight: 900;
+      color: var(--navy);
+      line-height: 1.2;
+    }
+
+    .step-content p {
+      margin-top: 0.7mm;
+      font-size: 8pt;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .step-content strong {
+      color: var(--navy);
+      font-weight: 800;
+    }
+
+    code.pill {
+      font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+      font-size: 7.4pt;
+      font-weight: 800;
+      background: var(--white);
+      color: var(--cobalt-dark);
+      border: 1px solid var(--border);
+      padding: 0.5px 4px;
+      border-radius: 4px;
+    }
+
+    /* Feature / Option Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.8mm;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 2.4mm;
+    }
+
+    .mini-card {
+      padding: 2.8mm 3mm;
+      border-radius: 9px;
+      border: 1.2px solid var(--border);
+      background: var(--white);
+    }
+
+    .mini-card h4 {
+      font-size: 8.3pt;
+      font-weight: 900;
+      color: var(--navy);
+      margin-bottom: 1mm;
+    }
+
+    .mini-card p {
+      font-size: 7.5pt;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.32;
+    }
+
+    /* Callout Box */
+    .callout {
+      padding: 2.8mm 3.5mm;
+      border-radius: 9px;
+      border: 1.2px solid var(--gold-border);
+      background: var(--cream);
+      font-size: 7.8pt;
+      font-weight: 700;
+      color: var(--navy);
+      line-height: 1.36;
+    }
+
+    .callout strong {
+      color: var(--gold-dark);
+      font-weight: 900;
+    }
+
+    .callout-olive {
+      border-color: #86EFAC;
+      background: var(--olive-tint);
+    }
+
+    .callout-olive strong {
+      color: var(--olive);
+    }
+
+    /* Footer */
+    .page-footer {
+      padding: 3.5mm 10mm 5mm;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 7.2pt;
+      font-weight: 700;
+      color: var(--muted);
+      background: #F8FBFF;
+    }
+
+    .footer-url {
+      font-weight: 900;
+      color: var(--cobalt);
+    }
+
+    /* Print Rules — Exact A5 Single Page per Guide */
+    @page {
+      size: A5 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      body {
+        background: var(--white);
+      }
+
+      .toolbar {
+        display: none !important;
+      }
+
+      .sheets {
+        padding: 0;
+        gap: 0;
+        display: block;
+      }
+
+      .a5-page {
+        width: 148mm;
+        height: 210mm;
+        border-radius: 0;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .a5-page:last-of-type {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="toolbar" aria-label="Onboarding Guide Controls">
+    <div class="toolbar-title">
+      Μυθικό Χωριό • <span>A5 Onboarding Guides</span> (148 × 210 mm)
+    </div>
+    <div class="toolbar-controls">
+      <button type="button" class="btn active" data-filter="all">All 4 Guides</button>
+      <button type="button" class="btn" data-filter="admin">1. School Admin</button>
+      <button type="button" class="btn" data-filter="teacher">2. Teacher</button>
+      <button type="button" class="btn" data-filter="parent">3. Parent</button>
+      <button type="button" class="btn" data-filter="kid">4. Explorer</button>
+      <button type="button" class="btn btn-print" onclick="window.print()">Print / Save A5 PDF</button>
+    </div>
+  </nav>
+
+  <main class="sheets">
+
+    <!-- =================================================================== -->
+    <!-- GUIDE 1: SCHOOL ADMIN SETUP GUIDE                                   -->
+    <!-- =================================================================== -->
+    <article class="a5-page theme-admin" data-guide="admin">
+      <header class="page-header">
+        <div class="header-top">
+          <span class="brand-pill"><span class="brand-dot"></span> Mythiko Chorio • Μυθικό Χωριό</span>
+          <span class="role-badge">School Admin Guide</span>
+        </div>
+        <h1 class="page-title">Set Up Your School in 4 Steps</h1>
+        <p class="page-subtitle">
+          Register your Greek school workspace, add your crest, and invite colleagues to run their own classes.
+        </p>
+      </header>
+
+      <div class="page-body">
+        <div>
+          <div class="section-label">Getting Started</div>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <h3>Create a School / Teacher Account</h3>
+                <p>
+                  Visit <strong>mythiko-chorio.oramalabs.dev</strong> and select the <strong>School / Teacher</strong> tab.
+                  Enter your <strong>school email</strong>, display name, password (6+ chars), complete the 18+ adult check, accept privacy consent, and click the verification link in your inbox.
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <h3>Request School Onboarding (or Auto-Link)</h3>
+                <p>
+                  If your school’s email domain is already approved, you are linked automatically! Otherwise, complete <strong>Request School Onboarding</strong> (school name, country, custom domain or teacher emails, estimated size). Our team reviews and activates your school.
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">3</div>
+              <div class="step-content">
+                <h3>Add Branding &amp; Onboard Colleagues</h3>
+                <p>
+                  Once activated, upload your school crest (PNG/JPG/WebP, max 2 MB). Teachers using your custom school email domain link automatically; colleagues on other email domains join using your <strong>Teacher Join Code</strong> (e.g. <code class="pill">SCH-7K9P2</code>) or pre-approved email list.
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">4</div>
+              <div class="step-content">
+                <h3>Create Your First Classroom &amp; Invite Families</h3>
+                <p>
+                  Give your class a name (e.g. <em>Reception Owl Class</em> or <em>Year 4 Greek</em>). Each class gets its own unique <strong>Class Code</strong>, shareable link, and printable QR flyer so families stay neatly separated by class.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">School Architecture at a Glance</div>
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>Multi-Teacher Workspaces</h4>
+              <p>Every teacher manages their own classes, homework schedules, and parent invites under one co-branded school.</p>
+            </div>
+            <div class="mini-card">
+              <h4>EU GDPR-K Privacy Built-In</h4>
+              <p>Hosted in EU (Paris). Children never create emails or passwords—parents own and link child profiles.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Teacher &amp; Parent?</strong> Use your <strong>school email</strong> for your Teacher account and a <strong>personal email</strong> for your Parent account to keep school and family records safely separated.
+        </div>
+      </div>
+
+      <footer class="page-footer">
+        <span>Guide 1 of 4 • School Admin</span>
+        <span class="footer-url">mythiko-chorio.oramalabs.dev</span>
+      </footer>
+    </article>
+
+    <!-- =================================================================== -->
+    <!-- GUIDE 2: TEACHER QUICK-START & INVITING YOUR CLASS                  -->
+    <!-- =================================================================== -->
+    <article class="a5-page theme-teacher" data-guide="teacher">
+      <header class="page-header">
+        <div class="header-top">
+          <span class="brand-pill"><span class="brand-dot"></span> Mythiko Chorio • Μυθικό Χωριό</span>
+          <span class="role-badge">Teacher Guide</span>
+        </div>
+        <h1 class="page-title">Launch Your Class &amp; Invite Families</h1>
+        <p class="page-subtitle">
+          Join your school, create your classroom, invite parents in seconds, and release weekly Greek homework.
+        </p>
+      </header>
+
+      <div class="page-body">
+        <div>
+          <div class="section-label">Join &amp; Create Your Classroom</div>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <h3>Sign Up as School / Teacher</h3>
+                <p>
+                  Go to <strong>mythiko-chorio.oramalabs.dev</strong>, choose <strong>School / Teacher</strong>, sign up with your school email, complete the quick 18+ check, and verify your email.
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <h3>Connect to Your School &amp; Create Your Class</h3>
+                <p>
+                  Teachers with a configured school domain or pre-approved email are linked automatically. Using a different email domain? Enter the <strong>Teacher Join Code</strong> (<code class="pill">SCH-XXXXX</code>) from your school coordinator, then create your classroom(s).
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">3 Easy Ways to Invite Parents (Codes &amp; Invites Tab)</div>
+          <div class="grid-3">
+            <div class="mini-card">
+              <h4>1. Class Link &amp; Code</h4>
+              <p>Copy the reusable <strong>Invite Link</strong> or <strong>Class Code</strong> to paste into class emails or WhatsApp groups.</p>
+            </div>
+            <div class="mini-card">
+              <h4>2. Print QR Flyer</h4>
+              <p>Click <strong>Print QR Flyer</strong> for a co-branded sheet ready for school bags or the classroom door.</p>
+            </div>
+            <div class="mini-card">
+              <h4>3. Tracked Invites</h4>
+              <p>Create unique <code class="pill">INV-XXXXX</code> links (with optional child hint) to track <strong>Joined ✓</strong> vs <strong>Pending</strong> live.</p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Weekly Teaching Toolkit</div>
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>Level Releases &amp; Homework</h4>
+              <p>Unlock or schedule lessons across <strong>Alphabet, Odyssey, Words, Spelling, Y3–6,</strong> and <strong>GCSE</strong>.</p>
+            </div>
+            <div class="mini-card">
+              <h4>Progress, Quests &amp; Laurels</h4>
+              <p>Track completion in the <strong>Class</strong> matrix, set <strong>Weekly Quests</strong>, post to <strong>Class Story</strong>, and award <strong>Laurels</strong>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-olive">
+          <strong>Tip for Parents:</strong> Parents who open your <code class="pill">/invite/...</code> link or scan your QR flyer have your Class Code pre-filled automatically during sign-up!
+        </div>
+      </div>
+
+      <footer class="page-footer">
+        <span>Guide 2 of 4 • Teacher Quick-Start</span>
+        <span class="footer-url">mythiko-chorio.oramalabs.dev</span>
+      </footer>
+    </article>
+
+    <!-- =================================================================== -->
+    <!-- GUIDE 3: PARENT & FAMILY ONBOARDING GUIDE                           -->
+    <!-- =================================================================== -->
+    <article class="a5-page theme-parent" data-guide="parent">
+      <header class="page-header">
+        <div class="header-top">
+          <span class="brand-pill"><span class="brand-dot"></span> Mythiko Chorio • Μυθικό Χωριό</span>
+          <span class="role-badge">Parent &amp; Family Guide</span>
+        </div>
+        <h1 class="page-title">Welcome to Your Family Account</h1>
+        <p class="page-subtitle">
+          Link to your child’s Greek school class, set up explorer profiles, and enjoy Greek stories at home.
+        </p>
+      </header>
+
+      <div class="page-body">
+        <div>
+          <div class="section-label">Setup in 4 Quick Steps</div>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <h3>Open Your Teacher’s Link or Visit the Site</h3>
+                <p>
+                  Scan your class <strong>QR Flyer</strong> or tap your teacher’s <strong>Invite Link</strong>—this pre-fills your Class Code automatically. No code yet? Visit <strong>mythiko-chorio.oramalabs.dev</strong> directly.
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <h3>Create Your Parent / Family Account</h3>
+                <p>
+                  Select the <strong>Parent / Family</strong> tab and sign up with your <strong>personal email</strong>. Complete the quick 18+ adult check, tick privacy consent, and click the verification link sent to your inbox.
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">3</div>
+              <div class="step-content">
+                <h3>Create Your Child’s Explorer Profile</h3>
+                <p>
+                  Enter your child’s first name, age, Greek wearable, and Mythic Companion. Include your <strong>Class Code</strong> (if not pre-filled) to sync with school homework—or link anytime later in <strong>Parent Corner → School Sync</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">4</div>
+              <div class="step-content">
+                <h3>Set Your 4-Digit Parent PIN</h3>
+                <p>
+                  Tap <strong>Parent Corner</strong> to create your 4-digit PIN. This keeps settings, school links, and screen-time limits safely behind an adult gate while kids play freely.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Inside Parent Corner</div>
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>Progress &amp; Class Story</h4>
+              <p>See mastered Greek words, upcoming teacher homework releases, Laurel points, and class updates.</p>
+            </div>
+            <div class="mini-card">
+              <h4>Healthy Habits &amp; Bedtime</h4>
+              <p>Set daily play limits, bedtime wind-down hours, and add siblings under one family account.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-olive">
+          <strong>Install as an App:</strong> On iPhone/iPad (Safari → Share → <em>Add to Home Screen</em>) or Android (Chrome → <em>Install App</em>) for full-screen access.
+        </div>
+      </div>
+
+      <footer class="page-footer">
+        <span>Guide 3 of 4 • Parent &amp; Family</span>
+        <span class="footer-url">mythiko-chorio.oramalabs.dev</span>
+      </footer>
+    </article>
+
+    <!-- =================================================================== -->
+    <!-- GUIDE 4: YOUNG EXPLORER GUIDE                                       -->
+    <!-- =================================================================== -->
+    <article class="a5-page theme-kid" data-guide="kid">
+      <header class="page-header">
+        <div class="header-top">
+          <span class="brand-pill"><span class="brand-dot"></span> Μυθικό Χωριό • Mythiko Chorio</span>
+          <span class="role-badge">Explorer Guide</span>
+        </div>
+        <h1 class="page-title">Καλώς ήρθες, Μικρέ Εξερευνητή!</h1>
+        <p class="page-subtitle">
+          Welcome, Young Explorer! Tap your portrait, choose your companion, and start your Greek adventure.
+        </p>
+      </header>
+
+      <div class="page-body">
+        <div>
+          <div class="section-label">Your 4 Adventures</div>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <h3>Tap Your Portrait to Enter</h3>
+                <p>
+                  Find your name and your Mythic Companion (<strong>Athena Owl 🦉, Baby Pegasus 🦄,</strong> or <strong>Aegean Dolphin 🐬</strong>) to open your home island.
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <h3>Play Homework &amp; Mini-Games</h3>
+                <p>
+                  Trace Greek letters, sail the <strong>Odyssey Map</strong>, and play <strong>Listen &amp; Match</strong>, <strong>Letter Builder</strong>, and <strong>Agora Memory</strong> to earn golden stars!
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">3</div>
+              <div class="step-content">
+                <h3>Listen to Aesop’s Fables (Story Time)</h3>
+                <p>
+                  Hear classic Greek fables read aloud and tap glowing Greek words to hear how they sound—great for cozy bedtime listening too.
+                </p>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step-num">4</div>
+              <div class="step-content">
+                <h3>Explore Your 3D Mythiko Village</h3>
+                <p>
+                  Walk around your sunlit Greek village, spend stars in the <strong>Star Shop</strong> to unlock fun items, and visit your companion!
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Earn Stars &amp; Laurels</div>
+          <div class="grid-3">
+            <div class="mini-card">
+              <h4>⭐ Collect Stars</h4>
+              <p>Finish games and lessons to unlock cool rewards in the Star Shop.</p>
+            </div>
+            <div class="mini-card">
+              <h4>🌿 Win Laurels</h4>
+              <p>Teachers award Laurels for Curiosity, Kindness, Perseverance &amp; Teamwork.</p>
+            </div>
+            <div class="mini-card">
+              <h4>🔊 Tap to Hear</h4>
+              <p>Tap any Greek word chip to listen and practice saying it out loud!</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Need a hand?</strong> Ask your grown-up to help—<strong>Parent Corner</strong> is safely locked with their secret 4-digit PIN.
+        </div>
+      </div>
+
+      <footer class="page-footer">
+        <span>Guide 4 of 4 • Young Explorer</span>
+        <span class="footer-url">mythiko-chorio.oramalabs.dev</span>
+      </footer>
+    </article>
+
+  </main>
+
+  <script>
+    const buttons = document.querySelectorAll('.toolbar .btn[data-filter]');
+    const pages = document.querySelectorAll('.a5-page');
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        buttons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        pages.forEach((page) => {
+          page.classList.toggle('hidden', filter !== 'all' && page.dataset.guide !== filter);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { checkPlatformAdmin, resolveTeacherSchoolAccess } from './platformAdmin';
 import { AESOP_FABLES, CURRICULUM_LEVELS } from '../core/levelRelease';
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../core/greekAudioCatalog';
 import { WORD_IMAGE_MAP } from '../core/miniGamesEngine';
@@ -23,6 +24,7 @@ import type {
   MythicCompanion,
   ParentInviteSummary,
   ReleaseStatus,
+  SchoolOnboardingRequest,
   SchoolSummary,
   StoryChapterNode,
   StoryNodeChoice,
@@ -1093,8 +1095,10 @@ export function subscribeClassroomRealtime(
 
 export interface HydratedCloudState {
   accountRole: AccountRole | null;
+  isPlatformAdmin: boolean;
   displayName: string;
   pendingInviteCode: string | null;
+  pendingSchoolRequest: SchoolOnboardingRequest | null;
   familyId: string | null;
   familyPatch: Partial<FamilySettings> | null;
   children: ChildProfile[];
@@ -1121,10 +1125,12 @@ export async function hydrateCloudAccountState(
   if (!supabase || !isUuid(userId)) return null;
 
   // 1. Resolve strict role from app_memberships (or auto-bootstrap once from verified auth metadata)
-  const [{ data: memberships }, { data: authUserRes }] = await Promise.all([
+  const [{ data: memberships }, { data: authUserRes }, adminCheck] = await Promise.all([
     supabase.from('app_memberships').select('role, display_name').eq('user_id', userId),
     supabase.auth.getUser(),
+    checkPlatformAdmin(),
   ]);
+  const isPlatformAdmin = adminCheck.isAdmin;
 
   const userMeta = (authUserRes?.user?.user_metadata ?? {}) as {
     role?: string;
@@ -1161,16 +1167,10 @@ export async function hydrateCloudAccountState(
     }
   }
 
-  // 2. Teacher account hydration: school + multi-classrooms + active class invites/students/posts
+  // 2. Teacher account hydration: auto-resolve school (domain / allowlist / membership) + multi-classrooms
   if (accountRole === 'teacher') {
-    const [schoolMemRes, ownedClassesRes] = await Promise.all([
-      supabase
-        .from('school_memberships')
-        .select('role, status, schools(id, name, country_code, logo_url, teacher_join_code)')
-        .eq('user_id', userId)
-        .eq('status', 'active')
-        .limit(1)
-        .maybeSingle(),
+    const [schoolAccessRes, ownedClassesRes] = await Promise.all([
+      resolveTeacherSchoolAccess(),
       supabase
         .from('classrooms')
         .select('*')
@@ -1178,23 +1178,14 @@ export async function hydrateCloudAccountState(
         .order('created_at', { ascending: false }),
     ]);
 
-    let school: SchoolSummary | null = null;
-    const rawSchool = schoolMemRes.data?.schools as
-      | { id: string; name: string; country_code: string; logo_url: string | null; teacher_join_code: string }
-      | { id: string; name: string; country_code: string; logo_url: string | null; teacher_join_code: string }[]
-      | null
-      | undefined;
-    const schoolObj = Array.isArray(rawSchool) ? rawSchool[0] : rawSchool;
-    if (schoolObj?.id) {
-      school = {
-        id: schoolObj.id,
-        name: schoolObj.name,
-        countryCode: schoolObj.country_code || 'GB',
-        logoUrl: schoolObj.logo_url ?? null,
-        teacherJoinCode: schoolObj.teacher_join_code,
-        role: (schoolMemRes.data?.role as 'school_admin' | 'teacher') ?? 'teacher',
-      };
-    }
+    const school: SchoolSummary | null =
+      schoolAccessRes.ok && schoolAccessRes.matched && schoolAccessRes.school
+        ? schoolAccessRes.school
+        : null;
+    const pendingSchoolRequest: SchoolOnboardingRequest | null =
+      schoolAccessRes.ok && !schoolAccessRes.matched
+        ? (schoolAccessRes.pendingRequest ?? null)
+        : null;
 
     const ownedRows = ownedClassesRes.data ?? [];
     const classIds = ownedRows.map((c) => c.id as string);
@@ -1326,8 +1317,10 @@ export async function hydrateCloudAccountState(
 
     return {
       accountRole: 'teacher',
+      isPlatformAdmin,
       displayName,
       pendingInviteCode: null,
+      pendingSchoolRequest,
       familyId: null,
       familyPatch: null,
       children: [],
@@ -1498,8 +1491,10 @@ export async function hydrateCloudAccountState(
 
   return {
     accountRole: accountRole ?? 'parent',
+    isPlatformAdmin,
     displayName: displayName || (fam?.parent_name as string) || 'Parent',
     pendingInviteCode,
+    pendingSchoolRequest: null,
     familyId: (fam?.id as string | undefined) ?? null,
     familyPatch: fam
       ? {

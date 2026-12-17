@@ -88,6 +88,9 @@ export interface ClassroomStudentSummary {
 
 export type AccountRole = 'parent' | 'teacher';
 
+export type SchoolAccessStatus = 'active' | 'trial' | 'paused';
+export type SchoolPlanTier = 'pilot' | 'starter' | 'school' | 'enterprise';
+
 export interface SchoolSummary {
   id: string;
   name: string;
@@ -95,6 +98,85 @@ export interface SchoolSummary {
   logoUrl?: string | null;
   teacherJoinCode: string;
   role: 'school_admin' | 'teacher';
+  accessStatus?: SchoolAccessStatus;
+  planTier?: SchoolPlanTier;
+  allowedDomains?: string[];
+  maxTeachers?: number | null;
+  maxStudents?: number | null;
+}
+
+export interface SchoolOnboardingRequest {
+  id: string;
+  requesterUserId?: string;
+  requesterEmail?: string;
+  requesterName?: string;
+  schoolName: string;
+  countryCode: string;
+  requestedDomain?: string | null;
+  estimatedTeachers?: number | null;
+  estimatedStudents?: number | null;
+  notes?: string | null;
+  status: 'pending' | 'approved' | 'declined';
+  approvedSchoolId?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+}
+
+export interface AdminSchoolAllowedEmail {
+  id: string;
+  email: string;
+  role: 'school_admin' | 'teacher';
+  createdAt: string;
+}
+
+export interface AdminSchoolTeacher {
+  userId: string;
+  displayName: string;
+  email: string;
+  role: 'school_admin' | 'teacher';
+  status: 'active' | 'revoked';
+  classCount: number;
+  studentCount: number;
+  joinedAt: string;
+}
+
+export interface AdminSchoolRecord {
+  id: string;
+  name: string;
+  countryCode: string;
+  logoUrl?: string | null;
+  teacherJoinCode: string;
+  accessStatus: SchoolAccessStatus;
+  planTier: SchoolPlanTier;
+  allowedDomains: string[];
+  maxTeachers: number | null;
+  maxStudents: number | null;
+  adminNotes?: string | null;
+  createdAt: string;
+  teacherCount: number;
+  classroomCount: number;
+  studentCount: number;
+  familyCount: number;
+  allowedEmails: AdminSchoolAllowedEmail[];
+  teachers: AdminSchoolTeacher[];
+}
+
+export interface AdminDashboardSummary {
+  totalSchools: number;
+  activeSchools: number;
+  trialSchools: number;
+  pausedSchools: number;
+  totalTeachers: number;
+  totalClassrooms: number;
+  totalStudents: number;
+  totalFamilies: number;
+  pendingRequests: number;
+}
+
+export interface AdminDashboardData {
+  summary: AdminDashboardSummary;
+  schools: AdminSchoolRecord[];
+  requests: SchoolOnboardingRequest[];
 }
 
 export interface ParentInviteSummary {

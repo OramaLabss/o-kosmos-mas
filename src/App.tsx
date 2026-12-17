@@ -34,6 +34,7 @@ import { showToast } from './store/useToastStore';
 const OpenWorldVillageScreen = lazy(ROUTE_LOADERS.OpenWorldVillageScreen);
 const ParentHomeScreen = lazy(ROUTE_LOADERS.ParentHomeScreen);
 const TeacherPortalScreen = lazy(ROUTE_LOADERS.TeacherPortalScreen);
+const PlatformAdminScreen = lazy(ROUTE_LOADERS.PlatformAdminScreen);
 const StoryTimeScreen = lazy(ROUTE_LOADERS.StoryTimeScreen);
 const AlphabetHomeworkScreen = lazy(ROUTE_LOADERS.AlphabetHomeworkScreen);
 const MiddleSchoolHubScreen = lazy(ROUTE_LOADERS.MiddleSchoolHubScreen);
@@ -378,6 +379,12 @@ function AnimatedRoutes() {
                 <TeacherPortalScreen />
               </RequireRole>
             }
+          />
+
+          {/* Platform Owner / Admin Console (role-agnostic; verified server-side via platform_admins) */}
+          <Route
+            path="/admin"
+            element={<PlatformAdminScreen />}
           />
 
           {/* Default & Catch-all */}

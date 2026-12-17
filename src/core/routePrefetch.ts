@@ -26,6 +26,10 @@ export const ROUTE_LOADERS = {
     import('../features/teacher-portal/TeacherPortalScreen').then((m) => ({
       default: m.TeacherPortalScreen,
     })),
+  PlatformAdminScreen: () =>
+    import('../features/admin/PlatformAdminScreen').then((m) => ({
+      default: m.PlatformAdminScreen,
+    })),
   StoryTimeScreen: () =>
     import('../features/story-time/StoryTimeScreen').then((m) => ({
       default: m.StoryTimeScreen,
@@ -104,6 +108,7 @@ const ROUTE_PREFIX_TO_LOADER: ReadonlyArray<readonly [prefix: string, loaderKey:
   ['/auth/reset', 'ResetPasswordScreen'] as const,
   ['/profiles', 'ProfileSwitchScreen'] as const,
   ['/teacher', 'TeacherPortalScreen'] as const,
+  ['/admin', 'PlatformAdminScreen'] as const,
   ['/privacy', 'PrivacyPolicyScreen'] as const,
   ['/cookies', 'CookiePolicyScreen'] as const,
   ['/parent', 'ParentHomeScreen'] as const,

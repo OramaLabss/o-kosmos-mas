@@ -18,6 +18,7 @@ import type {
   MythicCompanion,
   ParentInviteSummary,
   ReleaseStatus,
+  SchoolOnboardingRequest,
   SchoolSummary,
   VocabularyWord,
   WeeklyQuest,
@@ -46,6 +47,10 @@ import {
   upsertClassLevelRelease,
   type AuthSessionSummary,
 } from '../services/platformSupabase';
+import {
+  resolveTeacherSchoolAccess,
+  submitSchoolOnboardingRequest,
+} from '../services/platformAdmin';
 import {
   checkParentPin,
   createCloudWeeklyQuest,
@@ -126,7 +131,9 @@ export interface AccountDataSlice {
   laurelEvents: LaurelPointEvent[];
   classStoryPosts: ClassStoryPost[];
   accountRole: AccountRole | null;
+  isPlatformAdmin: boolean;
   accountDisplayName: string;
+  pendingSchoolRequest: SchoolOnboardingRequest | null;
   cloudFamilyId: string | null;
   teacherOwnsCloudClassroom: boolean;
   parentGateUnlocked: boolean;
@@ -146,7 +153,9 @@ export const EMPTY_ACCOUNT_STATE: AccountDataSlice = {
   laurelEvents: [],
   classStoryPosts: [],
   accountRole: null,
+  isPlatformAdmin: false,
   accountDisplayName: '',
+  pendingSchoolRequest: null,
   cloudFamilyId: null,
   teacherOwnsCloudClassroom: false,
   parentGateUnlocked: false,
@@ -186,6 +195,21 @@ export interface PlatformStoreState extends AccountDataSlice {
   joinSchoolByCode: (
     joinCode: string,
   ) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>;
+  requestSchoolOnboarding: (input: {
+    schoolName: string;
+    countryCode?: string;
+    requestedDomain?: string | null;
+    estimatedTeachers?: number | null;
+    estimatedStudents?: number | null;
+    notes?: string | null;
+  }) => Promise<{ ok: boolean; request?: SchoolOnboardingRequest; error?: string }>;
+  resolveSchoolAccess: () => Promise<{
+    ok: boolean;
+    matched: boolean;
+    autoLinked?: boolean;
+    school?: SchoolSummary | null;
+    error?: string;
+  }>;
   createTeacherClassroom: (input: {
     schoolName: string;
     className: string;
@@ -316,8 +340,10 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
 
       set((s) => ({
         accountRole: snap.accountRole,
+        isPlatformAdmin: snap.isPlatformAdmin,
         accountDisplayName: snap.displayName,
         pendingInviteCode: nextPendingInvite,
+        pendingSchoolRequest: snap.pendingSchoolRequest,
         cloudFamilyId: snap.familyId,
         teacherOwnsCloudClassroom: snap.teacherOwnsClassroom,
         family: snap.familyPatch ? { ...DEFAULT_FAMILY_SETTINGS, ...snap.familyPatch } : s.family,
@@ -449,8 +475,39 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
     if (!res.ok || !res.school) {
       return { ok: false, error: res.error };
     }
-    set({ school: res.school });
+    set({ school: res.school, pendingSchoolRequest: null });
     return { ok: true, school: res.school };
+  },
+
+  requestSchoolOnboarding: async (input) => {
+    const user = get().authUser;
+    if (!user) {
+      return { ok: false, error: 'Sign in to a Teacher account first.' };
+    }
+    const res = await submitSchoolOnboardingRequest(input);
+    if (!res.ok || !res.request) {
+      return { ok: false, error: res.error };
+    }
+    set({ pendingSchoolRequest: res.request });
+    return { ok: true, request: res.request };
+  },
+
+  resolveSchoolAccess: async () => {
+    const user = get().authUser;
+    if (!user) {
+      return { ok: false, matched: false, error: 'Sign in to a Teacher account first.' };
+    }
+    const res = await resolveTeacherSchoolAccess();
+    if (!res.ok) {
+      return { ok: false, matched: false, error: res.error };
+    }
+    if (res.matched && res.school) {
+      set({ school: res.school, pendingSchoolRequest: null });
+      await get().refreshCloudState();
+      return { ok: true, matched: true, autoLinked: res.autoLinked, school: res.school };
+    }
+    set({ pendingSchoolRequest: res.pendingRequest ?? null });
+    return { ok: true, matched: false };
   },
 
   createTeacherClassroom: async ({ schoolName, className, teacherDisplayName }) => {
