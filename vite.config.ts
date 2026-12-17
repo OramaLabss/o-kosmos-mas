@@ -154,13 +154,52 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Precache only content-hashed/static assets (never precache index.html) so login,
+        // auth, invite, admin, teacher, and parent pages can never serve a stale bundle.
+        globPatterns: ['**/*.{js,css,svg,png,webp,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/auth\//],
+        navigateFallback: null,
+        runtimeCaching: [
+          {
+            // Login, auth callbacks/resets, invites, admin, teacher, parent, profiles & API:
+            // always live network, never cached offline.
+            urlPattern: ({ request, url }) =>
+              request.mode === 'navigate' &&
+              (url.pathname === '/' ||
+                /^\/(welcome|auth|invite|admin|teacher|parent|profiles|api)(\/|$)/.test(
+                  url.pathname,
+                )),
+            handler: 'NetworkOnly',
+          },
+          {
+            // Kid learning routes & guest story preview: NetworkFirst (fresh when online,
+            // offline fallback for tablets & bedtime listening).
+            urlPattern: ({ request, url }) =>
+              request.mode === 'navigate' &&
+              /^\/(kid|preview)(\/|$)/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'mythiko-kid-pages-v1',
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 16, maxAgeSeconds: 7 * 24 * 60 * 60 },
+            },
+          },
+          {
+            // Legal / static info pages: NetworkFirst
+            urlPattern: ({ request, url }) =>
+              request.mode === 'navigate' &&
+              /^\/(privacy|terms|cookies|schools-privacy)(\/|$)/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'mythiko-info-pages-v1',
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 8, maxAgeSeconds: 7 * 24 * 60 * 60 },
+            },
+          },
+        ],
       },
     }),
     cloudflarePagesFunctionsDevPlugin(mode),
