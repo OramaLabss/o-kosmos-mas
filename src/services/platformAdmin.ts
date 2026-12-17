@@ -269,3 +269,65 @@ export async function adminReviewSchoolRequest(params: {
     teacherJoinCode: payload.teacherJoinCode,
   };
 }
+
+export interface AdminAppErrorLog {
+  id: string;
+  severity: 'warning' | 'error' | 'critical';
+  action: string;
+  route: string | null;
+  userId: string | null;
+  userEmail: string | null;
+  userRole: string | null;
+  errorCode: string | null;
+  errorMessage: string;
+  context: Record<string, unknown>;
+  userAgent: string | null;
+  status: 'open' | 'acknowledged' | 'resolved';
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export async function fetchAdminErrors(
+  status: 'all' | 'open' | 'acknowledged' | 'resolved' = 'all',
+  limit = 100,
+): Promise<{ ok: boolean; openCount: number; errors: AdminAppErrorLog[]; error?: string }> {
+  if (!supabase) return { ok: false, openCount: 0, errors: [], error: 'Supabase not configured.' };
+  const { data, error } = await supabase.rpc('admin_list_errors', {
+    p_status: status,
+    p_limit: limit,
+  });
+  if (error || !data) {
+    return { ok: false, openCount: 0, errors: [], error: error?.message ?? 'Could not load error logs.' };
+  }
+  const payload = data as {
+    ok?: boolean;
+    openCount?: number;
+    errors?: AdminAppErrorLog[];
+    error?: string;
+  };
+  if (!payload.ok) {
+    return { ok: false, openCount: 0, errors: [], error: payload.error ?? 'Could not load error logs.' };
+  }
+  return {
+    ok: true,
+    openCount: payload.openCount ?? 0,
+    errors: payload.errors ?? [],
+  };
+}
+
+export async function adminUpdateErrorStatus(
+  errorId: string,
+  status: 'open' | 'acknowledged' | 'resolved',
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase not configured.' };
+  const { data, error } = await supabase.rpc('admin_update_error_status', {
+    p_error_id: errorId,
+    p_status: status,
+  });
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? 'Could not update error status.' };
+  }
+  const payload = data as { ok?: boolean; error?: string };
+  if (!payload.ok) return { ok: false, error: payload.error ?? 'Could not update error status.' };
+  return { ok: true };
+}

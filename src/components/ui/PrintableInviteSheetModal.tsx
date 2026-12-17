@@ -322,7 +322,7 @@ export function PrintableInviteSheetModal({
     </div>
 
     <div class="footer">
-      Mythiko Chorio (Μυθικό Χωριό) × ${safeSchool} • Safe, ad-free EU cloud classroom sync
+      Mythiko Chorio (Μυθικό Χωριό) × ${safeSchool} • Safe, ad-free classroom sync
     </div>
   </div>
   <script>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   Award,
   Building2,
@@ -49,13 +50,16 @@ import {
   adminCreateSchool,
   adminRemoveSchoolEmail,
   adminReviewSchoolRequest,
+  adminUpdateErrorStatus,
   adminUpdateSchool,
   fetchAdminDashboard,
+  fetchAdminErrors,
+  type AdminAppErrorLog,
 } from '../../services/platformAdmin';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
 
-type AdminSection = 'schools' | 'parents';
+type AdminSection = 'schools' | 'parents' | 'errors';
 type SchoolSubTab = 'schools' | 'requests';
 type ParentLinkFilter = 'all' | 'linked' | 'self_paced' | 'no_children';
 
@@ -196,16 +200,29 @@ export function PlatformAdminScreen() {
   const [approveNotes, setApproveNotes] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
 
+  // Error monitoring state
+  const [appErrors, setAppErrors] = useState<AdminAppErrorLog[]>([]);
+  const [openErrorCount, setOpenErrorCount] = useState(0);
+  const [errorStatusFilter, setErrorStatusFilter] = useState<'all' | 'open' | 'resolved'>('open');
+  const [updatingErrorId, setUpdatingErrorId] = useState<string | null>(null);
+
   const loadDashboard = useCallback(async (showFeedback = false) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchAdminDashboard();
+      const [res, errRes] = await Promise.all([
+        fetchAdminDashboard(),
+        fetchAdminErrors('all', 100),
+      ]);
       if (!res.ok || !res.data) {
         setError(res.error ?? 'Could not load Platform Admin dashboard.');
         return;
       }
       setDashboard(res.data);
+      if (errRes.ok) {
+        setAppErrors(errRes.errors);
+        setOpenErrorCount(errRes.openCount);
+      }
       if (showFeedback) {
         showToast({ message: 'Admin dashboard refreshed', tone: 'olive' });
       }
@@ -626,6 +643,31 @@ export function PlatformAdminScreen() {
               {parentStats.totalParents}
             </span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'errors'}
+            onClick={() => setSection('errors')}
+            className={`myth-tactile inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black transition-colors ${
+              section === 'errors'
+                ? 'bg-aegean-navy text-cycladic-white'
+                : 'text-aegean-navy-muted hover:text-aegean-navy'
+            }`}
+          >
+            <AlertTriangle className={`h-4 w-4 ${openErrorCount > 0 ? 'text-danger' : ''}`} />
+            <span>Errors &amp; Alerts</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums ${
+                openErrorCount > 0
+                  ? 'bg-danger text-cycladic-white'
+                  : section === 'errors'
+                    ? 'bg-cycladic-white/20 text-cycladic-white'
+                    : 'bg-aegean-mist text-aegean-navy'
+              }`}
+            >
+              {openErrorCount}
+            </span>
+          </button>
         </div>
 
         {error ? (
@@ -1011,7 +1053,7 @@ export function PlatformAdminScreen() {
           </section>
         )}
           </>
-        ) : (
+        ) : section === 'parents' ? (
           /* PARENT ACCOUNT ADMIN SECTION */
           <>
             {/* Parent & Student KPI Strip */}
@@ -1275,7 +1317,128 @@ export function PlatformAdminScreen() {
               )}
             </section>
           </>
-        )}
+        ) : section === 'errors' ? (
+          <section className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-black text-aegean-navy">
+                  Captured Production Errors ({openErrorCount} open)
+                </h2>
+                <p className="text-xs font-bold text-aegean-navy-muted">
+                  Automatically recorded from client &amp; database failures with user context, route, and exact error code.
+                </p>
+              </div>
+              <div className="inline-flex rounded-xl border-2 border-aegean-border bg-cycladic-white p-1">
+                {(['open', 'resolved', 'all'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setErrorStatusFilter(f)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-black capitalize ${
+                      errorStatusFilter === f
+                        ? 'bg-aegean-cobalt text-cycladic-white'
+                        : 'text-aegean-navy-muted'
+                    }`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {appErrors.filter((e) => errorStatusFilter === 'all' || e.status === errorStatusFilter).length === 0 ? (
+              <MythCard interactive={false} className="p-8 text-center">
+                <CheckCircle2 className="mx-auto h-9 w-9 text-olive-green" />
+                <p className="mt-2 text-base font-black text-aegean-navy">
+                  No {errorStatusFilter === 'all' ? '' : `${errorStatusFilter} `}errors logged
+                </p>
+                <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+                  Any future app or database failures will show up here automatically.
+                </p>
+              </MythCard>
+            ) : (
+              appErrors
+                .filter((e) => errorStatusFilter === 'all' || e.status === errorStatusFilter)
+                .map((errItem) => (
+                  <MythCard key={errItem.id} interactive={false} className="flex flex-col gap-3 p-4">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <MythBadge tone={errItem.status === 'resolved' ? 'olive' : 'gold'}>
+                            {errItem.status.toUpperCase()}
+                          </MythBadge>
+                          <span className="font-mono text-sm font-black text-aegean-navy">
+                            {errItem.action}
+                          </span>
+                          {errItem.errorCode ? (
+                            <span className="rounded-md bg-[#FEF2F2] px-2 py-0.5 font-mono text-xs font-black text-danger">
+                              {errItem.errorCode}
+                            </span>
+                          ) : null}
+                          {errItem.route ? (
+                            <span className="text-xs font-extrabold text-aegean-cobalt">
+                              {errItem.route}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-1.5 break-words rounded-xl border border-danger/30 bg-[#FEF2F2] px-3 py-2 font-mono text-xs font-bold text-danger">
+                          {errItem.errorMessage}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-aegean-navy-muted">
+                          <span>
+                            User:{' '}
+                            <strong className="text-aegean-navy">
+                              {errItem.userEmail || 'Anonymous'}
+                            </strong>
+                            {errItem.userRole ? ` (${errItem.userRole})` : ''}
+                          </span>
+                          <span>{new Date(errItem.createdAt).toLocaleString('en-GB')}</span>
+                        </div>
+                        {errItem.context && Object.keys(errItem.context).length > 0 ? (
+                          <p className="mt-1.5 break-all rounded-lg bg-aegean-mist/70 px-2.5 py-1.5 font-mono text-[11px] font-bold text-aegean-navy-muted">
+                            Context: {JSON.stringify(errItem.context)}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex shrink-0 gap-2">
+                        {errItem.status !== 'resolved' ? (
+                          <MythButton
+                            variant="olive"
+                            size="sm"
+                            disabled={updatingErrorId === errItem.id}
+                            icon={<Check className="h-3.5 w-3.5" />}
+                            onClick={() => {
+                              setUpdatingErrorId(errItem.id);
+                              void adminUpdateErrorStatus(errItem.id, 'resolved')
+                                .then(() => loadDashboard(false))
+                                .finally(() => setUpdatingErrorId(null));
+                            }}
+                          >
+                            Resolve
+                          </MythButton>
+                        ) : (
+                          <MythButton
+                            variant="white"
+                            size="sm"
+                            disabled={updatingErrorId === errItem.id}
+                            onClick={() => {
+                              setUpdatingErrorId(errItem.id);
+                              void adminUpdateErrorStatus(errItem.id, 'open')
+                                .then(() => loadDashboard(false))
+                                .finally(() => setUpdatingErrorId(null));
+                            }}
+                          >
+                            Reopen
+                          </MythButton>
+                        )}
+                      </div>
+                    </div>
+                  </MythCard>
+                ))
+            )}
+          </section>
+        ) : null}
 
         <LegalFooter className="mt-4" />
       </main>

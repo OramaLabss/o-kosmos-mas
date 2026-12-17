@@ -140,6 +140,8 @@ const mockDashboard: AdminDashboardData = {
 
 vi.mock('../../services/platformAdmin', () => ({
   fetchAdminDashboard: vi.fn(async () => ({ ok: true, data: mockDashboard })),
+  fetchAdminErrors: vi.fn(async () => ({ ok: true, openCount: 0, errors: [] })),
+  adminUpdateErrorStatus: vi.fn(async () => ({ ok: true })),
   adminCreateSchool: vi.fn(async () => ({ ok: true })),
   adminUpdateSchool: vi.fn(async () => ({ ok: true })),
   adminAddSchoolEmail: vi.fn(async () => ({ ok: true })),

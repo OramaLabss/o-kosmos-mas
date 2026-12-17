@@ -594,7 +594,7 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => ({
         return {
           ok: false,
           linkedToClass: false,
-          error: 'Could not save explorer profile to EU cloud. Please try again.',
+          error: "We couldn't save your child's profile right now. Please try again in a moment.",
         };
       }
 

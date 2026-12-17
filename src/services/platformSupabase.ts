@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { reportAppError } from './errorReporter';
 import { checkPlatformAdmin, resolveTeacherSchoolAccess } from './platformAdmin';
 import { AESOP_FABLES, CURRICULUM_LEVELS } from '../core/levelRelease';
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../core/greekAudioCatalog';
@@ -741,7 +742,16 @@ export async function createCloudChildProfile(input: {
     })
     .select('id')
     .single();
-  if (error || !data?.id) return null;
+  if (error || !data?.id) {
+    reportAppError({
+      action: 'create_child_profile',
+      error: error ?? 'Insert returned no child profile ID',
+      severity: 'error',
+      userRole: 'parent',
+      context: { age: input.age, wearable: input.wearable, companion: input.companion },
+    });
+    return null;
+  }
   return data.id as string;
 }
 
@@ -766,7 +776,16 @@ export async function linkCloudChildByClassCode(
     p_class_code: classCode.trim().toUpperCase(),
     p_policy_version: 'v1.0',
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    reportAppError({
+      action: 'link_child_by_class_code',
+      error,
+      severity: 'error',
+      userRole: 'parent',
+      context: { codePrefix: classCode.trim().toUpperCase().slice(0, 4) },
+    });
+    return { ok: false, error: error.message };
+  }
   const res = data as {
     ok?: boolean;
     error?: string;
@@ -1345,11 +1364,20 @@ export async function hydrateCloudAccountState(
   let linkedClassroomId: string | null = null;
 
   if (fam) {
-    const { data: kids } = await supabase
+    const { data: kids, error: kidsError } = await supabase
       .from('child_profiles')
       .select('*')
       .eq('family_id', fam.id)
       .order('created_at', { ascending: true });
+
+    if (kidsError) {
+      reportAppError({
+        action: 'load_child_profiles',
+        error: kidsError,
+        severity: 'error',
+        userRole: 'parent',
+      });
+    }
 
     const kidIds = (kids ?? []).map((k) => k.id as string);
     const [progRes, souvRes] =
