@@ -161,6 +161,42 @@ export interface AdminSchoolRecord {
   teachers: AdminSchoolTeacher[];
 }
 
+export interface AdminParentChildRecord {
+  id: string;
+  displayName: string;
+  age: number;
+  wearable: GreekWearable;
+  companion: MythicCompanion;
+  starBalance: number;
+  laurelPoints: number;
+  streakDays: number;
+  dailyMinutesToday: number;
+  completedLevelsCount: number;
+  classroomId: string | null;
+  className?: string | null;
+  schoolId?: string | null;
+  schoolName?: string | null;
+  lastActive?: string | null;
+  createdAt: string;
+}
+
+export interface AdminParentAccountRecord {
+  userId: string;
+  familyId: string | null;
+  parentName: string;
+  email: string;
+  createdAt: string;
+  lastSignInAt?: string | null;
+  dailyLimitMinutes: number;
+  dailyLimitEnabled: boolean;
+  bedtimeModeEnabled: boolean;
+  bedtimeStoryTime: string;
+  hasParentPin: boolean;
+  childCount: number;
+  linkedChildCount: number;
+  children: AdminParentChildRecord[];
+}
+
 export interface AdminDashboardSummary {
   totalSchools: number;
   activeSchools: number;
@@ -171,12 +207,19 @@ export interface AdminDashboardSummary {
   totalStudents: number;
   totalFamilies: number;
   pendingRequests: number;
+  totalParentAccounts?: number;
+  totalChildProfiles?: number;
+  schoolLinkedStudents?: number;
+  selfPacedStudents?: number;
+  parentsWithSchoolLink?: number;
+  activeChildrenLast7Days?: number;
 }
 
 export interface AdminDashboardData {
   summary: AdminDashboardSummary;
   schools: AdminSchoolRecord[];
   requests: SchoolOnboardingRequest[];
+  parents: AdminParentAccountRecord[];
 }
 
 export interface ParentInviteSummary {

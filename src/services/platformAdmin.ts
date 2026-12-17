@@ -102,6 +102,7 @@ export async function fetchAdminDashboard(): Promise<{
     summary?: AdminDashboardData['summary'];
     schools?: AdminDashboardData['schools'];
     requests?: AdminDashboardData['requests'];
+    parents?: AdminDashboardData['parents'];
     error?: string;
   };
   if (!payload.ok || !payload.summary) {
@@ -113,6 +114,7 @@ export async function fetchAdminDashboard(): Promise<{
       summary: payload.summary,
       schools: payload.schools ?? [],
       requests: payload.requests ?? [],
+      parents: payload.parents ?? [],
     },
   };
 }
