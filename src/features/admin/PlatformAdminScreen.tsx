@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardCheck,
   Clock,
   Copy,
   Globe,
@@ -58,8 +59,9 @@ import {
 } from '../../services/platformAdmin';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
+import { ContentAuditPanel } from './ContentAuditPanel';
 
-type AdminSection = 'schools' | 'parents' | 'errors';
+type AdminSection = 'schools' | 'parents' | 'errors' | 'content_audit';
 type SchoolSubTab = 'schools' | 'requests';
 type ParentLinkFilter = 'all' | 'linked' | 'self_paced' | 'no_children';
 
@@ -142,6 +144,8 @@ export function PlatformAdminScreen() {
   const authUser = usePlatformStore((s) => s.authUser);
   const accountRole = usePlatformStore((s) => s.accountRole);
   const isPlatformAdmin = usePlatformStore((s) => s.isPlatformAdmin);
+  const cloudVocabularyWords = usePlatformStore((s) => s.cloudVocabularyWords);
+  const cloudFables = usePlatformStore((s) => s.cloudFables);
 
   const [section, setSection] = useState<AdminSection>('schools');
   const [schoolSubTab, setSchoolSubTab] = useState<SchoolSubTab>('schools');
@@ -573,7 +577,11 @@ export function PlatformAdminScreen() {
             <p className="text-xs font-black uppercase tracking-[0.14em] text-aegean-cobalt">
               {section === 'schools'
                 ? 'School Access & Monetisation Control'
-                : 'Family Accounts & Student Profiles'}
+                : section === 'parents'
+                  ? 'Family Accounts & Student Profiles'
+                  : section === 'errors'
+                    ? 'Application Errors & Diagnostics'
+                    : 'Game Images, Translations & Scoring Audit'}
             </p>
             <h1 className="mt-1 text-2xl font-black tracking-tight text-aegean-navy sm:text-3xl">
               Platform Owner Console
@@ -667,6 +675,20 @@ export function PlatformAdminScreen() {
             >
               {openErrorCount}
             </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'content_audit'}
+            onClick={() => setSection('content_audit')}
+            className={`myth-tactile inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black transition-colors ${
+              section === 'content_audit'
+                ? 'bg-aegean-navy text-cycladic-white'
+                : 'text-aegean-navy-muted hover:text-aegean-navy'
+            }`}
+          >
+            <ClipboardCheck className="h-4 w-4" />
+            <span>Game Content Audit</span>
           </button>
         </div>
 
@@ -1438,6 +1460,11 @@ export function PlatformAdminScreen() {
                 ))
             )}
           </section>
+        ) : section === 'content_audit' ? (
+          <ContentAuditPanel
+            cloudVocabularyWords={cloudVocabularyWords}
+            cloudFables={cloudFables}
+          />
         ) : null}
 
         <LegalFooter className="mt-4" />

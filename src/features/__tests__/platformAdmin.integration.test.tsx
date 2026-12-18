@@ -214,4 +214,35 @@ describe('PlatformAdminScreen — School Account Admin & Parent Account Admin ta
     expect(screen.getByText('Maria Papadopoulos')).toBeInTheDocument();
     expect(screen.queryByText('Nikos Georgiou')).not.toBeInTheDocument();
   });
+
+  it('opens the Game Content Audit tab and lets admins review images, translations, and scoring rules', async () => {
+    render(
+      <MemoryRouter>
+        <PlatformAdminScreen />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('St. Sophia Greek School')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Game Content Audit/i }));
+    expect(screen.getByRole('tab', { name: /Game Content Audit/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    // Defaults to Vocab & Images sub-tab
+    expect(screen.getByText(/Vocabulary Words/i)).toBeInTheDocument();
+    expect(screen.getByText(/Shared Images/i)).toBeInTheDocument();
+
+    // Switch to Scoring & Rules sub-tab and verify normalizer dry-run
+    fireEvent.click(screen.getByRole('tab', { name: /Scoring & Rules/i }));
+    expect(screen.getByText(/Interactive Greek Letter Builder Normalizer Dry-Run/i)).toBeInTheDocument();
+    expect(screen.getByText(/Mini-Games — Greek Letter Builder/i)).toBeInTheDocument();
+
+    // Switch to Stories & Hotspots sub-tab
+    fireEvent.click(screen.getByRole('tab', { name: /Stories & Hotspots/i }));
+    expect(screen.getByText(/Cover Image & Clickable Word Hotspots/i)).toBeInTheDocument();
+  });
 });
