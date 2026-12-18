@@ -24,7 +24,7 @@
     "verify:predeploy": "npm run lint && npm test && npm run build && npm run perf:budget"
   },
   "dependencies": {
-    "@react-three/drei": "^9.121.4",
+    "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^8.17.10",
     "@supabase/supabase-js": "^2.49.1",
     "lucide-react": "^1.92.0",
