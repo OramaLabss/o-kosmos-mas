@@ -181,8 +181,9 @@ export function KidControls({ playCornerCelebrationCount, hudHidden = false }: K
   const undo = useRoomStore((s) => s.undo);
 
   const [isListening, setIsListening] = useState(false);
-  const [statusBubble, setStatusBubble] = useState<string | null>(null);
-  const [showRugCelebration, setShowRugCelebration] = useState(false);
+  const [manualStatusBubble, setManualStatusBubble] = useState<string | null>(null);
+  const [dismissedSpokenAction, setDismissedSpokenAction] = useState<string | null>(null);
+  const [dismissedCelebrationCount, setDismissedCelebrationCount] = useState(0);
   const [parentModalOpen, setParentModalOpen] = useState(false);
   const [wordsOpen, setWordsOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
@@ -191,17 +192,28 @@ export function KidControls({ playCornerCelebrationCount, hudHidden = false }: K
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const pressStartRef = useRef<number>(0);
 
+  const setStatusBubble = (msg: string | null) => {
+    setManualStatusBubble(msg);
+  };
+
+  const showRugCelebration =
+    playCornerCelebrationCount > 0 && dismissedCelebrationCount !== playCornerCelebrationCount;
+  const statusBubble =
+    manualStatusBubble ??
+    (lastSpokenAction && dismissedSpokenAction !== lastSpokenAction ? lastSpokenAction : null);
+
   useEffect(() => {
     if (playCornerCelebrationCount === 0) return;
-    setShowRugCelebration(true);
-    const timer = window.setTimeout(() => setShowRugCelebration(false), 3200);
+    const timer = window.setTimeout(
+      () => setDismissedCelebrationCount(playCornerCelebrationCount),
+      3200,
+    );
     return () => window.clearTimeout(timer);
   }, [playCornerCelebrationCount]);
 
   useEffect(() => {
     if (!lastSpokenAction) return;
-    setStatusBubble(lastSpokenAction);
-    const timer = window.setTimeout(() => setStatusBubble(null), 2800);
+    const timer = window.setTimeout(() => setDismissedSpokenAction(lastSpokenAction), 2800);
     return () => window.clearTimeout(timer);
   }, [lastSpokenAction]);
 

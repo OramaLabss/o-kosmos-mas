@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { GraduationCap } from 'lucide-react';
 
 export function getSchoolInitials(schoolName: string): string {
@@ -36,12 +36,9 @@ export function SchoolLogoAvatar({
   size = 'md',
   className = '',
 }: SchoolLogoAvatarProps) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    setImgFailed(false);
-  }, [logoUrl]);
-
+  const imgFailed = Boolean(logoUrl && failedLogoUrl === logoUrl);
   const showImage = Boolean(logoUrl && logoUrl.trim() && !imgFailed);
   const sizeCls = LOGO_SIZE_CLASSES[size];
 
@@ -55,7 +52,7 @@ export function SchoolLogoAvatar({
           src={logoUrl!}
           alt={`${schoolName} logo`}
           className="h-full w-full object-contain"
-          onError={() => setImgFailed(true)}
+          onError={() => setFailedLogoUrl(logoUrl ?? null)}
         />
       </div>
     );

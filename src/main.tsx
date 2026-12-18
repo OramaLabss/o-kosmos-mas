@@ -2,9 +2,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { App } from './App';
+import { configureAnalyticsContext } from './services/analyticsTracker';
 import { installGlobalErrorHandlers } from './services/errorReporter';
+import { useCookieConsentStore } from './store/useCookieConsentStore';
+import { usePlatformStore } from './store/usePlatformStore';
 
 installGlobalErrorHandlers();
+configureAnalyticsContext({
+  getConsentChoice: () => useCookieConsentStore.getState().choice,
+  getAuthContext: () => {
+    const { authUser, accountRole } = usePlatformStore.getState();
+    return { userId: authUser?.userId ?? null, accountRole };
+  },
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

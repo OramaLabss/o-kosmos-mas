@@ -1,0 +1,243 @@
+import type { GcseExamLevelId, GcseExamLevelPack } from './types';
+
+export const GCSE_EXAM_TASKS: Record<GcseExamLevelId, GcseExamLevelPack> = {
+  'gcse-exam-foundation': {
+    levelId: 'gcse-exam-foundation',
+    tierLabelEn: 'Foundation Tier Exam Practice',
+    tierLabelEl: 'Εξάσκηση Εξετάσεων (Foundation)',
+    gradeBand: 'Grades 1–5',
+    paperRef: 'Edexcel 1GK0 • Paper 3F & 4F',
+    readingPassages: [
+      {
+        id: 'f-read-1',
+        themeId: 'theme-1',
+        titleEn: 'Nikos’s Weekend',
+        titleEl: 'Το Σαββατοκύριακο του Νίκου',
+        passageEl:
+          'Το Σάββατο το πρωί πηγαίνω πάντα στο ελληνικό σχολείο με την αδερφή μου, την Ελένη. Μετά το μάθημα παίζω ποδόσφαιρο με τους φίλους μου στο πάρκο. Την Κυριακή τρώμε όλη η οικογένεια στο σπίτι της γιαγιάς.',
+        statements: [
+          {
+            id: 'f-read-1-s1',
+            statementEn: 'Nikos goes to Greek school with his sister on Saturday mornings.',
+            statementEl: 'Ο Νίκος πηγαίνει στο ελληνικό σχολείο με την αδερφή του το Σάββατο το πρωί.',
+            answer: 'true',
+            explanationEn: 'The text states: «Το Σάββατο το πρωί πηγαίνω πάντα στο ελληνικό σχολείο με την αδερφή μου».',
+            explanationEl: 'Το κείμενο αναφέρει ξεκάθαρα ότι πηγαίνει με την αδερφή του το Σάββατο το πρωί.',
+          },
+          {
+            id: 'f-read-1-s2',
+            statementEn: 'Nikos’s grandmother cooks moussaka every Sunday.',
+            statementEl: 'Η γιαγιά του Νίκου μαγειρεύει μουσακά κάθε Κυριακή.',
+            answer: 'not_mentioned',
+            explanationEn: 'We know the family eats at his grandmother’s house, but the specific dish is not mentioned.',
+            explanationEl: 'Αναφέρεται ότι τρώνε στης γιαγιάς, αλλά δεν αναφέρεται τι φαγητό μαγειρεύει.',
+          },
+        ],
+      },
+      {
+        id: 'f-read-2',
+        themeId: 'theme-2',
+        titleEn: 'Summer Holiday in Crete',
+        titleEl: 'Καλοκαιρινές διακοπές στην Κρήτη',
+        passageEl:
+          'Πέρυσι τον Αύγουστο πήγαμε διακοπές στα Χανιά για μία εβδομάδα. Μείναμε σε ένα μικρό ξενοδοχείο κοντά στην παραλία. Ο καιρός ήταν ηλιόλουστος κάθε μέρα, αλλά το ταξίδι με το αεροπλάνο είχε καθυστέρηση.',
+        statements: [
+          {
+            id: 'f-read-2-s1',
+            statementEn: 'They stayed in Chania for two weeks.',
+            statementEl: 'Έμειναν στα Χανιά για δύο εβδομάδες.',
+            answer: 'false',
+            explanationEn: 'The text says «για μία εβδομάδα» (for one week), not two.',
+            explanationEl: 'Το κείμενο λέει «για μία εβδομάδα», όχι δύο.',
+          },
+          {
+            id: 'f-read-2-s2',
+            statementEn: 'Their flight was delayed.',
+            statementEl: 'Η πτήση τους είχε καθυστέρηση.',
+            answer: 'true',
+            explanationEn: 'The final clause says «το ταξίδι με το αεροπλάνο είχε καθυστέρηση».',
+            explanationEl: 'Η τελευταία πρόταση αναφέρει ότι το ταξίδι με το αεροπλάνο είχε καθυστέρηση.',
+          },
+        ],
+      },
+      {
+        id: 'f-read-3',
+        themeId: 'theme-3',
+        titleEn: 'At School',
+        titleEl: 'Στο σχολείο',
+        passageEl:
+          'Το σχολείο μου είναι μεγάλο και έχει σύγχρονη βιβλιοθήκη. Μου αρέσουν τα Μαθηματικά και η Γεωγραφία, αλλά βρίσκω τη Χημεία δύσκολη. Πρέπει να φοράμε στολή κάθε μέρα εκτός από την Παρασκευή.',
+        statements: [
+          {
+            id: 'f-read-3-s1',
+            statementEn: 'Students must wear uniform on Fridays as well.',
+            statementEl: 'Οι μαθητές πρέπει να φορούν στολή και την Παρασκευή.',
+            answer: 'false',
+            explanationEn: '«εκτός από την Παρασκευή» means “except on Friday”.',
+            explanationEl: 'Το «εκτός από την Παρασκευή» σημαίνει ότι την Παρασκευή δεν φορούν στολή.',
+          },
+          {
+            id: 'f-read-3-s2',
+            statementEn: 'The writer wants to study Geography at university.',
+            statementEl: 'Ο συγγραφέας θέλει να σπουδάσει Γεωγραφία στο πανεπιστήμιο.',
+            answer: 'not_mentioned',
+            explanationEn: 'The writer likes Geography, but university plans are not mentioned.',
+            explanationEl: 'Αναφέρει ότι του αρέσει η Γεωγραφία, αλλά δεν αναφέρονται σχέδια για πανεπιστήμιο.',
+          },
+        ],
+      },
+    ],
+    translationTasks: [
+      {
+        id: 'f-trans-1',
+        themeId: 'theme-1',
+        englishPrompt: 'I live in a quiet neighbourhood.',
+        expectedGreek: 'Μένω σε μια ήσυχη γειτονιά.',
+        correctTokens: ['Μένω', 'σε', 'μια', 'ήσυχη', 'γειτονιά.'],
+        distractorTokens: ['Έμεινα', 'ένα', 'ήσυχος'],
+        grammarHintEn: 'Use Present tense «Μένω» and feminine agreement «μια ήσυχη γειτονιά».',
+        grammarHintEl: 'Χρησιμοποιούμε Ενεστώτα «Μένω» και θηλυκό γένος «μια ήσυχη γειτονιά».',
+      },
+      {
+        id: 'f-trans-2',
+        themeId: 'theme-2',
+        englishPrompt: 'Yesterday we went to the beach.',
+        expectedGreek: 'Χθες πήγαμε στην παραλία.',
+        correctTokens: ['Χθες', 'πήγαμε', 'στην', 'παραλία.'],
+        distractorTokens: ['πάμε', 'θα πάμε', 'στον'],
+        grammarHintEn: '«Χθες» triggers Aorist past «πήγαμε»; «η παραλία» takes feminine «στην».',
+        grammarHintEl: 'Το «Χθες» ζητά Αόριστο «πήγαμε» και η «παραλία» παίρνει «στην».',
+      },
+      {
+        id: 'f-trans-3',
+        themeId: 'theme-5',
+        englishPrompt: 'We will protect the environment.',
+        expectedGreek: 'Θα προστατεύσουμε το περιβάλλον.',
+        correctTokens: ['Θα', 'προστατεύσουμε', 'το', 'περιβάλλον.'],
+        distractorTokens: ['προστατεύουμε', 'την', 'οι'],
+        grammarHintEn: 'Future tense uses «Θα» + simple future stem; «το περιβάλλον» is neuter.',
+        grammarHintEl: 'Ο Μέλλοντας σχηματίζεται με «Θα» και το «περιβάλλον» είναι ουδέτερο («το»).',
+      },
+    ],
+  },
+
+  'gcse-exam-higher': {
+    levelId: 'gcse-exam-higher',
+    tierLabelEn: 'Higher Tier Exam Practice',
+    tierLabelEl: 'Εξάσκηση Εξετάσεων (Higher)',
+    gradeBand: 'Grades 6–9',
+    paperRef: 'Edexcel 1GK0 • Paper 3H & 4H',
+    readingPassages: [
+      {
+        id: 'h-read-1',
+        themeId: 'theme-4',
+        titleEn: 'Youth Ambitions & Remote Work',
+        titleEl: 'Φιλοδοξίες των νέων και τηλεργασία',
+        passageEl:
+          'Όλο και περισσότεροι απόφοιτοι πανεπιστημίου αναζητούν θέσεις που προσφέρουν τηλεργασία, ώστε να διατηρούν ισορροπία ανάμεσα στην καριέρα και την προσωπική τους ζωή. Ωστόσο, ορισμένοι εργοδότες υποστηρίζουν ότι η καθημερινή παρουσία στο γραφείο ενισχύει τη συνεργασία και τη δημιουργικότητα.',
+        statements: [
+          {
+            id: 'h-read-1-s1',
+            statementEn: 'Some employers believe working in the office improves teamwork.',
+            statementEl: 'Ορισμένοι εργοδότες πιστεύουν ότι η παρουσία στο γραφείο ενισχύει τη συνεργασία.',
+            answer: 'true',
+            explanationEn: '«ορισμένοι εργοδότες υποστηρίζουν ότι η καθημερινή παρουσία στο γραφείο ενισχύει τη συνεργασία».',
+            explanationEl: 'Το κείμενο επιβεβαιώνει ότι ορισμένοι εργοδότες θεωρούν πως το γραφείο ενισχύει τη συνεργασία.',
+          },
+          {
+            id: 'h-read-1-s2',
+            statementEn: 'Remote workers always earn higher salaries than office workers.',
+            statementEl: 'Όσοι κάνουν τηλεργασία κερδίζουν πάντα υψηλότερους μισθούς.',
+            answer: 'not_mentioned',
+            explanationEn: 'Salaries are never mentioned in the passage—only work-life balance and teamwork.',
+            explanationEl: 'Δεν γίνεται καμία αναφορά σε μισθούς στο κείμενο.',
+          },
+        ],
+      },
+      {
+        id: 'h-read-2',
+        themeId: 'theme-5',
+        titleEn: 'Sustainable Tourism in the Aegean',
+        titleEl: 'Βιώσιμος τουρισμός στο Αιγαίο',
+        passageEl:
+          'Ενώ ο τουρισμός αποτελεί βασικό πυλώνα της ελληνικής οικονομίας, ο υπερτουρισμός σε δημοφιλή νησιά επιβαρύνει τους υδάτινους πόρους και αυξάνει τα απορρίμματα. Πολλές τοπικές κοινότητες προωθούν πλέον τον βιώσιμο τουρισμό εκτός υψηλής περιόδου.',
+        statements: [
+          {
+            id: 'h-read-2-s1',
+            statementEn: 'Overtourism has no impact on water supplies on popular islands.',
+            statementEl: 'Ο υπερτουρισμός δεν επηρεάζει τους υδάτινους πόρους των νησιών.',
+            answer: 'false',
+            explanationEn: 'The text states «επιβαρύνει τους υδάτινους πόρους» (puts strain on water resources).',
+            explanationEl: 'Το κείμενο αναφέρει το αντίθετο: «επιβαρύνει τους υδάτινους πόρους».',
+          },
+          {
+            id: 'h-read-2-s2',
+            statementEn: 'Local communities are encouraging off-peak sustainable tourism.',
+            statementEl: 'Τοπικές κοινότητες προωθούν τον βιώσιμο τουρισμό εκτός υψηλής περιόδου.',
+            answer: 'true',
+            explanationEn: '«προωθούν πλέον τον βιώσιμο τουρισμό εκτός υψηλής περιόδου» matches directly.',
+            explanationEl: 'Αναφέρεται ακριβώς στην τελευταία πρόταση του κειμένου.',
+          },
+        ],
+      },
+      {
+        id: 'h-read-3',
+        themeId: 'theme-3',
+        titleEn: 'Exam Stress & Digital Balance',
+        titleEl: 'Άγχος εξετάσεων και ψηφιακή ισορροπία',
+        passageEl:
+          'Σύμφωνα με πρόσφατη έρευνα, οι μαθητές που οργανώνουν έγκαιρα την επανάληψή τους και περιορίζουν τη χρήση κινητού το βράδυ πετυχαίνουν καλύτερη ακαδημαϊκή επίδοση και αναφέρουν χαμηλότερο άγχος πριν τις εξετάσεις.',
+        statements: [
+          {
+            id: 'h-read-3-s1',
+            statementEn: 'Limiting phone use at night is linked to better academic performance.',
+            statementEl: 'Ο περιορισμός του κινητού το βράδυ συνδέεται με καλύτερη ακαδημαϊκή επίδοση.',
+            answer: 'true',
+            explanationEn: 'The survey links early revision and lower evening phone use with higher performance.',
+            explanationEl: 'Η έρευνα συνδέει τον περιορισμό του κινητού το βράδυ με καλύτερη επίδοση.',
+          },
+          {
+            id: 'h-read-3-s2',
+            statementEn: 'The survey was conducted exclusively in Athens.',
+            statementEl: 'Η έρευνα διεξήχθη αποκλειστικά στην Αθήνα.',
+            answer: 'not_mentioned',
+            explanationEn: 'The passage only mentions «πρόσφατη έρευνα» (a recent survey) with no location given.',
+            explanationEl: 'Το κείμενο δεν αναφέρει πού διεξήχθη η έρευνα.',
+          },
+        ],
+      },
+    ],
+    translationTasks: [
+      {
+        id: 'h-trans-1',
+        themeId: 'theme-4',
+        englishPrompt: 'Although the exams were demanding, we managed to succeed.',
+        expectedGreek: 'Αν και οι εξετάσεις ήταν απαιτητικές, μπορέσαμε να πετύχουμε.',
+        correctTokens: ['Αν και', 'οι εξετάσεις', 'ήταν', 'απαιτητικές,', 'μπορέσαμε', 'να πετύχουμε.'],
+        distractorTokens: ['είναι', 'μπορούμε', 'απαιτητικά,'],
+        grammarHintEn: 'Use concession «Αν και», plural feminine «απαιτητικές», and Aorist «μπορέσαμε».',
+        grammarHintEl: 'Χρησιμοποιούμε «Αν και», θηλυκό πληθυντικό «απαιτητικές» και Αόριστο «μπορέσαμε».',
+      },
+      {
+        id: 'h-trans-2',
+        themeId: 'theme-5',
+        englishPrompt: 'If we recycle more, we will reduce pollution.',
+        expectedGreek: 'Αν ανακυκλώνουμε περισσότερο, θα μειώσουμε τη ρύπανση.',
+        correctTokens: ['Αν', 'ανακυκλώνουμε', 'περισσότερο,', 'θα μειώσουμε', 'τη', 'ρύπανση.'],
+        distractorTokens: ['μειώσαμε', 'το', 'λιγότερο,'],
+        grammarHintEn: 'Type-1 conditional: «Αν» + Present («ανακυκλώνουμε»), main clause Future («θα μειώσουμε»).',
+        grammarHintEl: 'Υποθετικός λόγος: «Αν» + Ενεστώτας («ανακυκλώνουμε»), απόδοση με Μέλλοντα («θα μειώσουμε»).',
+      },
+      {
+        id: 'h-trans-3',
+        themeId: 'theme-1',
+        englishPrompt: 'Learning Greek strengthens our cultural identity.',
+        expectedGreek: 'Η εκμάθηση των Ελληνικών ενισχύει την πολιτισμική μας ταυτότητα.',
+        correctTokens: ['Η εκμάθηση', 'των Ελληνικών', 'ενισχύει', 'την', 'πολιτισμική μας', 'ταυτότητα.'],
+        distractorTokens: ['ενίσχυσε', 'το', 'πολιτισμικό μας'],
+        grammarHintEn: 'Present tense «ενισχύει» + feminine accusative «την πολιτισμική μας ταυτότητα».',
+        grammarHintEl: 'Ενεστώτας «ενισχύει» με αιτιατική θηλυκού «την πολιτισμική μας ταυτότητα».',
+      },
+    ],
+  },
+};

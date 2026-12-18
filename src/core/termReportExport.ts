@@ -2,7 +2,6 @@ import type {
   ClassroomAnalyticsBundle,
   StudentAnalyticsSummary,
 } from '../services/platformSupabase';
-import { showToast } from '../store/useToastStore';
 
 function escapeCsvField(value: string | number): string {
   const str = String(value ?? '');
@@ -89,16 +88,11 @@ export function openPrintableTermReport(params: {
   teacherDisplayName: string;
   activeTerm: number;
   analytics: ClassroomAnalyticsBundle;
-}): void {
-  if (typeof window === 'undefined') return;
+}): boolean {
+  if (typeof window === 'undefined') return false;
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
-    showToast({
-      message: 'Popups blocked',
-      subMessage: 'Please allow popups for this site to print the Term Progress Report.',
-      tone: 'danger',
-    });
-    return;
+    return false;
   }
 
   const { schoolName, schoolLogoUrl, className, teacherDisplayName, activeTerm, analytics } = params;
@@ -323,4 +317,5 @@ export function openPrintableTermReport(params: {
   printWindow.document.write(html);
   printWindow.document.close();
   printWindow.focus();
+  return true;
 }

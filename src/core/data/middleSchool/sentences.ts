@@ -1,0 +1,103 @@
+import type { MsSentenceItem } from './types';
+
+export const MS_SENTENCE_ITEMS: MsSentenceItem[] = [
+  // Part 1: ms-sentences-1 (6 everyday Year 3–6 Greek sentences)
+  {
+    id: 'ms-sent-1',
+    levelId: 'ms-sentences-1',
+    tokensEl: ['Εγώ', 'μένω', 'στο', 'Λονδίνο.'],
+    english: 'I live in London.',
+    grammarTipEn: 'στο = σε + το (in the / in). Cities like Λονδίνο are neuter.',
+    emoji: '🏙️',
+  },
+  {
+    id: 'ms-sent-2',
+    levelId: 'ms-sentences-1',
+    tokensEl: ['Πάω', 'στο', 'σχολείο', 'κάθε', 'μέρα.'],
+    english: 'I go to school every day.',
+    grammarTipEn: 'In Greek, Πάω already means "I go", so you do not need Εγώ.',
+    emoji: '🎒',
+  },
+  {
+    id: 'ms-sent-3',
+    levelId: 'ms-sentences-1',
+    tokensEl: ['Έχω', 'έναν', 'μικρό', 'αδερφό.'],
+    english: 'I have a little brother.',
+    grammarTipEn: 'Adjectives like μικρό come right before the noun in Greek.',
+    emoji: '👦',
+  },
+  {
+    id: 'ms-sent-4',
+    levelId: 'ms-sentences-1',
+    tokensEl: ['Η', 'μαμά', 'μαγειρεύει', 'σούπα.'],
+    english: 'Mum is cooking soup.',
+    grammarTipEn: 'Greek uses the same present tense for "cooks" and "is cooking".',
+    emoji: '🍲',
+  },
+  {
+    id: 'ms-sent-5',
+    levelId: 'ms-sentences-1',
+    tokensEl: ['Το', 'σπίτι', 'μας', 'έχει', 'κήπο.'],
+    english: 'Our house has a garden.',
+    grammarTipEn: 'Possessive words like μας (our) go AFTER the noun: Το σπίτι μας.',
+    emoji: '🏡',
+  },
+  {
+    id: 'ms-sent-6',
+    levelId: 'ms-sentences-1',
+    tokensEl: ['Μου', 'αρέσει', 'το', 'παγωτό.'],
+    english: 'I like ice cream.',
+    grammarTipEn: 'Μου αρέσει literally means "it is pleasing to me" + το παγωτό.',
+    emoji: '🍦',
+  },
+
+  // Part 2: ms-sentences-2 (6 everyday describing & actions sentences)
+  {
+    id: 'ms-sent-7',
+    levelId: 'ms-sentences-2',
+    tokensEl: ['Ο', 'σκύλος', 'τρέχει', 'στο', 'πάρκο.'],
+    english: 'The dog is running in the park.',
+    grammarTipEn: 'Subject (Ο σκύλος) + verb (τρέχει) + place (στο πάρκο).',
+    emoji: '🐕',
+  },
+  {
+    id: 'ms-sent-8',
+    levelId: 'ms-sentences-2',
+    tokensEl: ['Διαβάζω', 'ένα', 'ωραίο', 'βιβλίο.'],
+    english: 'I am reading a nice book.',
+    grammarTipEn: 'Neuter nouns take ένα (a) and neuter adjective endings in -ο.',
+    emoji: '📚',
+  },
+  {
+    id: 'ms-sent-9',
+    levelId: 'ms-sentences-2',
+    tokensEl: ['Σήμερα', 'ο', 'καιρός', 'είναι', 'ηλιόλουστος.'],
+    english: 'Today the weather is sunny.',
+    grammarTipEn: 'ηλιόλουστος agrees with the masculine noun ο καιρός (-ος).',
+    emoji: '☀️',
+  },
+  {
+    id: 'ms-sent-10',
+    levelId: 'ms-sentences-2',
+    tokensEl: ['Παίζουμε', 'ποδόσφαιρο', 'με', 'τους', 'φίλους.'],
+    english: 'We play football with our friends.',
+    grammarTipEn: 'Verbs ending in -ουμε mean "we ..." (Παίζουμε = we play).',
+    emoji: '⚽',
+  },
+  {
+    id: 'ms-sent-11',
+    levelId: 'ms-sentences-2',
+    tokensEl: ['Η', 'γάτα', 'κοιμάται', 'στον', 'καναπέ.'],
+    english: 'The cat is sleeping on the sofa.',
+    grammarTipEn: 'στον = σε + τον (on the) for masculine nouns like ο καναπές.',
+    emoji: '🐱',
+  },
+  {
+    id: 'ms-sent-12',
+    levelId: 'ms-sentences-2',
+    tokensEl: ['Τρώμε', 'φρέσκα', 'φρούτα', 'το', 'πρωί.'],
+    english: 'We eat fresh fruit in the morning.',
+    grammarTipEn: 'το πρωί means "in the morning" — no preposition needed!',
+    emoji: '🍓',
+  },
+];

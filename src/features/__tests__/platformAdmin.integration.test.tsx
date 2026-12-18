@@ -139,14 +139,18 @@ const mockDashboard: AdminDashboardData = {
 };
 
 vi.mock('../../services/platformAdmin', () => ({
-  fetchAdminDashboard: vi.fn(async () => ({ ok: true, data: mockDashboard })),
-  fetchAdminErrors: vi.fn(async () => ({ ok: true, openCount: 0, errors: [] })),
-  adminUpdateErrorStatus: vi.fn(async () => ({ ok: true })),
-  adminCreateSchool: vi.fn(async () => ({ ok: true })),
-  adminUpdateSchool: vi.fn(async () => ({ ok: true })),
-  adminAddSchoolEmail: vi.fn(async () => ({ ok: true })),
-  adminRemoveSchoolEmail: vi.fn(async () => ({ ok: true })),
-  adminReviewSchoolRequest: vi.fn(async () => ({ ok: true })),
+  fetchAdminDashboard: vi.fn<() => Promise<{ ok: boolean; data: typeof mockDashboard }>>(
+    async () => ({ ok: true, data: mockDashboard }),
+  ),
+  fetchAdminErrors: vi.fn<() => Promise<{ ok: boolean; openCount: number; errors: never[] }>>(
+    async () => ({ ok: true, openCount: 0, errors: [] }),
+  ),
+  adminUpdateErrorStatus: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: true })),
+  adminCreateSchool: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: true })),
+  adminUpdateSchool: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: true })),
+  adminAddSchoolEmail: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: true })),
+  adminRemoveSchoolEmail: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: true })),
+  adminReviewSchoolRequest: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: true })),
 }));
 
 describe('PlatformAdminScreen — School Account Admin & Parent Account Admin tabs', () => {

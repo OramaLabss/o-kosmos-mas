@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Flame, HelpCircle, Sparkles, Volume2 } from 'lucide-react';
 import { MythBadge, MythButton, MythCard } from '../../../components/ui/MythPrimitives';
 import { WORD_EMOJI_MAP } from '../../../core/islandQuests';
@@ -29,7 +29,10 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
   const [streak, setStreak] = useState(0);
   const [completedResult, setCompletedResult] = useState<MiniGameResult | null>(null);
 
-  const startTimeRef = useRef<number>(Date.now());
+  const startTimeRef = useRef<number>(0);
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+  }, []);
 
   const round = rounds[roundIndex];
   const isLastRound = roundIndex >= rounds.length - 1;

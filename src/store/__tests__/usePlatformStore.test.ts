@@ -1,4 +1,46 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../services/platformSupabase', () => ({
+  createCloudChildProfile: vi.fn<() => Promise<null>>(async () => null),
+  createCloudParentInvite: vi.fn<() => Promise<null>>(async () => null),
+  createCloudSchool: vi.fn<() => Promise<null>>(async () => null),
+  createCloudTeacherClassroom: vi.fn<() => Promise<null>>(async () => null),
+  deleteClassLevelRelease: vi.fn<() => Promise<void>>(async () => {}),
+  fetchSharedCatalog: vi.fn<() => Promise<null>>(async () => null),
+  hydrateCloudAccountState: vi.fn<() => Promise<null>>(async () => null),
+  isUuid: vi.fn<(val: unknown) => boolean>(() => false),
+  joinCloudSchoolByCode: vi.fn<() => Promise<null>>(async () => null),
+  linkCloudChildByClassCode: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: false })),
+  persistCloudLevelCompletion: vi.fn<() => Promise<void>>(async () => {}),
+  persistCloudMiniGameScore: vi.fn<() => Promise<void>>(async () => {}),
+  postCloudClassStory: vi.fn<() => Promise<void>>(async () => {}),
+  recordCloudLaurelAward: vi.fn<() => Promise<void>>(async () => {}),
+  signOutAccount: vi.fn<() => Promise<void>>(async () => {}),
+  unlinkCloudChildFromClass: vi.fn<() => Promise<void>>(async () => {}),
+  updateCloudFamilySettings: vi.fn<() => Promise<void>>(async () => {}),
+  updateCloudSchoolBranding: vi.fn<() => Promise<null>>(async () => null),
+  uploadSchoolLogoFile: vi.fn<() => Promise<null>>(async () => null),
+  upsertClassLevelRelease: vi.fn<() => Promise<void>>(async () => {}),
+}));
+
+vi.mock('../../services/platformAdmin', () => ({
+  resolveTeacherSchoolAccess: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: false })),
+  submitSchoolOnboardingRequest: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: false })),
+}));
+
+vi.mock('../../services/accountServices', () => ({
+  checkParentPin: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: false })),
+  createCloudWeeklyQuest: vi.fn<() => Promise<null>>(async () => null),
+  deleteCloudWeeklyQuest: vi.fn<() => Promise<boolean>>(async () => true),
+  fetchActiveWeeklyQuests: vi.fn<() => Promise<never[]>>(async () => []),
+  fetchParentPinStatus: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: false })),
+  saveParentPin: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: false })),
+}));
+
+vi.mock('../../services/mythAudio', () => ({
+  setAudioMuted: vi.fn<(muted: boolean) => void>(),
+}));
+
 import { CURRICULUM_LEVELS, resolveLevelState } from '../../core/levelRelease';
 import type { ChildProfile, Classroom } from '../../core/types';
 import { EMPTY_ACCOUNT_STATE, usePlatformStore } from '../usePlatformStore';

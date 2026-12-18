@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "vitest"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "eslint/max-lines": [
+      "error",
+      {
+        "max": 500,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "import/max-dependencies": [
+      "error",
+      {
+        "max": 15,
+        "ignoreTypeImports": true
+      }
+    ],
+    "import/no-cycle": "error",
+    "react/react-in-jsx-scope": "off"
+  },
+  "overrides": [
+    {
+      "files": ["*.config.*", "*.d.ts", "scripts/**"],
+      "rules": {
+        "eslint/max-lines": "off",
+        "import/max-dependencies": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["dist", "node_modules", "coverage", "public", "supabase"]
+}

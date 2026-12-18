@@ -44,7 +44,6 @@ export function PrintableInviteSheetModal({
   useEffect(() => {
     if (!open || !inviteUrl) return;
     let cancelled = false;
-    setQrError(null);
 
     void QRCode.toDataURL(inviteUrl, {
       width: 240,
@@ -55,7 +54,10 @@ export function PrintableInviteSheetModal({
       },
     })
       .then((url) => {
-        if (!cancelled) setQrDataUrl(url);
+        if (!cancelled) {
+          setQrError(null);
+          setQrDataUrl(url);
+        }
       })
       .catch(() => {
         if (!cancelled) {

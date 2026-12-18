@@ -82,9 +82,9 @@ describe('GREEK_ALPHABET_CURRICULUM', () => {
       for (const w of letter.targetWords) {
         const firstLetter = normalizeGreekUpper(w.wordEl)[0];
         expect(firstLetter).toBe(letter.upper);
-        if (w.audioId) {
-          expect(GREEK_AUDIO_CATALOG[w.audioId]).toBeDefined();
-        }
+      }
+      for (const w of letter.targetWords.filter((item) => item.audioId)) {
+        expect(GREEK_AUDIO_CATALOG[w.audioId!]).toBeDefined();
       }
 
       // Distractor words (>= 3, none start with target letter)
@@ -92,9 +92,9 @@ describe('GREEK_ALPHABET_CURRICULUM', () => {
       for (const w of letter.distractorWords) {
         const firstLetter = normalizeGreekUpper(w.wordEl)[0];
         expect(firstLetter).not.toBe(letter.upper);
-        if (w.audioId) {
-          expect(GREEK_AUDIO_CATALOG[w.audioId]).toBeDefined();
-        }
+      }
+      for (const w of letter.distractorWords.filter((item) => item.audioId)) {
+        expect(GREEK_AUDIO_CATALOG[w.audioId!]).toBeDefined();
       }
 
       // Spot-in-words (>= 3, each uppercase word contains the target letter)

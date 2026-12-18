@@ -33,7 +33,10 @@ export function AgoraMemoryGame({ words, levelId, onComplete }: AgoraMemoryGameP
   const [hadRecentMismatch, setHadRecentMismatch] = useState(false);
   const [completedResult, setCompletedResult] = useState<MiniGameResult | null>(null);
 
-  const startTimeRef = useRef<number>(Date.now());
+  const startTimeRef = useRef<number>(0);
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+  }, []);
   const timersRef = useRef<number[]>([]);
 
   const clearPendingTimers = () => {

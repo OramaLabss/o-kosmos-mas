@@ -86,23 +86,22 @@ interface DelayedSuspenseFallbackProps {
  * then smoothly fades in a calm Aegean crest/shimmer card if a slow network is still loading.
  */
 export function DelayedSuspenseFallback({ delayMs = 180 }: DelayedSuspenseFallbackProps) {
-  const [showIndicator, setShowIndicator] = useState(delayMs <= 0);
+  const [elapsed, setElapsed] = useState(false);
 
   useEffect(() => {
     ensureTransitionStylesInjected();
-    if (delayMs <= 0) {
-      setShowIndicator(true);
-      return;
-    }
+    if (delayMs <= 0) return;
 
     const timer = window.setTimeout(() => {
-      setShowIndicator(true);
+      setElapsed(true);
     }, delayMs);
 
     return () => {
       window.clearTimeout(timer);
     };
   }, [delayMs]);
+
+  const showIndicator = delayMs <= 0 || elapsed;
 
   if (!showIndicator) {
     return (

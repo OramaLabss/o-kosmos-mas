@@ -88,11 +88,9 @@ describe('GCSE Greek (Pearson Edexcel 1GK0) Curriculum', () => {
         for (const pKey of pronounKeys) {
           expect(table[pKey].trim().length).toBeGreaterThan(0);
         }
-        if (tense === 'future') {
-          for (const pKey of pronounKeys) {
-            expect(table[pKey].startsWith('θα ')).toBe(true);
-          }
-        }
+      }
+      for (const pKey of pronounKeys) {
+        expect(verb.conjugations.future[pKey].startsWith('θα ')).toBe(true);
       }
     }
   });

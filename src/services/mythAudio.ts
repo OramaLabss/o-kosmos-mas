@@ -1,5 +1,4 @@
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../core/greekAudioCatalog';
-import { usePlatformStore } from '../store/usePlatformStore';
 
 /**
  * Mythiko Chorio MP3 Audio Engine
@@ -11,6 +10,18 @@ import { usePlatformStore } from '../store/usePlatformStore';
 let sharedCtx: AudioContext | null = null;
 let currentAudio: HTMLAudioElement | null = null;
 let currentClipId: GreekAudioId | null = null;
+let audioMuted = false;
+
+export function setAudioMuted(muted: boolean): void {
+  audioMuted = muted;
+  if (muted && currentAudio && !currentAudio.paused) {
+    currentAudio.pause();
+  }
+}
+
+export function isAudioMuted(): boolean {
+  return audioMuted;
+}
 
 function getAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -26,7 +37,7 @@ function getAudioCtx(): AudioContext | null {
 }
 
 export function playTactileSfx(kind: 'pop' | 'splash' | 'owl' | 'sparkle' | 'lock' = 'pop'): void {
-  if (usePlatformStore.getState().soundMuted) return;
+  if (audioMuted) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
 
@@ -92,7 +103,7 @@ export function pauseGreekAudio(): void {
 }
 
 export function resumeGreekAudio(): boolean {
-  if (usePlatformStore.getState().soundMuted) return false;
+  if (audioMuted) return false;
   if (currentAudio && currentAudio.paused) {
     void currentAudio.play().catch(() => {});
     return true;
@@ -144,7 +155,7 @@ export function playGreekAudio(
     playTactileSfx(entry.sfx);
   }
 
-  if (usePlatformStore.getState().soundMuted) {
+  if (audioMuted) {
     return null;
   }
 

@@ -1,7 +1,27 @@
 import { supabase } from '../lib/supabase';
 import { isUuid } from './platformSupabase';
-import { useCookieConsentStore } from '../store/useCookieConsentStore';
-import { usePlatformStore } from '../store/usePlatformStore';
+
+export type AnalyticsConsentChoice = 'unset' | 'essential' | 'all';
+
+export interface AnalyticsContextProvider {
+  getConsentChoice: () => AnalyticsConsentChoice;
+  getAuthContext: () => { userId: string | null; accountRole: string | null };
+}
+
+const DEFAULT_ANALYTICS_CONTEXT: AnalyticsContextProvider = {
+  getConsentChoice: () => 'unset',
+  getAuthContext: () => ({ userId: null, accountRole: null }),
+};
+
+let analyticsContext: AnalyticsContextProvider = DEFAULT_ANALYTICS_CONTEXT;
+
+export function configureAnalyticsContext(provider: AnalyticsContextProvider): void {
+  analyticsContext = provider;
+}
+
+export function resetAnalyticsContextForTests(): void {
+  analyticsContext = DEFAULT_ANALYTICS_CONTEXT;
+}
 
 /**
  * Mythiko Chorio Privacy-First Event Tracker
@@ -129,8 +149,11 @@ function getLocalEventsForChildren(childIds: string[]): ChildLearningEventRecord
   return records;
 }
 
-export function isAdultAnalyticsPermitted(route: string): boolean {
-  if (useCookieConsentStore.getState().choice !== 'all') return false;
+export function isAdultAnalyticsPermitted(
+  route: string,
+  consentChoice: AnalyticsConsentChoice = analyticsContext.getConsentChoice(),
+): boolean {
+  if (consentChoice !== 'all') return false;
   if (route.startsWith('/kid')) return false;
   return true;
 }
@@ -147,13 +170,15 @@ export function trackAdultProductEvent(
 ): void {
   if (!isAdultAnalyticsPermitted(route) || !supabase) return;
 
-  const { authUser, accountRole } = usePlatformStore.getState();
-  const isAuthAdult = Boolean(authUser && isUuid(authUser.userId) && (accountRole === 'parent' || accountRole === 'teacher'));
+  const { userId, accountRole } = analyticsContext.getAuthContext();
+  const isAuthAdult = Boolean(
+    userId && isUuid(userId) && (accountRole === 'parent' || accountRole === 'teacher'),
+  );
 
   void supabase
     .from('app_analytics_events')
     .insert({
-      user_id: isAuthAdult ? authUser!.userId : null,
+      user_id: isAuthAdult ? userId : null,
       account_role: isAuthAdult ? accountRole : 'guest',
       event_name: eventName,
       route,
@@ -187,8 +212,8 @@ export function trackChildLearningEvent(params: {
   }
 
   if (!supabase) return;
-  const { authUser } = usePlatformStore.getState();
-  if (!authUser || !isUuid(params.childId)) return;
+  const { userId } = analyticsContext.getAuthContext();
+  if (!userId || !isUuid(params.childId)) return;
 
   void supabase
     .from('child_learning_events')
