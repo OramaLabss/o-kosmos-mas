@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase';
 import {
   ALLOWED_HATS,
   ALLOWED_PROPS,
@@ -55,11 +56,20 @@ export async function customizeRoomViaWorker(
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 8500);
 
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (supabase) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
+    }
+
     const response = await fetch('/api/customize-room', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({ transcript, currentState }),
       signal: controller.signal,
     });

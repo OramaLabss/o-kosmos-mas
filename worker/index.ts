@@ -5,15 +5,22 @@ import {
 import {
   applySecurityHeaders,
   checkRateLimit,
+  enforceRateLimit,
   getClientIp,
   isAllowedOrigin,
   scrubPiiValue,
+  verifySupabaseJwt,
+  type RateLimiterBinding,
 } from './security';
 
 export interface WorkerEnv {
   ASSETS: {
     fetch(request: Request): Promise<Response>;
   };
+  CUSTOMIZE_ROOM_LIMITER?: RateLimiterBinding;
+  ERROR_REPORT_LIMITER?: RateLimiterBinding;
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
   GEMINI_API_KEY?: string;
   RESEND_API_KEY?: string;
   ALERT_EMAIL?: string;
@@ -69,11 +76,12 @@ export async function handleReportErrorRequest(
 
   const clientIp = getClientIp(request);
   if (
-    !checkRateLimit(
+    !(await enforceRateLimit(
+      env.ERROR_REPORT_LIMITER,
       `report-error:${clientIp}`,
       ERROR_REPORT_RATE_LIMIT.maxRequests,
       ERROR_REPORT_RATE_LIMIT.windowMs,
-    )
+    ))
   ) {
     return jsonError({ ok: false, error: 'RATE_LIMITED' }, 429);
   }
@@ -189,13 +197,20 @@ export default {
       if (!isAllowedOrigin(request)) {
         return jsonError({ ok: false, fallback: true, code: 'FORBIDDEN_ORIGIN' }, 403);
       }
+      if (env.SUPABASE_URL?.trim()) {
+        const auth = await verifySupabaseJwt(request, env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
+        if (!auth.ok) {
+          return jsonError({ ok: false, fallback: true, code: auth.code }, 401);
+        }
+      }
       const clientIp = getClientIp(request);
       if (
-        !checkRateLimit(
+        !(await enforceRateLimit(
+          env.CUSTOMIZE_ROOM_LIMITER,
           `customize-room:${clientIp}`,
           CUSTOMIZE_RATE_LIMIT.maxRequests,
           CUSTOMIZE_RATE_LIMIT.windowMs,
-        )
+        ))
       ) {
         return jsonError({ ok: false, fallback: true, code: 'RATE_LIMITED' }, 429);
       }

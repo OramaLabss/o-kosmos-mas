@@ -1,14 +1,19 @@
 /**
  * Cloudflare Worker security helpers:
  * - Same-origin enforcement for browser API requests
- * - Sliding-window per-IP rate limiting + global alert email cap
+ * - Durable Cloudflare Rate Limiting binding with sliding-window local fallback
+ * - Optional Supabase JWT verification for authenticated API routes
  * - Recursive PII scrubbing for error telemetry context
- * - Security & Content-Security-Policy headers
+ * - Strict Security & Content-Security-Policy headers (no unsafe-inline scripts)
  */
 
 const SENSITIVE_KEY_RE =
   /email|password|passcode|token|secret|pin|phone|mobile|childname|parentname|displayname|fullname|studentname|authorization|cookie|jwt|apikey|api_key/i;
 const EMAIL_VALUE_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+
+export interface RateLimiterBinding {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
 
 const rateBuckets = new Map<string, number[]>();
 
@@ -39,6 +44,62 @@ export function checkRateLimit(
   existing.push(now);
   rateBuckets.set(bucketKey, existing);
   return true;
+}
+
+export async function enforceRateLimit(
+  binding: RateLimiterBinding | undefined,
+  bucketKey: string,
+  maxRequests: number,
+  windowMs: number,
+): Promise<boolean> {
+  if (binding) {
+    try {
+      const { success } = await binding.limit({ key: bucketKey });
+      return success;
+    } catch {
+      // Fall through to local sliding-window limiter if binding is unavailable
+    }
+  }
+  return checkRateLimit(bucketKey, maxRequests, windowMs);
+}
+
+export async function verifySupabaseJwt(
+  request: Request,
+  supabaseUrl: string,
+  supabaseAnonKey?: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true; userId: string } | { ok: false; code: 'MISSING_TOKEN' | 'INVALID_TOKEN' }> {
+  const authHeader = request.headers.get('authorization') ?? '';
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+  const token = match?.[1]?.trim();
+  if (!token) {
+    return { ok: false, code: 'MISSING_TOKEN' };
+  }
+
+  const baseUrl = supabaseUrl.replace(/\/+$/, '');
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
+  if (supabaseAnonKey?.trim()) {
+    headers.apikey = supabaseAnonKey.trim();
+  }
+
+  try {
+    const res = await fetchImpl(`${baseUrl}/auth/v1/user`, {
+      method: 'GET',
+      headers,
+    });
+    if (!res.ok) {
+      return { ok: false, code: 'INVALID_TOKEN' };
+    }
+    const user = (await res.json()) as { id?: unknown };
+    if (typeof user?.id !== 'string' || !user.id) {
+      return { ok: false, code: 'INVALID_TOKEN' };
+    }
+    return { ok: true, userId: user.id };
+  } catch {
+    return { ok: false, code: 'INVALID_TOKEN' };
+  }
 }
 
 export function isAllowedOrigin(request: Request): boolean {
@@ -81,7 +142,7 @@ export function scrubPiiValue(value: unknown, depth = 0): unknown {
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",

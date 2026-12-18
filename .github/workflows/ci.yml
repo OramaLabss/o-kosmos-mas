@@ -27,6 +27,9 @@ jobs:
       - name: Run pre-deploy quality gate
         run: npm run verify:predeploy
 
+      - name: Check high/critical npm advisories
+        run: npm audit --audit-level=high
+
   e2e:
     name: Tier 1 Playwright E2E (Mocked Supabase)
     runs-on: ubuntu-latest

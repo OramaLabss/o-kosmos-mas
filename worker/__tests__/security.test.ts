@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   applySecurityHeaders,
   checkRateLimit,
+  enforceRateLimit,
   isAllowedOrigin,
   resetWorkerRateLimitsForTests,
   scrubPiiValue,
+  verifySupabaseJwt,
 } from '../security';
 
 describe('worker/security', () => {
@@ -38,8 +40,49 @@ describe('worker/security', () => {
     expect(checkRateLimit('ip:1', 2, 60_000, 1000)).toBe(true);
     expect(checkRateLimit('ip:1', 2, 60_000, 2000)).toBe(true);
     expect(checkRateLimit('ip:1', 2, 60_000, 3000)).toBe(false);
-    // After window expires
     expect(checkRateLimit('ip:1', 2, 60_000, 62_000)).toBe(true);
+  });
+
+  it('uses Cloudflare RateLimiterBinding when present and falls back locally otherwise', async () => {
+    const limitMock = vi.fn<(opts: { key: string }) => Promise<{ success: boolean }>>(
+      async () => ({ success: false }),
+    );
+    const allowed = await enforceRateLimit({ limit: limitMock }, 'customize:1.2.3.4', 20, 60_000);
+    expect(limitMock).toHaveBeenCalledWith({ key: 'customize:1.2.3.4' });
+    expect(allowed).toBe(false);
+
+    const localAllowed = await enforceRateLimit(undefined, 'customize:local', 1, 60_000);
+    const localBlocked = await enforceRateLimit(undefined, 'customize:local', 1, 60_000);
+    expect(localAllowed).toBe(true);
+    expect(localBlocked).toBe(false);
+  });
+
+  it('verifies Supabase Bearer JWTs cleanly', async () => {
+    const missingReq = new Request('https://mythiko.dev/api/customize-room', { method: 'POST' });
+    expect(await verifySupabaseJwt(missingReq, 'https://proj.supabase.co')).toEqual({
+      ok: false,
+      code: 'MISSING_TOKEN',
+    });
+
+    const validReq = new Request('https://mythiko.dev/api/customize-room', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token' },
+    });
+    const fakeFetch = vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify({ id: 'user-abc' }), { status: 200 }),
+    );
+    expect(await verifySupabaseJwt(validReq, 'https://proj.supabase.co', 'anon-key', fakeFetch)).toEqual({
+      ok: true,
+      userId: 'user-abc',
+    });
+
+    const invalidFetch = vi.fn<typeof fetch>(async () => new Response('{}', { status: 401 }));
+    expect(
+      await verifySupabaseJwt(validReq, 'https://proj.supabase.co', 'anon-key', invalidFetch),
+    ).toEqual({
+      ok: false,
+      code: 'INVALID_TOKEN',
+    });
   });
 
   it('validates same-origin and localhost origins while rejecting cross-site origins', () => {
@@ -58,11 +101,14 @@ describe('worker/security', () => {
     expect(isAllowedOrigin(crossOrigin)).toBe(false);
   });
 
-  it('applies security headers and CSP on HTML documents', () => {
+  it('applies strict security headers and CSP without unsafe-inline scripts on HTML documents', () => {
     const htmlRes = applySecurityHeaders(new Response('<html></html>'), true);
+    const csp = htmlRes.headers.get('Content-Security-Policy') ?? '';
     expect(htmlRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(htmlRes.headers.get('X-Frame-Options')).toBe('DENY');
-    expect(htmlRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
+    expect(csp).toContain("frame-ancestors 'none'");
 
     const apiRes = applySecurityHeaders(new Response('{}'), false);
     expect(apiRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
