@@ -32,5 +32,5 @@
       }
     }
   ],
-  "ignorePatterns": ["dist", "node_modules", "coverage", "public", "supabase"]
+  "ignorePatterns": ["dist", "node_modules", "coverage", "public", "supabase", "playwright-report", "test-results"]
 }

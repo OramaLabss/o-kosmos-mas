@@ -118,6 +118,20 @@ function persistLocalEventsMap(map: Record<string, LocalChildLearningEvent[]>): 
   }
 }
 
+/**
+ * Purges locally cached child learning telemetry on sign-out so shared family
+ * or school tablets never retain a previous student's activity.
+ */
+export function clearLocalChildLearningEvents(): void {
+  localEventsMemory = {};
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(LOCAL_EVENTS_STORAGE_KEY);
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
+
 function recordLocalChildLearningEvent(event: LocalChildLearningEvent): void {
   const map = readLocalEventsMap();
   const existing = map[event.childId] ?? [];

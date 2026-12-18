@@ -1,0 +1,45 @@
+name: Tier 2 DB Migrations & RLS Verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/seed.sql'
+      - 'supabase/config.toml'
+      - 'scripts/db-rls-verify.sql'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/seed.sql'
+      - 'supabase/config.toml'
+      - 'scripts/db-rls-verify.sql'
+  workflow_dispatch:
+
+jobs:
+  verify-migrations-and-rls:
+    name: Local Supabase Docker Reset & RLS Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase Postgres stack
+        run: supabase start --exclude studio,inbucket,imgproxy,edge-runtime,logflare,vector,supavisor
+
+      - name: Reset database and apply all migrations + seed
+        run: supabase db reset
+
+      - name: Run RLS & RPC security verification
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db-rls-verify.sql
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop

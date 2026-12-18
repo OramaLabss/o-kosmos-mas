@@ -9,13 +9,19 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:verify-rls": "psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f scripts/db-rls-verify.sql",
     "lint:oxlint": "oxlint",
     "lint:layers": "node scripts/layer-check.mjs",
     "lint": "oxlint && node scripts/layer-check.mjs",
     "perf:budget": "node scripts/perf-budget.mjs",
     "perf:lighthouse": "node scripts/lighthouse-audit.mjs",
     "perf:check": "npm run build && npm run perf:budget",
-    "verify:predeploy": "npm test && npm run build && npm run perf:budget"
+    "verify:predeploy": "npm run lint && npm test && npm run build && npm run perf:budget"
   },
   "dependencies": {
     "@react-three/drei": "^9.121.4",
@@ -30,6 +36,7 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.0.9",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

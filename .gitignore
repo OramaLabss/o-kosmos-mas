@@ -10,7 +10,12 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!.env.e2e
 !.dev.vars.example
 
 # Editor / OS
 .DS_Store
+
+# Playwright E2E artifacts
+playwright-report
+test-results

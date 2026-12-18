@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Copy, Mail, MessageSquare, Printer, X } from 'lucide-react';
 import QRCode from 'qrcode';
+import { sanitizeSafeImageUrl } from '../../core/urlSafety';
 import { showToast } from '../../store/useToastStore';
 import { MythButton, MythModal } from './MythPrimitives';
 import { SchoolLogoAvatar } from './SchoolBrandBadge';
@@ -124,7 +125,8 @@ export function PrintableInviteSheetModal({
     const safeCode = escapeHtml(inviteCode);
     const safeUrl = escapeHtml(inviteUrl);
     const safeChildHint = childHintName ? escapeHtml(childHintName) : '';
-    const safeLogo = schoolLogoUrl ? escapeHtml(schoolLogoUrl) : '';
+    const validatedLogo = sanitizeSafeImageUrl(schoolLogoUrl);
+    const safeLogo = validatedLogo ? escapeHtml(validatedLogo) : '';
 
     const html = `<!doctype html>
 <html lang="en">

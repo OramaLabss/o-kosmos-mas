@@ -2,6 +2,13 @@ import {
   handleCustomizeRoomRequest,
   onRequestOptions,
 } from '../functions/api/customize-room';
+import {
+  applySecurityHeaders,
+  checkRateLimit,
+  getClientIp,
+  isAllowedOrigin,
+  scrubPiiValue,
+} from './security';
 
 export interface WorkerEnv {
   ASSETS: {
@@ -25,6 +32,9 @@ interface ErrorAlertPayload {
 
 const recentAlertEmails = new Map<string, number>();
 const ALERT_COOLDOWN_MS = 5 * 60 * 1000; // 5 min per unique error signature per isolate
+const MAX_ALERTS_PER_WINDOW = 10;
+const CUSTOMIZE_RATE_LIMIT = { maxRequests: 20, windowMs: 60_000 };
+const ERROR_REPORT_RATE_LIMIT = { maxRequests: 30, windowMs: 60_000 };
 
 function escapeHtml(val: string): string {
   return val
@@ -34,38 +44,59 @@ function escapeHtml(val: string): string {
     .replace(/"/g, '&quot;');
 }
 
-async function handleReportErrorRequest(
+function jsonError(body: Record<string, unknown>, status: number): Response {
+  return applySecurityHeaders(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    }),
+  );
+}
+
+export async function handleReportErrorRequest(
   request: Request,
   env: WorkerEnv,
 ): Promise<Response> {
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204 });
+    return applySecurityHeaders(new Response(null, { status: 204 }));
   }
   if (request.method !== 'POST') {
-    return new Response(JSON.stringify({ ok: false }), {
-      status: 405,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-    });
+    return jsonError({ ok: false, error: 'METHOD_NOT_ALLOWED' }, 405);
+  }
+  if (!isAllowedOrigin(request)) {
+    return jsonError({ ok: false, error: 'FORBIDDEN_ORIGIN' }, 403);
+  }
+
+  const clientIp = getClientIp(request);
+  if (
+    !checkRateLimit(
+      `report-error:${clientIp}`,
+      ERROR_REPORT_RATE_LIMIT.maxRequests,
+      ERROR_REPORT_RATE_LIMIT.windowMs,
+    )
+  ) {
+    return jsonError({ ok: false, error: 'RATE_LIMITED' }, 429);
   }
 
   let body: ErrorAlertPayload = {};
   try {
     body = (await request.json()) as ErrorAlertPayload;
   } catch {
-    return new Response(JSON.stringify({ ok: false, error: 'INVALID_JSON' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-    });
+    return jsonError({ ok: false, error: 'INVALID_JSON' }, 400);
   }
 
   const action = String(body.action ?? 'unknown_action').slice(0, 120);
-  const errorMessage = String(body.errorMessage ?? 'Unknown error').slice(0, 1500);
+  const errorMessage = String(scrubPiiValue(String(body.errorMessage ?? 'Unknown error'))).slice(
+    0,
+    1500,
+  );
   const errorCode = body.errorCode ? String(body.errorCode).slice(0, 80) : null;
   const severity = String(body.severity ?? 'error').slice(0, 20);
   const route = body.route ? String(body.route).slice(0, 200) : '/';
   const userRole = body.userRole ? String(body.userRole).slice(0, 40) : 'unknown';
   const userAgent = body.userAgent ? String(body.userAgent).slice(0, 240) : '';
-  const contextStr = JSON.stringify(body.context ?? {}).slice(0, 800);
+  const scrubbedContext = scrubPiiValue(body.context ?? {});
+  const contextStr = JSON.stringify(scrubbedContext).slice(0, 800);
 
   // Always emit structured error log to Cloudflare Workers Observability (Logs & Traces)
   console.error(
@@ -77,7 +108,7 @@ async function handleReportErrorRequest(
       errorMessage,
       route,
       userRole,
-      context: body.context ?? {},
+      context: scrubbedContext,
       userAgent,
       timestamp: new Date().toISOString(),
     }),
@@ -90,7 +121,15 @@ async function handleReportErrorRequest(
     const key = `${action}::${errorCode ?? ''}::${errorMessage.slice(0, 80)}`;
     const now = Date.now();
     const lastSent = recentAlertEmails.get(key);
-    if (!lastSent || now - lastSent >= ALERT_COOLDOWN_MS) {
+    const withinSignatureCooldown = lastSent && now - lastSent < ALERT_COOLDOWN_MS;
+    const withinGlobalCap = checkRateLimit(
+      'resend-alert-global',
+      MAX_ALERTS_PER_WINDOW,
+      ALERT_COOLDOWN_MS,
+      now,
+    );
+
+    if (!withinSignatureCooldown && withinGlobalCap) {
       recentAlertEmails.set(key, now);
       const html = `
         <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0B2545;max-width:560px;">
@@ -129,10 +168,7 @@ async function handleReportErrorRequest(
     }
   }
 
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
-  });
+  return jsonError({ ok: true }, 200);
 }
 
 export default {
@@ -145,20 +181,30 @@ export default {
 
     if (url.pathname === '/api/customize-room') {
       if (request.method === 'OPTIONS') {
-        return onRequestOptions();
+        return applySecurityHeaders(await onRequestOptions());
       }
       if (request.method !== 'POST') {
-        return new Response(
-          JSON.stringify({ ok: false, fallback: true, code: 'METHOD_NOT_ALLOWED' }),
-          {
-            status: 405,
-            headers: { 'Content-Type': 'application/json; charset=utf-8' },
-          },
-        );
+        return jsonError({ ok: false, fallback: true, code: 'METHOD_NOT_ALLOWED' }, 405);
       }
-      return handleCustomizeRoomRequest(request, env.GEMINI_API_KEY);
+      if (!isAllowedOrigin(request)) {
+        return jsonError({ ok: false, fallback: true, code: 'FORBIDDEN_ORIGIN' }, 403);
+      }
+      const clientIp = getClientIp(request);
+      if (
+        !checkRateLimit(
+          `customize-room:${clientIp}`,
+          CUSTOMIZE_RATE_LIMIT.maxRequests,
+          CUSTOMIZE_RATE_LIMIT.windowMs,
+        )
+      ) {
+        return jsonError({ ok: false, fallback: true, code: 'RATE_LIMITED' }, 429);
+      }
+      const res = await handleCustomizeRoomRequest(request, env.GEMINI_API_KEY);
+      return applySecurityHeaders(res);
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    const contentType = assetRes.headers.get('content-type') ?? '';
+    return applySecurityHeaders(assetRes, contentType.includes('text/html'));
   },
 };

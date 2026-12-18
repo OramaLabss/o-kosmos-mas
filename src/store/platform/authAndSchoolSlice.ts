@@ -1,5 +1,6 @@
 import { AESOP_FABLES, CURRICULUM_LEVELS } from '../../core/levelRelease';
 import { DEFAULT_VOCABULARY_WORDS } from '../../core/miniGamesEngine';
+import { clearLocalChildLearningEvents } from '../../services/analyticsTracker';
 import {
   resolveTeacherSchoolAccess,
   submitSchoolOnboardingRequest,
@@ -135,6 +136,7 @@ export const createAuthAndSchoolSlice: PlatformSliceCreator<AuthAndSchoolActions
   signOutAndReset: async () => {
     await signOutAccount();
     savePendingInvite(null);
+    clearLocalChildLearningEvents();
     set({
       ...EMPTY_ACCOUNT_STATE,
       authUser: null,

@@ -2,6 +2,7 @@ import type {
   ClassroomAnalyticsBundle,
   StudentAnalyticsSummary,
 } from '../services/platformSupabase';
+import { sanitizeSafeImageUrl } from './urlSafety';
 
 function escapeCsvField(value: string | number): string {
   const str = String(value ?? '');
@@ -99,7 +100,8 @@ export function openPrintableTermReport(params: {
   const safeSchool = escapeHtml(schoolName);
   const safeClass = escapeHtml(className);
   const safeTeacher = escapeHtml(teacherDisplayName);
-  const safeLogo = schoolLogoUrl ? escapeHtml(schoolLogoUrl) : '';
+  const validatedLogo = sanitizeSafeImageUrl(schoolLogoUrl);
+  const safeLogo = validatedLogo ? escapeHtml(validatedLogo) : '';
   const generatedDate = escapeHtml(
     new Intl.DateTimeFormat('en-GB', {
       day: 'numeric',
