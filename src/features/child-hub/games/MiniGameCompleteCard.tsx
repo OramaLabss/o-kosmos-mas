@@ -1,4 +1,4 @@
-import { Award, RefreshCw, Star } from 'lucide-react';
+import { ArrowLeft, Award, RefreshCw, Star } from 'lucide-react';
 import { MythBadge, MythButton, MythCard } from '../../../components/ui/MythPrimitives';
 import type { MiniGameResult } from '../../../core/types';
 import { usePlatformStore } from '../../../store/usePlatformStore';
@@ -9,6 +9,8 @@ interface MiniGameCompleteCardProps {
   result: MiniGameResult;
   statLabel: string;
   onPlayAgain: () => void;
+  onExit?: () => void;
+  exitLabel?: string;
 }
 
 export function MiniGameCompleteCard({
@@ -17,6 +19,8 @@ export function MiniGameCompleteCard({
   result,
   statLabel,
   onPlayAgain,
+  onExit,
+  exitLabel = 'Επιλογή Παιχνιδιού • Back to Games',
 }: MiniGameCompleteCardProps) {
   const children = usePlatformStore((s) => s.children);
   const activeChildId = usePlatformStore((s) => s.activeChildId);
@@ -104,7 +108,7 @@ export function MiniGameCompleteCard({
           </div>
         )}
 
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <MythButton
             variant="olive"
             size="kid"
@@ -114,6 +118,16 @@ export function MiniGameCompleteCard({
           >
             Παίξε Ξανά • Play Again
           </MythButton>
+          {onExit ? (
+            <MythButton
+              variant="white"
+              size="kid"
+              icon={<ArrowLeft className="h-5 w-5 stroke-[2.6]" />}
+              onClick={onExit}
+            >
+              {exitLabel}
+            </MythButton>
+          ) : null}
         </div>
       </div>
     </MythCard>

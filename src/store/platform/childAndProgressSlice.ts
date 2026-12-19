@@ -225,10 +225,19 @@ export const createChildAndProgressSlice: PlatformSliceCreator<ChildAndProgressA
           result.souvenir && !c.unlockedGifts.includes(result.souvenir.labelEn)
             ? [...c.unlockedGifts, result.souvenir.labelEn]
             : c.unlockedGifts;
+        const prevStats = c.miniGameStats ?? { gamesPlayed: 0, totalScore: 0, averageScore: 0 };
+        const gamesPlayed = prevStats.gamesPlayed + 1;
+        const totalScore = prevStats.totalScore + Math.max(0, Math.min(100, Math.round(result.score)));
+        const averageScore = Math.round(totalScore / gamesPlayed);
         return {
           ...c,
           starBalance: updatedBalance,
           unlockedGifts: nextGifts,
+          miniGameStats: {
+            gamesPlayed,
+            totalScore,
+            averageScore,
+          },
         };
       }),
     }));

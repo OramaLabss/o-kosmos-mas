@@ -18,7 +18,7 @@ export function VillageFloatingFeedback({
   }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+3.5rem)] z-40 flex flex-col items-center gap-1.5 px-3 sm:top-[calc(env(safe-area-inset-top)+4.75rem)]">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.65rem)] z-30 flex flex-col items-center gap-1.5 pr-14 pl-3 md:top-[calc(env(safe-area-inset-top)+4.75rem)] md:px-3">
       {tappedWordEntry ? (
         <div
           role="status"

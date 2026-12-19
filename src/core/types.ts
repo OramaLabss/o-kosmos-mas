@@ -28,6 +28,54 @@ export function inferSchoolTierFromAge(age?: number): SchoolTier {
   return 'gcse';
 }
 
+/**
+ * Resolves the appropriate school tier for a child profile:
+ * - If linked to a teacher classroom, respects the classroom's tier (inferred from active releases or class name).
+ * - Otherwise (parent/family setup), infers the tier from the child's age.
+ */
+export function resolveChildSchoolTier(
+  child: Pick<ChildProfile, 'age' | 'classroomId'> | null | undefined,
+  classroom: Pick<Classroom, 'id' | 'className' | 'releases'> | null | undefined,
+): SchoolTier {
+  if (!child) return 'lower_school';
+
+  if (child.classroomId && classroom && classroom.id === child.classroomId) {
+    const className = classroom.className.toLowerCase();
+    if (/\bgcse\b|\byear\s*(?:7|8|9|10|11)\b|\by(?:7|8|9|10|11)\b|\b1gk0\b/.test(className)) {
+      return 'gcse';
+    }
+    if (/\bmiddle\b|\byear\s*(?:3|4|5|6)\b|\by(?:3|4|5|6)\b|δ-στ|γ-στ/.test(className)) {
+      return 'middle_school';
+    }
+    if (/\blower\b|\breception\b|\byear\s*(?:1|2)\b|\by(?:1|2)\b|\br-y2\b/.test(className)) {
+      return 'lower_school';
+    }
+
+    const releaseKeys = Object.keys(classroom.releases ?? {});
+    const hasGcseRelease = releaseKeys.some(
+      (id) => id.startsWith('gcse-') && classroom.releases[id]?.status !== 'locked',
+    );
+    if (hasGcseRelease) return 'gcse';
+
+    const hasMiddleRelease = releaseKeys.some(
+      (id) => id.startsWith('ms-') && classroom.releases[id]?.status !== 'locked',
+    );
+    if (hasMiddleRelease) return 'middle_school';
+  }
+
+  return inferSchoolTierFromAge(child.age);
+}
+
+export function getChildHomePath(
+  child: Pick<ChildProfile, 'age' | 'classroomId'> | null | undefined,
+  classroom: Pick<Classroom, 'id' | 'className' | 'releases'> | null | undefined,
+): '/kid/home' | '/kid/middle-school' | '/kid/gcse' {
+  const tier = resolveChildSchoolTier(child, classroom);
+  if (tier === 'gcse') return '/kid/gcse';
+  if (tier === 'middle_school') return '/kid/middle-school';
+  return '/kid/home';
+}
+
 export type LevelAvailability =
   | 'completed'
   | 'current'
@@ -36,6 +84,12 @@ export type LevelAvailability =
   | 'sequence_locked';
 
 export type LaurelSkill = 'Perseverance' | 'Curiosity' | 'Kindness' | 'Teamwork';
+
+export interface ChildMiniGameStats {
+  gamesPlayed: number;
+  totalScore: number;
+  averageScore: number;
+}
 
 export interface ChildProfile {
   id: string;
@@ -50,6 +104,7 @@ export interface ChildProfile {
   completedLevelIds: string[];
   levelStars: Record<string, number>;
   unlockedGifts: string[];
+  miniGameStats?: ChildMiniGameStats;
 }
 
 export interface CurriculumLevel {

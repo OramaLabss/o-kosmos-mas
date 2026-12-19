@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LegalFooter } from '../../components/ui/LegalFooter';
 import { ParentGateModal } from '../../components/ui/MythPrimitives';
+import { getChildHomePath } from '../../core/types';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { AddChildProfileCard, ChildProfileCard } from './ChildProfileCard';
 import { FirstExplorerSetupCard } from './FirstExplorerSetupCard';
@@ -26,7 +27,8 @@ export function ProfileSwitchScreen() {
 
   const handleSelectChild = (childId: string) => {
     selectChild(childId);
-    navigate('/kid/home');
+    const chosen = children.find((c) => c.id === childId) ?? null;
+    navigate(getChildHomePath(chosen, classroom));
   };
 
   const handleGateSuccess = () => {
@@ -93,10 +95,7 @@ export function ProfileSwitchScreen() {
         </div>
       </main>
 
-      <ProfileSwitchFooter
-        showWordStrip={children.length > 0}
-        onParentCornerClick={() => setGateTarget('parent')}
-      />
+      <ProfileSwitchFooter onParentCornerClick={() => setGateTarget('parent')} />
 
       <ParentGateModal
         open={gateTarget !== null}

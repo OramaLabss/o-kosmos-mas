@@ -1,3 +1,4 @@
+import { Menu, X } from 'lucide-react';
 import type { GreekAudioEntry, GreekAudioId } from '../../core/greekAudioCatalog';
 import type { ChildProfile } from '../../core/types';
 import type {
@@ -6,8 +7,10 @@ import type {
   VillageZoneId,
 } from '../../core/villageScavengerHunt';
 import type { PlayfulVillageReaction } from '../../core/villageStarShop';
+import { playTactileSfx } from '../../services/mythAudio';
 import { ScavengerHuntPanel } from './ScavengerHuntPanel';
 import { VillageFloatingFeedback } from './VillageFloatingFeedback';
+import { VillageMobileBurgerMenu } from './VillageMobileBurgerMenu';
 import { VillageQuickJumpAndMobileBar } from './VillageQuickJumpAndMobileBar';
 import { VillageTopBar } from './VillageTopBar';
 
@@ -31,12 +34,9 @@ interface VillageHudOverlayProps {
   unlockedPropsCount: number;
   totalPropsCount: number;
   onNavigateHome: () => void;
-  onShowHud: () => void;
   onHideHud: () => void;
-  onToggleZones: () => void;
-  onCloseZones: () => void;
+  onToggleHud: () => void;
   onJumpToZone: (zoneId: VillageZoneId, targetPos: [number, number, number]) => void;
-  onToggleHunt: () => void;
   onExpandHunt: () => void;
   onMinimizeHunt: () => void;
   onStartNewHunt: () => void;
@@ -44,6 +44,7 @@ interface VillageHudOverlayProps {
   onReplayWord: (wordId: GreekAudioId) => void;
   onOpenTrophies: () => void;
   onOpenStarShop: () => void;
+  onOpenSettings: () => void;
 }
 
 export function VillageHudOverlay({
@@ -66,12 +67,9 @@ export function VillageHudOverlay({
   unlockedPropsCount,
   totalPropsCount,
   onNavigateHome,
-  onShowHud,
   onHideHud,
-  onToggleZones,
-  onCloseZones,
+  onToggleHud,
   onJumpToZone,
-  onToggleHunt,
   onExpandHunt,
   onMinimizeHunt,
   onStartNewHunt,
@@ -79,6 +77,7 @@ export function VillageHudOverlay({
   onReplayWord,
   onOpenTrophies,
   onOpenStarShop,
+  onOpenSettings,
 }: VillageHudOverlayProps) {
   return (
     <>
@@ -88,22 +87,66 @@ export function VillageHudOverlay({
         onReplayWord={onReplayWord}
       />
 
+      {/* Single Fixed-Position Show/Hide HUD Toggle Button — NEVER moves across states or viewports */}
+      <div className="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+0.75rem)] right-[max(env(safe-area-inset-right),0.75rem)] z-50">
+        <button
+          type="button"
+          onClick={() => {
+            playTactileSfx('pop');
+            onToggleHud();
+          }}
+          aria-expanded={!hudHidden}
+          aria-label={hudHidden ? 'Μενού • Show HUD' : 'Απόκρυψη μενού • Hide HUD'}
+          title={hudHidden ? 'Show HUD' : 'Hide HUD'}
+          data-testid="village-hud-toggle"
+          className="myth-tactile pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border-2 border-aegean-cobalt/45 bg-cycladic-white/95 text-aegean-navy shadow-[0_3px_0_#072F63] backdrop-blur-md"
+        >
+          {hudHidden ? (
+            <Menu className="h-5 w-5" strokeWidth={2.8} aria-hidden="true" />
+          ) : (
+            <X className="h-5 w-5" strokeWidth={2.8} aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      {/* Mobile Compact Menu Drawer (below the fixed toggle button) */}
+      <VillageMobileBurgerMenu
+        menuOpen={!hudHidden}
+        activeChild={activeChild}
+        activeZoneId={activeZoneId}
+        huntComplete={huntComplete}
+        huntIndex={huntIndex}
+        totalHuntItems={totalHuntItems}
+        currentTarget={currentTarget}
+        currentTargetEntry={currentTargetEntry}
+        currentTargetZone={currentTargetZone}
+        hintVisible={hintVisible}
+        unlockedTrophiesCount={unlockedTrophiesCount}
+        totalTrophiesCount={totalTrophiesCount}
+        unlockedPropsCount={unlockedPropsCount}
+        totalPropsCount={totalPropsCount}
+        onCloseMenu={onHideHud}
+        onNavigateHome={onNavigateHome}
+        onJumpToZone={onJumpToZone}
+        onStartNewHunt={onStartNewHunt}
+        onToggleHint={onToggleHint}
+        onOpenTrophies={onOpenTrophies}
+        onOpenStarShop={onOpenStarShop}
+        onOpenSettings={onOpenSettings}
+      />
+
+      {/* Desktop Compact Top Bar */}
       <VillageTopBar
         hudHidden={hudHidden}
         activeChild={activeChild}
-        zonesOpen={zonesOpen}
-        huntExpanded={huntExpanded}
         unlockedTrophiesCount={unlockedTrophiesCount}
         totalTrophiesCount={totalTrophiesCount}
         unlockedPropsCount={unlockedPropsCount}
         totalPropsCount={totalPropsCount}
         onNavigateHome={onNavigateHome}
-        onShowHud={onShowHud}
-        onHideHud={onHideHud}
-        onToggleZones={onToggleZones}
-        onToggleHunt={onToggleHunt}
         onOpenTrophies={onOpenTrophies}
         onOpenStarShop={onOpenStarShop}
+        onOpenSettings={onOpenSettings}
       />
 
       {!hudHidden && (
@@ -111,15 +154,7 @@ export function VillageHudOverlay({
           <VillageQuickJumpAndMobileBar
             zonesOpen={zonesOpen}
             activeZoneId={activeZoneId}
-            unlockedTrophiesCount={unlockedTrophiesCount}
-            totalTrophiesCount={totalTrophiesCount}
-            unlockedPropsCount={unlockedPropsCount}
-            totalPropsCount={totalPropsCount}
             onJumpToZone={onJumpToZone}
-            onCloseZones={onCloseZones}
-            onOpenTrophies={onOpenTrophies}
-            onOpenStarShop={onOpenStarShop}
-            onHideHud={onHideHud}
           />
 
           <ScavengerHuntPanel

@@ -38,7 +38,7 @@ export function ScavengerHuntPanel({
   return (
     <aside
       aria-label="Κυνήγι Θησαυρού • Greek Scavenger Hunt"
-      className="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+3.35rem)] right-2.5 z-30 flex flex-col items-end md:top-[calc(env(safe-area-inset-top)+5rem)] md:right-6"
+      className="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+5rem)] right-6 z-30 hidden flex-col items-end md:flex"
     >
       {!huntExpanded ? (
         <button

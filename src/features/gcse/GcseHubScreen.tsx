@@ -160,14 +160,14 @@ export function GcseHubScreen() {
                 if (levelId) {
                   navigateWithReset('/kid/gcse');
                 } else {
-                  navigateWithReset('/kid');
+                  navigateWithReset('/profiles');
                 }
               }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600/80 bg-slate-900/80 px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:border-amber-300/60 hover:text-amber-200"
-              aria-label={levelId ? 'Back to GCSE Hub' : 'Back to Kid Home'}
+              aria-label={levelId ? 'Back to GCSE Hub' : 'Switch Explorer Profile'}
             >
               <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">{levelId ? 'GCSE Hub' : 'Home'}</span>
+              <span className="hidden sm:inline">{levelId ? 'GCSE Hub' : 'Profiles'}</span>
             </button>
 
             <div className="flex items-center gap-2">
@@ -185,44 +185,7 @@ export function GcseHubScreen() {
             </div>
           </div>
 
-          {/* Section Switcher: Lower / Middle Y3–6 / GCSE */}
           <div className="flex items-center gap-2">
-            <nav
-              aria-label="Age Section Switcher"
-              className="inline-flex rounded-xl border border-slate-700 bg-slate-900/90 p-0.5 text-[11px] font-bold"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  playTactileSfx('pop');
-                  navigateWithReset('/kid');
-                }}
-                className="rounded-lg px-2.5 py-1 text-slate-300 transition hover:text-white"
-              >
-                Lower
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playTactileSfx('pop');
-                  navigateWithReset('/kid/middle');
-                }}
-                className="rounded-lg px-2.5 py-1 text-slate-300 transition hover:text-white"
-              >
-                Middle Y3–6
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playTactileSfx('pop');
-                  navigateWithReset('/kid/gcse');
-                }}
-                className="rounded-lg bg-amber-400 px-2.5 py-1 text-slate-950 shadow"
-              >
-                GCSE
-              </button>
-            </nav>
-
             <button
               type="button"
               onClick={() => toggleSoundMuted()}

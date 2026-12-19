@@ -16,7 +16,7 @@ import { CookieConsentBanner } from './components/ui/CookieConsentBanner';
 import { MythCrest, ParentGateModal } from './components/ui/MythPrimitives';
 import { MythToastContainer } from './components/ui/MythToast';
 import { ROUTE_LOADERS, scheduleIdlePrefetch } from './core/routePrefetch';
-import type { AccountRole } from './core/types';
+import { getChildHomePath, type AccountRole } from './core/types';
 import { AuthCallbackScreen } from './features/auth/AuthCallbackScreen';
 import { WelcomeAuthScreen } from './features/auth/WelcomeAuthScreen';
 import { supabase } from './lib/supabase';
@@ -188,6 +188,15 @@ function RequireRole({
   return <>{children}</>;
 }
 
+function KidDefaultRedirect() {
+  const children = usePlatformStore((s) => s.children);
+  const activeChildId = usePlatformStore((s) => s.activeChildId);
+  const classroom = usePlatformStore((s) => s.classroom);
+  const activeChild = children.find((c) => c.id === activeChildId) ?? children[0] ?? null;
+
+  return <Navigate to={getChildHomePath(activeChild, classroom)} replace />;
+}
+
 function DefaultRoleRedirect() {
   const authUser = usePlatformStore((s) => s.authUser);
   const accountRole = usePlatformStore((s) => s.accountRole);
@@ -268,7 +277,7 @@ function AnimatedRoutes() {
             path="/kid"
             element={
               <RequireRole role="parent" requireChild>
-                <Navigate to="/kid/home" replace />
+                <KidDefaultRedirect />
               </RequireRole>
             }
           />
@@ -282,6 +291,14 @@ function AnimatedRoutes() {
           />
           <Route
             path="/kid/map"
+            element={
+              <RequireRole role="parent" requireChild>
+                <OdysseyMapScreen />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kid/map/:levelId"
             element={
               <RequireRole role="parent" requireChild>
                 <OdysseyMapScreen />

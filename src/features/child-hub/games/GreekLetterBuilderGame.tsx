@@ -15,9 +15,17 @@ interface GreekLetterBuilderGameProps {
   words: readonly VocabularyWord[];
   levelId?: string;
   onComplete: (result: MiniGameResult) => void;
+  onExit?: () => void;
+  exitLabel?: string;
 }
 
-export function GreekLetterBuilderGame({ words, levelId, onComplete }: GreekLetterBuilderGameProps) {
+export function GreekLetterBuilderGame({
+  words,
+  levelId,
+  onComplete,
+  onExit,
+  exitLabel,
+}: GreekLetterBuilderGameProps) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000) + 1);
   const rounds = useMemo(() => buildLetterBuilderRounds(words, 5, seed), [words, seed]);
 
@@ -207,6 +215,8 @@ export function GreekLetterBuilderGame({ words, levelId, onComplete }: GreekLett
         result={completedResult}
         statLabel={`${firstTryCorrect}/${rounds.length} Words`}
         onPlayAgain={handlePlayAgain}
+        onExit={onExit}
+        exitLabel={exitLabel}
       />
     );
   }

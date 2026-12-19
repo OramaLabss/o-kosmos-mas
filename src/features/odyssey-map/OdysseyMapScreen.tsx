@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import type { CurriculumLevel } from '../../core/types';
 import { playGreekAudio, stopGreekAudio } from '../../services/mythAudio';
 import { usePlatformStore } from '../../store/usePlatformStore';
@@ -14,11 +14,12 @@ import {
 } from './archipelagoLayout';
 import { ArchipelagoBackdrop } from './ArchipelagoSvgMap';
 import { DesktopArchipelagoMap } from './DesktopArchipelagoMap';
-import { IslandQuestModal } from './IslandQuestModal';
+import { IslandQuestScreen } from './IslandQuestScreen';
 import { MobileIslandActionBar, MobileIslandClimb } from './MobileIslandClimb';
-import { AegeanSceneryWordsBar, OdysseyHeaderBar } from './OdysseyHeaderBar';
+import { OdysseyHeaderBar } from './OdysseyHeaderBar';
 
 export function OdysseyMapScreen() {
+  const { levelId } = useParams<{ levelId?: string }>();
   const navigate = useNavigate();
   const children = usePlatformStore((s) => s.children);
   const activeChildId = usePlatformStore((s) => s.activeChildId);
@@ -50,12 +51,38 @@ export function OdysseyMapScreen() {
     levelId: string;
     defaultId: string;
   } | null>(null);
-  const [challengeSession, setChallengeSession] = useState<{
-    level: CurriculumLevel;
-    key: number;
-  } | null>(null);
+
+  const handleToggleMute = () => {
+    if (!soundMuted) {
+      stopGreekAudio();
+    }
+    toggleSoundMuted();
+  };
 
   if (!activeChild) return null;
+
+  // Dedicated full-page focused quest view when `/kid/map/:levelId` is active
+  if (levelId) {
+    const activeLevelItem = resolvedLevels.find((r) => r.level.id === levelId);
+    const isLocked =
+      !activeLevelItem ||
+      activeLevelItem.state === 'teacher_locked' ||
+      activeLevelItem.state === 'sequence_locked';
+
+    if (!isLocked && activeLevelItem) {
+      return (
+        <IslandQuestScreen
+          challengeLevel={activeLevelItem.level}
+          activeChild={activeChild}
+          soundMuted={soundMuted}
+          onToggleSoundMuted={handleToggleMute}
+          onCompleteLevel={completeLevel}
+          onNavigate={(url) => navigate(url)}
+          onExit={() => navigate('/kid/map')}
+        />
+      );
+    }
+  }
 
   const selectedLevelId =
     manualSelection && manualSelection.defaultId === defaultSelectedId
@@ -77,7 +104,8 @@ export function OdysseyMapScreen() {
   );
 
   const openChallenge = (level: CurriculumLevel) => {
-    setChallengeSession((prev) => ({ level, key: (prev?.key ?? 0) + 1 }));
+    stopGreekAudio();
+    navigate(`/kid/map/${level.id}`);
   };
 
   const handleNodeTap = (item: ResolvedLevelItem) => {
@@ -104,13 +132,6 @@ export function OdysseyMapScreen() {
     setManualSelection({ levelId: item.level.id, defaultId: defaultSelectedId });
   };
 
-  const handleToggleMute = () => {
-    if (!soundMuted) {
-      stopGreekAudio();
-    }
-    toggleSoundMuted();
-  };
-
   const handleNavigateHome = () => {
     stopGreekAudio();
     navigate('/kid/home');
@@ -133,8 +154,6 @@ export function OdysseyMapScreen() {
       {/* Main Archipelago Content */}
       <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div className="mx-auto flex min-h-full w-full max-w-[1344px] flex-col justify-between gap-3 px-3 pb-4 pt-2 sm:gap-4 sm:px-4 md:pb-8 md:pt-4">
-          <AegeanSceneryWordsBar />
-
           <DesktopArchipelagoMap
             resolvedLevels={resolvedLevels}
             selectedItem={selectedItem}
@@ -167,17 +186,6 @@ export function OdysseyMapScreen() {
           onOpenChallenge={openChallenge}
         />
       ) : null}
-
-      {/* 4-Step Interactive Greek Island Quest Modal */}
-      <IslandQuestModal
-        challengeLevel={challengeSession?.level ?? null}
-        sessionKey={challengeSession?.key ?? 0}
-        activeChild={activeChild}
-        soundMuted={soundMuted}
-        onCompleteLevel={completeLevel}
-        onNavigate={(url) => navigate(url)}
-        onClose={() => setChallengeSession(null)}
-      />
     </div>
   );
 }

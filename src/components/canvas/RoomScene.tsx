@@ -12,7 +12,8 @@ import { PropCatalog } from './PropCatalog';
 import { VillageExpansionWorld } from './VillageExpansionWorld';
 import { VillageTrophyShelf } from './VillageTrophyShelf';
 import { CoreRoomInterior } from './room/CoreRoomInterior';
-import { DollhouseCameraRig } from './room/DollhouseCameraRig';
+import { DollhouseCameraRig, type MultiTouchGuardState } from './room/DollhouseCameraRig';
+import { MULTI_TOUCH_TAP_COOLDOWN_MS } from './room/dollhouseCameraMath';
 import { DynamicRoomLighting } from './room/RoomLightingAndDoors';
 
 export interface RoomSceneProps {
@@ -20,6 +21,7 @@ export interface RoomSceneProps {
   onWordTap?: (wordId: GreekAudioId) => void;
   unlockedPropIds?: string[];
   onPlayfulAction?: (actionId: PlayfulVillageActionId) => void;
+  onWorldInteract?: () => void;
 }
 
 export function RoomScene({
@@ -27,6 +29,7 @@ export function RoomScene({
   onWordTap,
   unlockedPropIds,
   onPlayfulAction,
+  onWorldInteract,
 }: RoomSceneProps) {
   const wallColor = useRoomStore((s) => s.currentState.wallColor);
   const floorColor = useRoomStore((s) => s.currentState.floorColor);
@@ -40,8 +43,18 @@ export function RoomScene({
 
   const [tapTarget, setTapTarget] = useState<[number, number, number] | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const multiTouchGuardRef = useRef<MultiTouchGuardState>({
+    active: false,
+    lastEndedAt: 0,
+  });
+
+  const isMultiTouchSuppressed = () =>
+    multiTouchGuardRef.current.active ||
+    Date.now() - multiTouchGuardRef.current.lastEndedAt < MULTI_TOUCH_TAP_COOLDOWN_MS;
 
   const handleWalkTo = (pt: [number, number, number]) => {
+    if (isMultiTouchSuppressed()) return;
+    onWorldInteract?.();
     const clamped = clampWalkTargetToWalkable([pt[0], 0, pt[2]], props);
     const surfaceY = getClimbableSurfaceHeight(clamped[0], clamped[2], props);
     moveCharacter(clamped);
@@ -53,8 +66,30 @@ export function RoomScene({
     handleWalkTo([e.point.x, 0, e.point.z]);
   };
 
+  const handleInteractableToggle = (key: Parameters<typeof toggleInteractable>[0]) => {
+    if (isMultiTouchSuppressed()) return;
+    onWorldInteract?.();
+    toggleInteractable(key);
+  };
+
+  const handleWordTapWrapped = (wordId: GreekAudioId) => {
+    if (isMultiTouchSuppressed()) return;
+    onWorldInteract?.();
+    onWordTap?.(wordId);
+  };
+
+  const handlePlayfulActionWrapped = (actionId: PlayfulVillageActionId) => {
+    if (isMultiTouchSuppressed()) return;
+    onWorldInteract?.();
+    onPlayfulAction?.(actionId);
+  };
+
   return (
-    <div ref={containerRef} className="h-full w-full">
+    <div
+      ref={containerRef}
+      onPointerDown={() => onWorldInteract?.()}
+      className="h-full w-full touch-none select-none"
+    >
       <Canvas
         shadows
         camera={{ position: [14.2, 14.5, 14.2], fov: 35 }}
@@ -62,7 +97,11 @@ export function RoomScene({
       >
         <color attach="background" args={[interactables.blindsOpen ? '#fef9c3' : '#e0e7ff']} />
 
-        <DollhouseCameraRig containerRef={containerRef} />
+        <DollhouseCameraRig
+          containerRef={containerRef}
+          multiTouchGuardRef={multiTouchGuardRef}
+          onCameraInteract={onWorldInteract}
+        />
         <DynamicRoomLighting blindsOpen={interactables.blindsOpen} />
 
         <CoreRoomInterior
@@ -78,20 +117,20 @@ export function RoomScene({
           isOnPlayCorner={isOnPlayCorner}
           tapTarget={tapTarget}
           onFloorClick={handleFloorClick}
-          onToggleBlinds={() => toggleInteractable('blindsOpen')}
-          onToggleOven={() => toggleInteractable('ovenOn')}
-          onToggleSink={() => toggleInteractable('sinkRunning')}
-          onToggleFridge={() => toggleInteractable('fridgeDispensing')}
-          onToggleTv={() => toggleInteractable('tvOn')}
-          onToggleTreeLights={() => toggleInteractable('treeLightsOn')}
+          onToggleBlinds={() => handleInteractableToggle('blindsOpen')}
+          onToggleOven={() => handleInteractableToggle('ovenOn')}
+          onToggleSink={() => handleInteractableToggle('sinkRunning')}
+          onToggleFridge={() => handleInteractableToggle('fridgeDispensing')}
+          onToggleTv={() => handleInteractableToggle('tvOn')}
+          onToggleTreeLights={() => handleInteractableToggle('treeLightsOn')}
         />
 
         {/* === EXPANDED 36x33 AEGEAN VILLAGE ESTATE (EAST WING, NORTH GARDEN, SOUTH BEACH) === */}
         <VillageExpansionWorld
           onWalkTo={handleWalkTo}
-          onWordTap={onWordTap}
+          onWordTap={handleWordTapWrapped}
           unlockedPropIds={unlockedPropIds}
-          onPlayfulAction={onPlayfulAction}
+          onPlayfulAction={handlePlayfulActionWrapped}
         />
 
         {/* === CYCLADIC MARBLE TROPHY SHELF ALCOVE === */}

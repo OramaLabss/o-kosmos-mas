@@ -6,15 +6,24 @@ import { buildListenMatchRounds, calculateMiniGameStars } from '../../../core/mi
 import type { MiniGameResult, VocabularyWord } from '../../../core/types';
 import { playGreekAudio } from '../../../services/mythAudio';
 import { showToast } from '../../../store/useToastStore';
+import { AudioPlayCircleButton } from './AudioPlayCircleButton';
 import { MiniGameCompleteCard } from './MiniGameCompleteCard';
 
 interface ListenAndMatchGameProps {
   words: readonly VocabularyWord[];
   levelId?: string;
   onComplete: (result: MiniGameResult) => void;
+  onExit?: () => void;
+  exitLabel?: string;
 }
 
-export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatchGameProps) {
+export function ListenAndMatchGame({
+  words,
+  levelId,
+  onComplete,
+  onExit,
+  exitLabel,
+}: ListenAndMatchGameProps) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000) + 1);
   const rounds = useMemo(() => buildListenMatchRounds(words, 5, seed), [words, seed]);
 
@@ -142,6 +151,8 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
         result={completedResult}
         statLabel={`${firstTryCorrect}/${rounds.length} First Try`}
         onPlayAgain={handlePlayAgain}
+        onExit={onExit}
+        exitLabel={exitLabel}
       />
     );
   }
@@ -195,26 +206,22 @@ export function ListenAndMatchGame({ words, levelId, onComplete }: ListenAndMatc
       </div>
 
       {/* Fold-Aware 2-Pane Game Stage: Left = Prompt & Speaker, Right = 3 Illustrated Cards */}
-      <div className="myth-game-split mt-3">
-        {/* Main Prompt + Big Cobalt Listen Button */}
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist p-3.5 sm:p-4">
-          <div>
-            <h2 className="text-[18px] font-black leading-tight text-aegean-navy sm:text-[22px]">
+      <div className="myth-game-split mt-2.5 sm:mt-3">
+        {/* Main Prompt + Centered Yellow Circular Play Button */}
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist p-4 text-center sm:p-5">
+          <div className="hidden sm:block">
+            <h2 className="text-[18px] font-black leading-tight text-aegean-navy sm:text-[21px]">
               Ακούω &amp; Βρίσκω • Listen &amp; Match
             </h2>
-            <p className="mt-1 text-[13px] font-bold leading-snug text-aegean-navy-muted sm:text-[14px]">
-              Tap the blue button, listen to the Greek word, and pick the matching picture!
+            <p className="mt-1 text-[13px] font-bold leading-snug text-aegean-navy-muted">
+              Tap play to hear the Greek word, then pick the matching picture!
             </p>
           </div>
-          <MythButton
-            variant="cobalt"
-            size="kid"
+          <AudioPlayCircleButton
             audioId={round.target.id}
-            icon={<Volume2 className="h-5 w-5 stroke-[2.6] sm:h-6 sm:w-6" />}
-            className="min-h-[48px] w-full shrink-0 sm:min-h-[54px]"
-          >
-            Άκουσε τη λέξη • Listen
-          </MythButton>
+            label="Άκουσε τη λέξη • Listen"
+            ariaLabel="Play Greek word"
+          />
         </div>
 
         {/* 3 Clickable Illustrated Choice Cards */}

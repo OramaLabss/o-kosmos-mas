@@ -1,4 +1,4 @@
-import { BilingualLabel, GreekWordChip, MythButton } from '../../components/ui/MythPrimitives';
+import { BilingualLabel, MythButton } from '../../components/ui/MythPrimitives';
 import type { IslandQuestDef } from '../../core/islandQuests';
 import type { ChildProfile, CurriculumLevel } from '../../core/types';
 import type { ResolvedLevelItem } from './archipelagoLayout';
@@ -88,17 +88,6 @@ export function MobileIslandActionBar({
   return (
     <div className="relative z-30 shrink-0 border-t-2 border-aegean-border bg-cycladic-white/95 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xs md:hidden">
       <div className="mx-auto flex max-w-md flex-col gap-1.5">
-        {selectedQuest ? (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {selectedQuest.wordIds.slice(0, 6).map((wordId) => (
-              <GreekWordChip
-                key={wordId}
-                audioId={wordId}
-                className="shrink-0 !px-2 !py-0.5 !text-[11.5px]"
-              />
-            ))}
-          </div>
-        ) : null}
         <div className="flex items-center justify-between gap-2.5">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">

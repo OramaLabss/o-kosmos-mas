@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RoomScene } from '../../components/canvas/RoomScene';
 import { KidControls } from '../../components/ui/KidControls';
@@ -7,14 +7,46 @@ import { useScavengerHunt } from './useScavengerHunt';
 import { useVillagePersistence } from './useVillagePersistence';
 import { useVillageRewards } from './useVillageRewards';
 import { VillageHudOverlay } from './VillageHudOverlay';
+import { VillageSettingsModal } from './VillageSettingsModal';
 import { VillageStarShopModal } from './VillageStarShopModal';
 import { VillageTrophiesModal } from './VillageTrophiesModal';
+
+const HUD_INITIAL_AUTOHIDE_MS = 4000;
 
 export function OpenWorldVillageScreen() {
   const navigate = useNavigate();
   const [trophiesOpen, setTrophiesOpen] = useState(false);
   const [starShopOpen, setStarShopOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Start visible briefly on open, then auto-hide after a few seconds so the 3D village is unobstructed
   const [hudHidden, setHudHidden] = useState(false);
+  const autoHideTimerRef = useRef<number | null>(null);
+
+  const cancelAutoHide = useCallback(() => {
+    if (autoHideTimerRef.current !== null) {
+      window.clearTimeout(autoHideTimerRef.current);
+      autoHideTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    autoHideTimerRef.current = window.setTimeout(() => {
+      autoHideTimerRef.current = null;
+      setHudHidden(true);
+    }, HUD_INITIAL_AUTOHIDE_MS);
+
+    return () => {
+      cancelAutoHide();
+    };
+  }, [cancelAutoHide]);
+
+  // Pause auto-hide if the user opens any modal
+  useEffect(() => {
+    if (settingsOpen || trophiesOpen || starShopOpen) {
+      cancelAutoHide();
+    }
+  }, [settingsOpen, trophiesOpen, starShopOpen, cancelAutoHide]);
 
   const childrenList = usePlatformStore((s) => s.children);
   const activeChildId = usePlatformStore((s) => s.activeChildId);
@@ -43,26 +75,29 @@ export function OpenWorldVillageScreen() {
     navigate('/kid/home');
   }, [navigate]);
 
-  const handleToggleZones = useCallback(() => {
-    rewards.setZonesOpen((open) => {
-      const next = !open;
-      if (next && typeof window !== 'undefined' && window.innerWidth < 768) {
-        hunt.setHuntExpanded(false);
-      }
-      return next;
-    });
-  }, [hunt, rewards]);
+  // Auto-hide HUD whenever the player taps/interacts with the 3D world on compact screens
+  const handleWorldInteract = useCallback(() => {
+    cancelAutoHide();
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setHudHidden(true);
+    }
+  }, [cancelAutoHide]);
 
-  const handleToggleHunt = useCallback(() => {
-    hunt.setHuntActive(true);
-    hunt.setHuntExpanded((open) => {
-      const next = !open;
-      if (next && typeof window !== 'undefined' && window.innerWidth < 768) {
-        rewards.setZonesOpen(false);
-      }
-      return next;
-    });
-  }, [hunt, rewards]);
+  const handleToggleHud = useCallback(() => {
+    cancelAutoHide();
+    setHudHidden((prev) => !prev);
+  }, [cancelAutoHide]);
+
+  const handleHideHud = useCallback(() => {
+    cancelAutoHide();
+    setHudHidden(true);
+  }, [cancelAutoHide]);
+
+  const handleOpenSettings = useCallback(() => {
+    cancelAutoHide();
+    setHudHidden(true);
+    setSettingsOpen(true);
+  }, [cancelAutoHide]);
 
   const handleExpandHunt = useCallback(() => {
     hunt.setHuntExpanded(true);
@@ -84,6 +119,7 @@ export function OpenWorldVillageScreen() {
         onWordTap={hunt.handleVillageWordTap}
         unlockedPropIds={rewards.unlockedPropIds}
         onPlayfulAction={hunt.handlePlayfulAction}
+        onWorldInteract={handleWorldInteract}
       />
       <KidControls
         playCornerCelebrationCount={playCornerCelebrationCount}
@@ -110,20 +146,26 @@ export function OpenWorldVillageScreen() {
         unlockedPropsCount={rewards.unlockedPropIds.length}
         totalPropsCount={rewards.totalPropsCount}
         onNavigateHome={handleNavigateHome}
-        onShowHud={() => setHudHidden(false)}
-        onHideHud={() => setHudHidden(true)}
-        onToggleZones={handleToggleZones}
-        onCloseZones={() => rewards.setZonesOpen(false)}
+        onHideHud={handleHideHud}
+        onToggleHud={handleToggleHud}
         onJumpToZone={rewards.handleJumpToZone}
-        onToggleHunt={handleToggleHunt}
         onExpandHunt={handleExpandHunt}
         onMinimizeHunt={handleMinimizeHunt}
         onStartNewHunt={hunt.handleStartNewHunt}
         onToggleHint={handleToggleHint}
         onReplayWord={hunt.handleReplayWord}
-        onOpenTrophies={() => setTrophiesOpen(true)}
-        onOpenStarShop={() => setStarShopOpen(true)}
+        onOpenTrophies={() => {
+          cancelAutoHide();
+          setTrophiesOpen(true);
+        }}
+        onOpenStarShop={() => {
+          cancelAutoHide();
+          setStarShopOpen(true);
+        }}
+        onOpenSettings={handleOpenSettings}
       />
+
+      <VillageSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <VillageTrophiesModal
         open={trophiesOpen}

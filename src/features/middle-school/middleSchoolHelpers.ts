@@ -45,7 +45,7 @@ export const GAME_GROUPS: GameGroupMeta[] = [
     kind: 'articles',
     titleEl: 'Άρθρα ο / η / το',
     titleEn: 'Articles & Gender',
-    subtitleEn: 'Match masculine, feminine & neuter Greek nouns',
+    subtitleEn: 'Match masculine, feminine & neutral Greek nouns',
     accentBg: 'bg-sky-50',
     accentBorder: 'border-sky-300',
     accentText: 'text-sky-800',
@@ -88,7 +88,7 @@ export const ARTICLE_OPTIONS: ArticleOption[] = [
   },
   {
     article: 'το',
-    labelEn: 'Neuter',
+    labelEn: 'Neutral',
     endingsHint: '-ο / -ι / -μα',
     colorClass: 'border-emerald-400 bg-emerald-50 text-emerald-900 hover:bg-emerald-100',
   },

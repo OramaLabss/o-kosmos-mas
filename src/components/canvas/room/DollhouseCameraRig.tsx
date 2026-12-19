@@ -1,55 +1,56 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, type MutableRefObject, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useRoomStore } from '../../../store/useRoomStore';
+import {
+  MAX_AZIMUTH,
+  MAX_ELEVATION,
+  MAX_RADIUS,
+  MIN_AZIMUTH,
+  MIN_ELEVATION,
+  MIN_RADIUS,
+  applyTwoFingerGestureDelta,
+  computeTwoFingerSnapshot,
+  createDefaultSphericalState,
+  type TwoFingerTouchSnapshot,
+} from './dollhouseCameraMath';
 
-const DEFAULT_AZIMUTH = Math.PI / 4; // 45° diagonal isometric
-const MIN_AZIMUTH = 0.12; // ~7° (safe front-facing cutaway limit — never behind z=-8 wall)
-const MAX_AZIMUTH = 1.45; // ~83° (safe kitchen-facing cutaway limit — never behind x=-9 wall)
-
-const DEFAULT_ELEVATION = 0.6; // ~34.4° dollhouse tilt
-const MIN_ELEVATION = 0.28; // ~16° low-angle dollhouse peek
-const MAX_ELEVATION = 1.28; // ~73° top-down bird's-eye floorplan view
-
-const DEFAULT_RADIUS = 26.5;
-const MIN_RADIUS = 14.5;
-const MAX_RADIUS = 44;
+export interface MultiTouchGuardState {
+  active: boolean;
+  lastEndedAt: number;
+}
 
 /**
  * Clamped Dollhouse Camera Rig:
+ * - Touch: 2-finger drag/twist rotates azimuth & tilts elevation; 2-finger pinch zooms ±30%
  * - Left/Right scroll (`deltaX` or Left/Right arrows) rotates azimuth within the safe front-cutaway quadrant
  * - Up/Down scroll (`deltaY` or Up/Down arrows) tilts elevation between low dollhouse & bird's-eye top-down
- * - Pinch-to-zoom (`ctrlKey` wheel or +/-) zooms smoothly within safe distance bounds
+ * - Pinch-to-zoom (`ctrlKey` wheel or +/-) zooms smoothly within ±30% of default distance
  * - Continues softly tracking the character across rooms without ever clipping behind walls
  */
 export function DollhouseCameraRig({
   containerRef,
+  multiTouchGuardRef,
+  onCameraInteract,
 }: {
   containerRef: RefObject<HTMLDivElement | null>;
+  multiTouchGuardRef?: MutableRefObject<MultiTouchGuardState>;
+  onCameraInteract?: () => void;
 }) {
   const { camera } = useThree();
   const charPos = useRoomStore((s) => s.currentState.character.position);
   const cameraResetCount = useRoomStore((s) => s.cameraResetCount);
 
   const lookTarget = useRef(new THREE.Vector3(0, 0.7, 0));
-  const targetSpherical = useRef({
-    azimuth: DEFAULT_AZIMUTH,
-    elevation: DEFAULT_ELEVATION,
-    radius: DEFAULT_RADIUS,
-  });
-  const currentSpherical = useRef({
-    azimuth: DEFAULT_AZIMUTH,
-    elevation: DEFAULT_ELEVATION,
-    radius: DEFAULT_RADIUS,
-  });
+  const targetSpherical = useRef(createDefaultSphericalState());
+  const currentSpherical = useRef(createDefaultSphericalState());
+  const prevTwoFingerRef = useRef<TwoFingerTouchSnapshot | null>(null);
+  const onCameraInteractRef = useRef(onCameraInteract);
+  onCameraInteractRef.current = onCameraInteract;
 
   useEffect(() => {
     if (cameraResetCount === 0) return;
-    targetSpherical.current = {
-      azimuth: DEFAULT_AZIMUTH,
-      elevation: DEFAULT_ELEVATION,
-      radius: DEFAULT_RADIUS,
-    };
+    targetSpherical.current = createDefaultSphericalState();
   }, [cameraResetCount]);
 
   useEffect(() => {
@@ -58,9 +59,10 @@ export function DollhouseCameraRig({
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
+      onCameraInteractRef.current?.();
 
       if (e.ctrlKey || e.metaKey) {
-        // Trackpad pinch-to-zoom
+        // Trackpad pinch-to-zoom (±30% around default radius)
         targetSpherical.current.radius = THREE.MathUtils.clamp(
           targetSpherical.current.radius + e.deltaY * 0.045,
           MIN_RADIUS,
@@ -83,6 +85,56 @@ export function DollhouseCameraRig({
         MIN_ELEVATION,
         MAX_ELEVATION,
       );
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        prevTwoFingerRef.current = computeTwoFingerSnapshot(
+          t0.clientX,
+          t0.clientY,
+          t1.clientX,
+          t1.clientY,
+        );
+        if (multiTouchGuardRef) {
+          multiTouchGuardRef.current.active = true;
+        }
+        onCameraInteractRef.current?.();
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      e.preventDefault();
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const next = computeTwoFingerSnapshot(
+        t0.clientX,
+        t0.clientY,
+        t1.clientX,
+        t1.clientY,
+      );
+
+      if (prevTwoFingerRef.current) {
+        targetSpherical.current = applyTwoFingerGestureDelta(
+          targetSpherical.current,
+          prevTwoFingerRef.current,
+          next,
+        );
+      }
+      prevTwoFingerRef.current = next;
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2 && prevTwoFingerRef.current !== null) {
+        prevTwoFingerRef.current = null;
+        if (multiTouchGuardRef) {
+          multiTouchGuardRef.current.active = false;
+          multiTouchGuardRef.current.lastEndedAt = Date.now();
+        }
+      }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -134,12 +186,20 @@ export function DollhouseCameraRig({
     };
 
     el.addEventListener('wheel', handleWheel, { passive: false });
+    el.addEventListener('touchstart', handleTouchStart, { passive: false });
+    el.addEventListener('touchmove', handleTouchMove, { passive: false });
+    el.addEventListener('touchend', handleTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', handleTouchEnd, { passive: true });
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       el.removeEventListener('wheel', handleWheel);
+      el.removeEventListener('touchstart', handleTouchStart);
+      el.removeEventListener('touchmove', handleTouchMove);
+      el.removeEventListener('touchend', handleTouchEnd);
+      el.removeEventListener('touchcancel', handleTouchEnd);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [containerRef]);
+  }, [containerRef, multiTouchGuardRef]);
 
   useFrame((_state, delta) => {
     const dt = Math.min(delta, 0.05);

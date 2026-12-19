@@ -16,11 +16,19 @@ interface AgoraMemoryGameProps {
   words: readonly VocabularyWord[];
   levelId?: string;
   onComplete: (result: MiniGameResult) => void;
+  onExit?: () => void;
+  exitLabel?: string;
 }
 
 const TOTAL_PAIRS = 6;
 
-export function AgoraMemoryGame({ words, levelId, onComplete }: AgoraMemoryGameProps) {
+export function AgoraMemoryGame({
+  words,
+  levelId,
+  onComplete,
+  onExit,
+  exitLabel,
+}: AgoraMemoryGameProps) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000) + 1);
   const deck = useMemo(() => buildAgoraMemoryDeck(words, TOTAL_PAIRS, seed), [words, seed]);
 
@@ -151,6 +159,8 @@ export function AgoraMemoryGame({ words, levelId, onComplete }: AgoraMemoryGameP
         result={completedResult}
         statLabel={`${moves} Moves`}
         onPlayAgain={handlePlayAgain}
+        onExit={onExit}
+        exitLabel={exitLabel}
       />
     );
   }
@@ -159,7 +169,7 @@ export function AgoraMemoryGame({ words, levelId, onComplete }: AgoraMemoryGameP
     <MythCard className="p-3 sm:p-5">
       {/* Top Stats Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="hidden sm:block">
           <h2 className="text-[18px] font-black leading-tight text-aegean-navy sm:text-[22px]">
             Μνήμη της Αγοράς • Agora Memory Pairs
           </h2>

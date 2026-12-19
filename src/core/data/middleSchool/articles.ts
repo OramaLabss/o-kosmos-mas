@@ -30,7 +30,7 @@ export const MS_ARTICLES_ITEMS: MsArticleItem[] = [
     wordEn: 'the book',
     emoji: '📖',
     ruleHintEl: 'Τα ουδέτερα τελειώνουν συχνά σε -ο.',
-    ruleHintEn: 'Neuter nouns often end in -ο → use το.',
+    ruleHintEn: 'Neutral nouns often end in -ο → use το.',
   },
   {
     id: 'ms-art-4',
@@ -60,7 +60,7 @@ export const MS_ARTICLES_ITEMS: MsArticleItem[] = [
     wordEn: 'the child',
     emoji: '🧒',
     ruleHintEl: 'Τα ουδέτερα τελειώνουν συχνά σε -ι.',
-    ruleHintEn: 'Neuter nouns often end in -ι → use το.',
+    ruleHintEn: 'Neutral nouns often end in -ι → use το.',
   },
   {
     id: 'ms-art-7',
@@ -80,7 +80,7 @@ export const MS_ARTICLES_ITEMS: MsArticleItem[] = [
     wordEn: 'the name',
     emoji: '🏷️',
     ruleHintEl: 'Τα ουδέτερα σε -μα παίρνουν το άρθρο το.',
-    ruleHintEn: 'Nouns ending in -μα are neuter → use το.',
+    ruleHintEn: 'Nouns ending in -μα are neutral → use το.',
   },
 
   // Part 2: ms-articles-2 (8 nouns covering -ος, -ας, -ης, -α, -η, -ο, -ι, -μα)
@@ -112,7 +112,7 @@ export const MS_ARTICLES_ITEMS: MsArticleItem[] = [
     wordEn: 'the school',
     emoji: '🏫',
     ruleHintEl: 'Η κατάληξη -ο δείχνει συνήθως ουδέτερο.',
-    ruleHintEn: 'The ending -ο usually signals neuter → use το.',
+    ruleHintEn: 'The ending -ο usually signals neutral → use το.',
   },
   {
     id: 'ms-art-12',
@@ -142,7 +142,7 @@ export const MS_ARTICLES_ITEMS: MsArticleItem[] = [
     wordEn: 'the house',
     emoji: '🏠',
     ruleHintEl: 'Η κατάληξη -ι δείχνει ουδέτερο ουσιαστικό.',
-    ruleHintEn: 'The ending -ι signals a neuter noun → use το.',
+    ruleHintEn: 'The ending -ι signals a neutral noun → use το.',
   },
   {
     id: 'ms-art-15',
@@ -162,6 +162,6 @@ export const MS_ARTICLES_ITEMS: MsArticleItem[] = [
     wordEn: 'the letter',
     emoji: '✉️',
     ruleHintEl: 'Τα ουσιαστικά σε -μα είναι ουδέτερα.',
-    ruleHintEn: 'Nouns ending in -μα are neuter → use το.',
+    ruleHintEn: 'Nouns ending in -μα are neutral → use το.',
   },
 ];

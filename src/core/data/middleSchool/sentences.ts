@@ -7,7 +7,7 @@ export const MS_SENTENCE_ITEMS: MsSentenceItem[] = [
     levelId: 'ms-sentences-1',
     tokensEl: ['Εγώ', 'μένω', 'στο', 'Λονδίνο.'],
     english: 'I live in London.',
-    grammarTipEn: 'στο = σε + το (in the / in). Cities like Λονδίνο are neuter.',
+    grammarTipEn: 'στο = σε + το (in the / in). Cities like Λονδίνο are neutral.',
     emoji: '🏙️',
   },
   {
@@ -65,7 +65,7 @@ export const MS_SENTENCE_ITEMS: MsSentenceItem[] = [
     levelId: 'ms-sentences-2',
     tokensEl: ['Διαβάζω', 'ένα', 'ωραίο', 'βιβλίο.'],
     english: 'I am reading a nice book.',
-    grammarTipEn: 'Neuter nouns take ένα (a) and neuter adjective endings in -ο.',
+    grammarTipEn: 'Neutral nouns take ένα (a) and neutral adjective endings in -ο.',
     emoji: '📚',
   },
   {

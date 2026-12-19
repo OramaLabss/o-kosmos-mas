@@ -115,7 +115,7 @@ export const GCSE_EXAM_TASKS: Record<GcseExamLevelId, GcseExamLevelPack> = {
         expectedGreek: 'Θα προστατεύσουμε το περιβάλλον.',
         correctTokens: ['Θα', 'προστατεύσουμε', 'το', 'περιβάλλον.'],
         distractorTokens: ['προστατεύουμε', 'την', 'οι'],
-        grammarHintEn: 'Future tense uses «Θα» + simple future stem; «το περιβάλλον» is neuter.',
+        grammarHintEn: 'Future tense uses «Θα» + simple future stem; «το περιβάλλον» is neutral.',
         grammarHintEl: 'Ο Μέλλοντας σχηματίζεται με «Θα» και το «περιβάλλον» είναι ουδέτερο («το»).',
       },
     ],

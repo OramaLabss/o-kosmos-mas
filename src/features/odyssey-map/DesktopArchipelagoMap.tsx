@@ -1,7 +1,6 @@
 import { Lock, Play } from 'lucide-react';
 import {
   BilingualLabel,
-  GreekWordChip,
   MythAvatar,
   MythButton,
 } from '../../components/ui/MythPrimitives';
@@ -139,25 +138,7 @@ export function DesktopArchipelagoMap({
                   </div>
                 </div>
 
-                {/* Tappable Greek Curriculum Vocabulary Chips for this Island */}
-                {selectedQuest ? (
-                  <div className="mt-2.5 rounded-2xl border border-aegean-border bg-aegean-mist/75 p-2">
-                    <div className="mb-1.5 text-[10.5px] font-extrabold uppercase tracking-wide text-aegean-navy-muted">
-                      Λέξεις Νησιού • Tap to Hear Greek
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {selectedQuest.wordIds.slice(0, 6).map((wordId) => (
-                        <GreekWordChip
-                          key={wordId}
-                          audioId={wordId}
-                          className="!px-2.5 !py-1 !text-[12px]"
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="mt-2.5 flex items-center justify-between gap-2.5">
+                <div className="mt-3 flex items-center justify-between gap-2.5">
                   <div className="min-w-0 text-[11px] font-bold text-aegean-navy-muted">
                     <div className="truncate">{selectedItem.level.islandNameEl}</div>
                     <div className="truncate">{selectedItem.level.skillTopic}</div>

@@ -45,7 +45,7 @@ describe('Middle School (Y3–6) & GCSE (Y7–11) Hub Integration', () => {
     cleanup();
   });
 
-  it('renders MiddleSchoolHubScreen with Year 3–6 modules and 3-tier switcher', () => {
+  it('renders MiddleSchoolHubScreen with Year 3–6 modules and without the 3-tier switcher', () => {
     render(
       <MemoryRouter initialEntries={['/kid/middle-school']}>
         <Routes>
@@ -60,10 +60,8 @@ describe('Middle School (Y3–6) & GCSE (Y7–11) Hub Integration', () => {
     expect(screen.getByRole('heading', { level: 2, name: /Φτιάξε την Πρόταση/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /Μικροί Διάλογοι/i })).toBeInTheDocument();
 
-    // 3-tier school section switcher
-    expect(screen.getAllByRole('button', { name: /Lower \(R–Y2\)/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /Middle \(Y3–6\)/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /GCSE \(Y7–11\)/i }).length).toBeGreaterThan(0);
+    // 3-tier school section switcher is removed (profile routing is automatic by age/classroom)
+    expect(screen.queryByRole('navigation', { name: /School section switcher/i })).not.toBeInTheDocument();
   });
 
   it('renders GcseHubScreen with Pearson Edexcel themes, Verbs & Tenses, Exam Practice, and 4 difficulty controls when opening a theme', () => {

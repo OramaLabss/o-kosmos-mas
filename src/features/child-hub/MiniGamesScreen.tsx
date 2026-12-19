@@ -1,24 +1,18 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ChevronRight,
+  Gamepad2,
   Headphones,
   Layers,
-  LayoutGrid,
-  Maximize2,
-  Minimize2,
   Puzzle,
-  Sparkles,
+  Shuffle,
+  Trophy,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  BilingualLabel,
-  MythBadge,
-  MythButton,
-} from '../../components/ui/MythPrimitives';
-import {
-  isCompactViewport,
-  isFoldableUnfoldedViewport,
-} from '../../core/deviceViewportMatrix';
+import { BilingualLabel, MythCard } from '../../components/ui/MythPrimitives';
 import type { GreekAudioId } from '../../core/greekAudioCatalog';
 import {
   filterWordsByTheme,
@@ -28,68 +22,68 @@ import {
 } from '../../core/islandQuests';
 import { DEFAULT_VOCABULARY_WORDS } from '../../core/miniGamesEngine';
 import type { MiniGameResult, MiniGameType, VocabularyWord } from '../../core/types';
-import { playGreekAudio, playTactileSfx } from '../../services/mythAudio';
+import { playGreekAudio, playTactileSfx, stopGreekAudio } from '../../services/mythAudio';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
 import { AgoraMemoryGame } from './games/AgoraMemoryGame';
+import { FocusedGameShell } from './games/FocusedGameShell';
 import { GreekLetterBuilderGame } from './games/GreekLetterBuilderGame';
 import { ListenAndMatchGame } from './games/ListenAndMatchGame';
 
-interface GameTabDef {
+interface GameTypeDef {
   id: MiniGameType;
   el: string;
   en: string;
+  description: string;
   audioId: GreekAudioId;
   icon: typeof Headphones;
+  accentBg: string;
 }
 
-const GAME_TABS: GameTabDef[] = [
+const GAME_TYPES: GameTypeDef[] = [
   {
     id: 'listen_match',
     el: 'Ακούω & Βρίσκω',
     en: 'Listen & Match',
+    description: 'Hear a Greek word and tap the matching picture.',
     audioId: 'ui_akouo_vrisko',
     icon: Headphones,
+    accentBg: 'bg-[#E6F4FE] text-aegean-cobalt border-aegean-border',
   },
   {
     id: 'letter_builder',
     el: 'Φτιάξε τη Λέξη',
     en: 'Greek Letter Builder',
+    description: 'Build Greek words letter by letter with audio clues.',
     audioId: 'ui_ftiaxe_lexi',
     icon: Puzzle,
+    accentBg: 'bg-olympus-cream text-aegean-navy border-olympus-gold-border',
   },
   {
     id: 'agora_memory',
     el: 'Μνήμη της Αγοράς',
     en: 'Agora Memory Pairs',
+    description: 'Flip cards to hear Greek words and match all 6 pairs.',
     audioId: 'ui_mnimi_agoras',
     icon: Layers,
+    accentBg: 'bg-olive-tint text-olive-green border-olive-green/40',
   },
 ];
 
-function parseGameParam(raw: string | null): MiniGameType {
+function parseGameParam(raw: string | null): MiniGameType | null {
   if (raw === 'listen_match' || raw === 'letter_builder' || raw === 'agora_memory') {
     return raw;
   }
-  return 'listen_match';
+  return null;
 }
 
 const VALID_THEME_KEYS = new Set<VocabThemeKey>(VOCAB_THEMES.map((t) => t.key));
 
-function parseThemeParam(raw: string | null): VocabThemeKey {
+function parseThemeParam(raw: string | null): VocabThemeKey | null {
   if (raw && VALID_THEME_KEYS.has(raw as VocabThemeKey)) {
     return raw as VocabThemeKey;
   }
-  return 'all';
-}
-
-function shouldAutoHideNav(): boolean {
-  if (typeof window === 'undefined') return false;
-  return (
-    isCompactViewport(window.innerWidth, window.innerHeight) ||
-    isFoldableUnfoldedViewport(window.innerWidth, window.innerHeight) ||
-    window.innerWidth < 900
-  );
+  return null;
 }
 
 export function MiniGamesScreen() {
@@ -100,15 +94,19 @@ export function MiniGamesScreen() {
   const activeChildId = usePlatformStore((s) => s.activeChildId);
   const cloudVocabularyWords = usePlatformStore((s) => s.cloudVocabularyWords);
   const recordMiniGameResult = usePlatformStore((s) => s.recordMiniGameResult);
+  const soundMuted = usePlatformStore((s) => s.soundMuted);
+  const toggleSoundMuted = usePlatformStore((s) => s.toggleSoundMuted);
 
   const activeChild = children.find((c) => c.id === activeChildId) ?? children[0];
 
-  const activeGame = parseGameParam(searchParams.get('game'));
+  const selectedGame = parseGameParam(searchParams.get('game'));
   const selectedTheme = parseThemeParam(searchParams.get('theme'));
-  const activeThemeDef = VOCAB_THEMES.find((t) => t.key === selectedTheme) ?? VOCAB_THEMES[0];
-  const activeTab = GAME_TABS.find((t) => t.id === activeGame) ?? GAME_TABS[0];
-  const ActiveGameIcon = activeTab.icon;
   const levelParam = searchParams.get('level') ?? undefined;
+
+  const activeGameDef = selectedGame ? GAME_TYPES.find((g) => g.id === selectedGame) ?? null : null;
+  const activeThemeDef = selectedTheme
+    ? VOCAB_THEMES.find((t) => t.key === selectedTheme) ?? VOCAB_THEMES[0]
+    : null;
 
   // Ensure all 86 catalog words are available even if cloud catalog has fewer entries
   const vocabularyWords = useMemo<VocabularyWord[]>(() => {
@@ -123,37 +121,54 @@ export function MiniGamesScreen() {
   }, [cloudVocabularyWords]);
 
   const themedWords = useMemo(
-    () => filterWordsByTheme(vocabularyWords, selectedTheme),
+    () => filterWordsByTheme(vocabularyWords, selectedTheme ?? 'all'),
     [vocabularyWords, selectedTheme],
   );
 
   const [sessionEarnedStars, setSessionEarnedStars] = useState(0);
-  const [navHidden, setNavHidden] = useState<boolean>(() => shouldAutoHideNav());
 
-  const handleBack = () => {
-    playGreekAudio(levelParam ? 'ui_chartis_odysseias' : 'ui_kalos_irthes');
-    navigate(levelParam ? '/kid/map' : '/kid/home');
-  };
+  const gamesPlayed = activeChild?.miniGameStats?.gamesPlayed ?? 0;
+  const averageScore = activeChild?.miniGameStats?.averageScore ?? 0;
 
-  const handleSelectTab = (tab: GameTabDef) => {
-    playGreekAudio(tab.audioId);
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.set('game', tab.id);
-    setSearchParams(nextParams, { replace: true });
-    if (shouldAutoHideNav()) {
-      setNavHidden(true);
-    }
+  const handleSelectGame = (game: GameTypeDef) => {
+    playGreekAudio(game.audioId);
+    const nextParams = new URLSearchParams();
+    nextParams.set('game', game.id);
+    setSearchParams(nextParams);
   };
 
   const handleSelectTheme = (theme: VocabThemeDef) => {
+    if (!selectedGame) return;
     playTactileSfx('pop');
-    const nextParams = new URLSearchParams(searchParams);
-    if (theme.key === 'all') {
-      nextParams.delete('theme');
-    } else {
-      nextParams.set('theme', theme.key);
+    const nextParams = new URLSearchParams();
+    nextParams.set('game', selectedGame);
+    nextParams.set('theme', theme.key);
+    if (levelParam) nextParams.set('level', levelParam);
+    setSearchParams(nextParams);
+  };
+
+  const handleSelectRandomTheme = () => {
+    if (!selectedGame) return;
+    const specificThemes = VOCAB_THEMES.filter((t) => t.key !== 'all');
+    const pool = specificThemes.length > 0 ? specificThemes : VOCAB_THEMES;
+    const picked = pool[Math.floor(Math.random() * pool.length)] ?? VOCAB_THEMES[0];
+    handleSelectTheme(picked);
+  };
+
+  const handleExitToGameSelector = () => {
+    stopGreekAudio();
+    playTactileSfx('pop');
+    if (levelParam) {
+      navigate('/kid/map');
+      return;
     }
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(new URLSearchParams());
+  };
+
+  const handleBackToHome = () => {
+    stopGreekAudio();
+    playGreekAudio('ui_kalos_irthes');
+    navigate('/kid/home');
   };
 
   const handleGameComplete = (result: MiniGameResult) => {
@@ -177,237 +192,327 @@ export function MiniGamesScreen() {
     });
   };
 
-  return (
-    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b from-[#E6F4FE] via-[#EDF5FF] to-[#FFFFFF]">
-      {navHidden ? (
-        /* Ultra-Slim Single-Row Immersive Top Bar */
-        <div className="z-30 w-full shrink-0 px-2.5 pt-[max(0.4rem,env(safe-area-inset-top))] pb-1 sm:px-4">
-          <div className="mx-auto flex h-10 w-full max-w-[1160px] items-center justify-between gap-1.5 sm:gap-2">
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={handleBack}
-                aria-label={levelParam ? 'Χάρτης • Map' : 'Αρχική • Home'}
-                className="myth-tactile myth-btn-white flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-              >
-                <ArrowLeft className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
-              </button>
-              <MythBadge tone="cobalt" className="min-w-0 truncate py-1 text-[12px] sm:text-[12.5px]">
-                <ActiveGameIcon className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" aria-hidden="true" />
-                <span className="truncate">{activeTab.el}</span>
-              </MythBadge>
-              {selectedTheme !== 'all' ? (
-                <MythBadge tone="gold" className="hidden min-w-0 truncate py-1 text-[12px] sm:inline-flex">
-                  <span aria-hidden="true">{activeThemeDef.emoji}</span>
-                  <span className="truncate">{activeThemeDef.labelEl}</span>
-                </MythBadge>
-              ) : null}
-            </div>
+  // =========================================================================
+  // STEP 3: FOCUSED IN-GAME SCREEN (Shared distraction-free layout)
+  // =========================================================================
+  if (selectedGame && selectedTheme && activeGameDef && activeThemeDef) {
+    const ActiveGameIcon = activeGameDef.icon;
+    const exitLabel = levelParam
+      ? 'Επιστροφή στον Χάρτη • Back to Map'
+      : 'Επιλογή Παιχνιδιού • Back to Games';
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              {sessionEarnedStars > 0 ? (
-                <MythBadge tone="olive" className="hidden tabular-nums sm:inline-flex">
-                  <Sparkles className="h-3.5 w-3.5 stroke-[2.6]" aria-hidden="true" />+
-                  {sessionEarnedStars} ★
-                </MythBadge>
-              ) : null}
-              {activeChild ? (
-                <span className="inline-flex h-9 items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-2.5 text-[12.5px] font-black text-aegean-navy tabular-nums sm:text-[13px]">
-                  {activeChild.starBalance} ★
-                </span>
-              ) : null}
+    return (
+      <FocusedGameShell
+        titleEl={activeGameDef.el}
+        titleEn={activeGameDef.en}
+        titleIcon={<ActiveGameIcon className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" aria-hidden="true" />}
+        themeBadge={
+          selectedTheme !== 'all'
+            ? { emoji: activeThemeDef.emoji, label: activeThemeDef.labelEl }
+            : null
+        }
+        starBalance={activeChild?.starBalance}
+        sessionEarnedStars={sessionEarnedStars}
+        soundMuted={soundMuted}
+        onToggleSoundMuted={toggleSoundMuted}
+        exitLabel={exitLabel}
+        onExit={handleExitToGameSelector}
+      >
+        {selectedGame === 'listen_match' ? (
+          <ListenAndMatchGame
+            key={`listen_match-${selectedTheme}`}
+            words={themedWords}
+            levelId={levelParam}
+            onComplete={handleGameComplete}
+            onExit={handleExitToGameSelector}
+            exitLabel={exitLabel}
+          />
+        ) : null}
+
+        {selectedGame === 'letter_builder' ? (
+          <GreekLetterBuilderGame
+            key={`letter_builder-${selectedTheme}`}
+            words={themedWords}
+            levelId={levelParam}
+            onComplete={handleGameComplete}
+            onExit={handleExitToGameSelector}
+            exitLabel={exitLabel}
+          />
+        ) : null}
+
+        {selectedGame === 'agora_memory' ? (
+          <AgoraMemoryGame
+            key={`agora_memory-${selectedTheme}`}
+            words={themedWords}
+            levelId={levelParam}
+            onComplete={handleGameComplete}
+            onExit={handleExitToGameSelector}
+            exitLabel={exitLabel}
+          />
+        ) : null}
+      </FocusedGameShell>
+    );
+  }
+
+  // =========================================================================
+  // STEP 2: PICK VOCABULARY THEME SCREEN
+  // =========================================================================
+  if (selectedGame && activeGameDef) {
+    const ActiveGameIcon = activeGameDef.icon;
+
+    return (
+      <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b from-[#E6F4FE] via-[#EDF5FF] to-[#FFFFFF]">
+        <header className="z-30 w-full shrink-0 border-b-2 border-aegean-border/80 bg-cycladic-white/95 px-3 py-2.5 backdrop-blur-xs sm:px-6">
+          <div className="mx-auto flex w-full max-w-[1040px] items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => {
                   playTactileSfx('pop');
-                  setNavHidden(false);
+                  setSearchParams(new URLSearchParams());
                 }}
-                aria-label="Παιχνίδια • Games Menu"
-                className="myth-tactile myth-btn-white inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-extrabold sm:px-3 sm:text-[12.5px]"
-              >
-                <LayoutGrid className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" aria-hidden="true" />
-                <span className="sm:hidden">Μενού</span>
-                <span className="hidden sm:inline">Παιχνίδια • Menu</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        /* Pinned Compact Single-Row Top Header */
-        <header className="z-30 w-full shrink-0 border-b border-aegean-border/60 bg-[#E6F4FE]/90 px-2.5 pt-[max(0.45rem,env(safe-area-inset-top))] pb-1.5 backdrop-blur-md sm:px-6 sm:pt-[max(0.65rem,env(safe-area-inset-top))] sm:pb-2">
-          <div className="mx-auto flex max-w-[1160px] items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={handleBack}
-                aria-label={levelParam ? 'Χάρτης • Map' : 'Αρχική • Home'}
-                className="myth-tactile myth-btn-white inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-black sm:h-10 sm:px-4 sm:text-[14px]"
+                aria-label="Back to game selector"
+                className="myth-tactile myth-btn-white inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-black text-aegean-navy"
               >
                 <ArrowLeft className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
-                <span>{levelParam ? 'Χάρτης' : 'Αρχική'}</span>
+                <span>Παιχνίδια</span>
               </button>
-              <span className="truncate text-[14px] font-black text-aegean-navy sm:hidden">
-                Μικρά Παιχνίδια
-              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 truncate text-[15px] font-black text-aegean-navy sm:text-[17px]">
+                  <ActiveGameIcon className="h-4 w-4 shrink-0 text-aegean-cobalt" aria-hidden="true" />
+                  <span className="truncate">{activeGameDef.el}</span>
+                </div>
+                <p className="truncate text-[11.5px] font-bold text-aegean-navy-muted">
+                  {activeGameDef.en} • Step 2 of 2: Pick a Theme
+                </p>
+              </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {sessionEarnedStars > 0 ? (
-                <MythBadge tone="olive" className="hidden tabular-nums sm:inline-flex">
-                  <Sparkles className="h-3.5 w-3.5 stroke-[2.6]" aria-hidden="true" />+
-                  {sessionEarnedStars} ★
-                </MythBadge>
-              ) : null}
-              <MythBadge tone="cobalt" className="hidden md:inline-flex">
-                {levelParam ? 'Αποστολή Νησιού • Island Quest' : 'Ελληνική Αρένα • Greek Arena'}
-              </MythBadge>
+            <div className="flex shrink-0 items-center gap-2">
               {activeChild ? (
-                <span className="inline-flex h-9 items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-2.5 text-[13px] font-black text-aegean-navy tabular-nums sm:h-10 sm:px-3.5 sm:text-[14px]">
+                <span className="inline-flex h-10 items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-3 text-[13px] font-black text-aegean-navy tabular-nums">
                   {activeChild.starBalance} ★
                 </span>
               ) : null}
-              <MythButton
-                variant="white"
-                size="sm"
-                onClick={() => setNavHidden(true)}
-                icon={
-                  <>
-                    <Maximize2 className="hidden h-4 w-4 stroke-[2.5] lg:block" aria-hidden="true" />
-                    <Minimize2 className="h-4 w-4 stroke-[2.5] lg:hidden" aria-hidden="true" />
-                  </>
-                }
-                aria-label="Κρύψε Μενού • Hide Nav"
-                className="!min-h-[36px] !px-2.5 sm:!min-h-[40px] sm:!px-3"
+              <button
+                type="button"
+                onClick={toggleSoundMuted}
+                aria-label={soundMuted ? 'Unmute audio' : 'Mute audio'}
+                className="myth-tactile myth-btn-white flex h-10 w-10 items-center justify-center rounded-full"
               >
-                <span className="hidden lg:inline">Εστίαση • Focus</span>
-                <span className="text-[12px] lg:hidden">Εστίαση</span>
-              </MythButton>
+                {soundMuted ? (
+                  <VolumeX className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                ) : (
+                  <Volume2 className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                )}
+              </button>
             </div>
           </div>
         </header>
-      )}
 
-      {/* Scrollable Middle Content */}
-      <main
-        className={`min-h-0 flex-1 w-full overflow-y-auto ${
-          navHidden
-            ? 'px-2.5 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-2'
-            : 'px-2.5 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-3'
-        }`}
-      >
-        <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-2.5 sm:gap-3.5">
-          {!navHidden ? (
-            <>
-              <div className="hidden flex-col gap-1 sm:flex sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <h1 className="text-[24px] font-black leading-[1.15] text-aegean-navy lg:text-[30px]">
-                    Μικρά Παιχνίδια • Greek Mini-Games
-                  </h1>
-                  <p className="mt-0.5 text-[13.5px] font-bold text-aegean-navy-muted">
-                    Play 5-round Greek quests to earn 1–3 ★ and unlock Aegean Village Souvenirs!
-                  </p>
-                </div>
+        <main className="min-h-0 flex-1 w-full overflow-y-auto px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
+          <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5">
+            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <h1 className="text-[22px] font-black leading-tight text-aegean-navy sm:text-[28px]">
+                  Διάλεξε Θέμα • Pick a Theme
+                </h1>
+                <p className="mt-1 text-[13.5px] font-bold text-aegean-navy-muted">
+                  Choose a Greek word set or let us pick a random theme for you!
+                </p>
               </div>
 
-              {/* 3-Tab Tactile Game Selector Bar (single 3-col compact row on mobile) */}
-              <nav
-                aria-label="Greek mini-games selector"
-                className="grid grid-cols-3 gap-1.5 sm:gap-3"
+              <button
+                type="button"
+                onClick={handleSelectRandomTheme}
+                className="myth-tactile myth-btn-gold inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl px-5 py-3 text-[15px] font-black text-aegean-navy sm:w-auto"
               >
-                {GAME_TABS.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeGame === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => handleSelectTab(tab)}
-                      aria-pressed={isActive}
-                      className={`myth-tactile flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-[16px] px-2 py-1.5 text-center sm:min-h-[58px] sm:flex-row sm:justify-start sm:gap-3 sm:rounded-[20px] sm:px-4 sm:py-2 sm:text-left ${
-                        isActive ? 'myth-btn-gold' : 'myth-btn-white'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 sm:h-10 sm:w-10 sm:rounded-xl ${
-                          isActive
-                            ? 'border-olympus-gold-dark bg-cycladic-white text-aegean-navy'
-                            : 'border-aegean-border bg-aegean-mist text-aegean-cobalt'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4 stroke-[2.5] sm:h-5 sm:w-5" aria-hidden="true" />
-                      </span>
-                      <BilingualLabel
-                        el={tab.el}
-                        en={tab.en}
-                        primary="el"
-                        primaryClassName="text-[11.5px] leading-tight sm:text-[16px]"
-                        secondaryClassName="hidden sm:block text-[12px]"
-                      />
-                    </button>
-                  );
-                })}
-              </nav>
+                <Shuffle className="h-5 w-5 stroke-[2.6]" aria-hidden="true" />
+                <span>Τυχαίο Θέμα • Random Theme</span>
+              </button>
+            </div>
 
-              {/* Curriculum Theme Pill Bar (All 86 Words + 8 Island Themes) */}
-              <div
-                role="tablist"
-                aria-label="Greek vocabulary theme filter"
-                className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 sm:gap-2"
-              >
-                {VOCAB_THEMES.map((theme) => {
-                  const isActive = selectedTheme === theme.key;
-                  return (
-                    <button
-                      key={theme.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => handleSelectTheme(theme)}
-                      className={`myth-tactile inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11.5px] font-extrabold sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-[12.5px] ${
-                        isActive ? 'myth-btn-cobalt' : 'myth-btn-white'
-                      }`}
-                    >
-                      <span aria-hidden="true" className="text-[14px] leading-none sm:text-[15px]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {VOCAB_THEMES.map((theme) => {
+                const count =
+                  theme.key === 'all' ? vocabularyWords.length : theme.wordIds.length;
+                return (
+                  <button
+                    key={theme.key}
+                    type="button"
+                    onClick={() => handleSelectTheme(theme)}
+                    className="myth-tactile myth-card-clickable flex min-h-[84px] items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-aegean-border bg-cycladic-white p-4 text-left"
+                  >
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-aegean-border bg-aegean-mist text-2xl"
+                        aria-hidden="true"
+                      >
                         {theme.emoji}
                       </span>
-                      <span>{theme.labelEl}</span>
-                      <span className={`hidden sm:inline ${isActive ? 'text-cycladic-white/85' : 'text-aegean-navy-muted'}`}>
-                        • {theme.labelEn}
-                      </span>
-                    </button>
-                  );
-                })}
+                      <div className="min-w-0">
+                        <BilingualLabel
+                          el={theme.labelEl}
+                          en={theme.labelEn}
+                          primary="el"
+                          primaryClassName="text-[16px] leading-tight"
+                          secondaryClassName="text-[12.5px]"
+                        />
+                        <div className="mt-0.5 text-[11px] font-extrabold text-aegean-cobalt">
+                          {count} λέξεις • {count} words
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight
+                      className="h-5 w-5 shrink-0 text-aegean-navy-muted"
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // STEP 1: MAIN MINI-GAME SELECTOR (Shows Games Played & Average Score)
+  // =========================================================================
+  return (
+    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b from-[#E6F4FE] via-[#EDF5FF] to-[#FFFFFF]">
+      <header className="z-30 w-full shrink-0 border-b-2 border-aegean-border/80 bg-cycladic-white/95 px-3 py-2.5 backdrop-blur-xs sm:px-6">
+        <div className="mx-auto flex w-full max-w-[1040px] items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleBackToHome}
+              aria-label="Αρχική • Home"
+              className="myth-tactile myth-btn-white inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-black text-aegean-navy"
+            >
+              <ArrowLeft className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
+              <span>Αρχική</span>
+            </button>
+            <div className="min-w-0">
+              <div className="truncate text-[16px] font-black text-aegean-navy sm:text-[18px]">
+                Μικρά Παιχνίδια
               </div>
-            </>
-          ) : null}
+              <p className="truncate text-[11.5px] font-bold text-aegean-navy-muted">
+                Greek Mini-Games
+              </p>
+            </div>
+          </div>
 
-          {/* Active Mini-Game Stage */}
-          {activeGame === 'listen_match' ? (
-            <ListenAndMatchGame
-              key={`listen_match-${selectedTheme}`}
-              words={themedWords}
-              levelId={levelParam}
-              onComplete={handleGameComplete}
-            />
-          ) : null}
+          <div className="flex shrink-0 items-center gap-2">
+            {activeChild ? (
+              <span className="inline-flex h-10 items-center rounded-full border-2 border-olympus-gold-border bg-olympus-gold px-3 text-[13px] font-black text-aegean-navy tabular-nums">
+                {activeChild.starBalance} ★
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={toggleSoundMuted}
+              aria-label={soundMuted ? 'Unmute audio' : 'Mute audio'}
+              className="myth-tactile myth-btn-white flex h-10 w-10 items-center justify-center rounded-full"
+            >
+              {soundMuted ? (
+                <VolumeX className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+              ) : (
+                <Volume2 className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
 
-          {activeGame === 'letter_builder' ? (
-            <GreekLetterBuilderGame
-              key={`letter_builder-${selectedTheme}`}
-              words={themedWords}
-              levelId={levelParam}
-              onComplete={handleGameComplete}
-            />
-          ) : null}
+      <main className="min-h-0 flex-1 w-full overflow-y-auto px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
+        <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5">
+          {/* Heading + Stats Summary (Games Played & Average Score) */}
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h1 className="text-[24px] font-black leading-tight text-aegean-navy sm:text-[30px]">
+                Διάλεξε Παιχνίδι • Choose a Game
+              </h1>
+              <p className="mt-1 text-[14px] font-bold text-aegean-navy-muted">
+                Pick a game type, then choose your Greek vocabulary theme.
+              </p>
+            </div>
 
-          {activeGame === 'agora_memory' ? (
-            <AgoraMemoryGame
-              key={`agora_memory-${selectedTheme}`}
-              words={themedWords}
-              levelId={levelParam}
-              onComplete={handleGameComplete}
-            />
-          ) : null}
+            <div
+              aria-label="Mini-game stats"
+              className="grid grid-cols-2 gap-3 sm:w-auto sm:min-w-[320px]"
+            >
+              <MythCard className="flex items-center gap-3 p-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-aegean-border bg-aegean-mist text-aegean-cobalt">
+                  <Gamepad2 className="h-5 w-5 stroke-[2.5]" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wide text-aegean-navy-muted">
+                    Games Played
+                  </div>
+                  <div className="text-[22px] font-black leading-tight text-aegean-navy tabular-nums">
+                    {gamesPlayed}
+                  </div>
+                </div>
+              </MythCard>
+
+              <MythCard className="flex items-center gap-3 p-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-olympus-gold-border bg-olympus-cream text-aegean-navy">
+                  <Trophy className="h-5 w-5 stroke-[2.5]" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wide text-aegean-navy-muted">
+                    Average Score
+                  </div>
+                  <div className="text-[22px] font-black leading-tight text-aegean-navy tabular-nums">
+                    {gamesPlayed > 0 ? `${averageScore}%` : '—'}
+                  </div>
+                </div>
+              </MythCard>
+            </div>
+          </div>
+
+          {/* 3 Game-Type Selector Cards */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {GAME_TYPES.map((game) => {
+              const Icon = game.icon;
+              return (
+                <button
+                  key={game.id}
+                  type="button"
+                  onClick={() => handleSelectGame(game)}
+                  className="myth-tactile myth-card-clickable flex flex-col justify-between gap-4 rounded-[26px] border-[3px] border-aegean-border bg-cycladic-white p-5 text-left"
+                >
+                  <div>
+                    <span
+                      className={`inline-flex h-14 w-14 items-center justify-center rounded-2xl border-2 ${game.accentBg}`}
+                    >
+                      <Icon className="h-7 w-7 stroke-[2.4]" aria-hidden="true" />
+                    </span>
+
+                    <BilingualLabel
+                      el={game.el}
+                      en={game.en}
+                      primary="el"
+                      className="mt-4"
+                      primaryClassName="text-[20px] leading-tight"
+                      secondaryClassName="text-[13.5px]"
+                    />
+
+                    <p className="mt-2 text-[13.5px] font-bold leading-snug text-aegean-navy-muted">
+                      {game.description}
+                    </p>
+                  </div>
+
+                  <div className="inline-flex items-center gap-1.5 text-[14px] font-black text-aegean-cobalt">
+                    <span>Επιλογή • Select Game</span>
+                    <ChevronRight className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </main>
     </div>

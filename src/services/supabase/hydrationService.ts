@@ -282,13 +282,18 @@ export async function hydrateCloudAccountState(
     }
 
     const kidIds = (kids ?? []).map((k) => k.id as string);
-    const [progRes, souvRes] =
+    const [progRes, souvRes, scoresRes] =
       kidIds.length > 0
         ? await Promise.all([
             supabase.from('child_level_progress').select('*').in('child_id', kidIds),
             supabase.from('child_souvenirs').select('*').in('child_id', kidIds),
+            supabase
+              .from('game_scores')
+              .select('child_id, game_type, island_id, score')
+              .in('child_id', kidIds)
+              .in('game_type', ['listen_match', 'letter_builder', 'agora_memory']),
           ])
-        : [{ data: [] }, { data: [] }];
+        : [{ data: [] }, { data: [] }, { data: [] }];
 
     const progByChild = new Map<string, { completed: string[]; stars: Record<string, number> }>();
     for (const row of progRes.data ?? []) {
@@ -307,10 +312,22 @@ export async function hydrateCloudAccountState(
       souvByChild.set(cid, list);
     }
 
+    const statsByChild = new Map<string, { gamesPlayed: number; totalScore: number }>();
+    for (const row of scoresRes.data ?? []) {
+      const islandId = (row.island_id as string | null) ?? null;
+      if (islandId === 'story_time' || islandId === 'open_world_village') continue;
+      const cid = row.child_id as string;
+      const bucket = statsByChild.get(cid) ?? { gamesPlayed: 0, totalScore: 0 };
+      bucket.gamesPlayed += 1;
+      bucket.totalScore += Math.max(0, Math.min(100, Math.round((row.score as number) ?? 0)));
+      statsByChild.set(cid, bucket);
+    }
+
     children = (kids ?? []).map((k) => {
       const cid = k.id as string;
       if (!linkedClassroomId && k.classroom_id) linkedClassroomId = k.classroom_id as string;
       const p = progByChild.get(cid);
+      const st = statsByChild.get(cid);
       return {
         id: cid,
         displayName: k.display_name as string,
@@ -324,6 +341,13 @@ export async function hydrateCloudAccountState(
         completedLevelIds: p?.completed ?? [],
         levelStars: p?.stars ?? {},
         unlockedGifts: souvByChild.get(cid) ?? [],
+        miniGameStats: st
+          ? {
+              gamesPlayed: st.gamesPlayed,
+              totalScore: st.totalScore,
+              averageScore: st.gamesPlayed > 0 ? Math.round(st.totalScore / st.gamesPlayed) : 0,
+            }
+          : { gamesPlayed: 0, totalScore: 0, averageScore: 0 },
       };
     });
   }
