@@ -9,10 +9,10 @@ import { MiniGamesScreen } from '../child-hub/MiniGamesScreen';
 import { OdysseyMapScreen } from '../odyssey-map/OdysseyMapScreen';
 
 vi.mock('../../services/mythAudio', () => ({
-  playGreekAudio: vi.fn(),
-  playTactileSfx: vi.fn(),
-  stopGreekAudio: vi.fn(),
-  setAudioMuted: vi.fn(),
+  playGreekAudio: vi.fn<() => void>(),
+  playTactileSfx: vi.fn<() => void>(),
+  stopGreekAudio: vi.fn<() => void>(),
+  setAudioMuted: vi.fn<() => void>(),
 }));
 
 function seedChild(overrides: Partial<ChildProfile> = {}): ChildProfile {

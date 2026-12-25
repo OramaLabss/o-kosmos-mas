@@ -46,7 +46,9 @@ export function DollhouseCameraRig({
   const currentSpherical = useRef(createDefaultSphericalState());
   const prevTwoFingerRef = useRef<TwoFingerTouchSnapshot | null>(null);
   const onCameraInteractRef = useRef(onCameraInteract);
-  onCameraInteractRef.current = onCameraInteract;
+  useEffect(() => {
+    onCameraInteractRef.current = onCameraInteract;
+  }, [onCameraInteract]);
 
   useEffect(() => {
     if (cameraResetCount === 0) return;

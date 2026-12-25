@@ -32,5 +32,10 @@
     "traces": {
       "enabled": true
     }
+  },
+  "previews": {
+    "vars": {
+      "NODE_VERSION": "22"
+    }
   }
 }

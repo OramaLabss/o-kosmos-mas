@@ -6,6 +6,15 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      react-and-3d:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+          - "@react-three/*"
+          - "three"
+          - "@types/three"
       dev-dependencies:
         dependency-type: development
   - package-ecosystem: github-actions

@@ -213,30 +213,31 @@ export default defineConfig(({ mode }) => ({
         );
       },
     },
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/three/')) {
-            return 'three-core';
-          }
-          if (
-            id.includes('node_modules/@react-three/') ||
-            id.includes('node_modules/three-stdlib/') ||
-            id.includes('node_modules/maath/')
-          ) {
-            return 'r3f-vendor';
-          }
-          if (id.includes('node_modules/@supabase/')) {
-            return 'supabase-vendor';
-          }
-          if (
-            id.includes('node_modules/react/') ||
-            id.includes('node_modules/react-dom/') ||
-            id.includes('node_modules/zustand/')
-          ) {
-            return 'react-vendor';
-          }
-          return undefined;
+        codeSplitting: {
+          groups: [
+            {
+              name: 'three-core',
+              test: /node_modules\/three\//,
+              priority: 40,
+            },
+            {
+              name: 'r3f-vendor',
+              test: /node_modules\/(@react-three\/|three-stdlib\/|maath\/)/,
+              priority: 30,
+            },
+            {
+              name: 'supabase-vendor',
+              test: /node_modules\/@supabase\//,
+              priority: 20,
+            },
+            {
+              name: 'react-vendor',
+              test: /node_modules\/(react|react-dom|react-router|react-router-dom|zustand)\//,
+              priority: 10,
+            },
+          ],
         },
       },
     },
