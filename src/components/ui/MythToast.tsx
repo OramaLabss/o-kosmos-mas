@@ -1,5 +1,7 @@
 import { AlertCircle, CheckCircle2, Info, Sparkles, X } from 'lucide-react';
-import { useToastStore, type MythToastTone } from '../../store/useToastStore';
+import { showToast, useToastStore, type MythToastTone } from '../../store/useToastStore';
+
+export { showToast };
 
 const TONE_STYLES: Record<
   MythToastTone,

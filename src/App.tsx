@@ -14,7 +14,7 @@ import {
 } from './components/layout/PageTransitionShell';
 import { CookieConsentBanner } from './components/ui/CookieConsentBanner';
 import { MythCrest, ParentGateModal } from './components/ui/MythPrimitives';
-import { MythToastContainer } from './components/ui/MythToast';
+import { MythToastContainer, showToast } from './components/ui/MythToast';
 import { ROUTE_LOADERS, scheduleIdlePrefetch } from './core/routePrefetch';
 import { getChildHomePath, type AccountRole } from './core/types';
 import { AuthCallbackScreen } from './features/auth/AuthCallbackScreen';
@@ -27,7 +27,6 @@ import {
 } from './services/platformSupabase';
 import { useCookieConsentStore } from './store/useCookieConsentStore';
 import { usePlatformStore } from './store/usePlatformStore';
-import { showToast } from './store/useToastStore';
 
 // Route-level code-split screens wired through shared ROUTE_LOADERS so prefetchRoute()
 // warms the exact same ES module cache before navigation commits.
