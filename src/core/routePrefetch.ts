@@ -6,6 +6,37 @@ type LazyModule<T extends ComponentType<any> = ComponentType<any>> = {
 
 type RouteLoader<T extends ComponentType<any> = ComponentType<any>> = () => Promise<LazyModule<T>>;
 
+/**
+ * Retries a dynamic ES module import once on transient network/iOS PWA wake-up
+ * failures, and guards against `undefined` module resolutions before React.lazy
+ * evaluates `.default`.
+ */
+export async function loadModuleWithRetry<T extends ComponentType<any>>(
+  loader: RouteLoader<T>,
+  retryDelayMs = 250,
+): Promise<LazyModule<T>> {
+  const attempt = async (): Promise<LazyModule<T>> => {
+    const mod = await loader();
+    if (!mod || !mod.default) {
+      throw new Error('Failed to fetch dynamically imported module: empty module result');
+    }
+    return mod;
+  };
+
+  try {
+    return await attempt();
+  } catch {
+    if (retryDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
+    return attempt();
+  }
+}
+
+function resilientLoader<T extends ComponentType<any>>(loader: RouteLoader<T>): RouteLoader<T> {
+  return () => loadModuleWithRetry(loader);
+}
+
 export interface NetworkNavigatorLike {
   connection?: {
     saveData?: boolean;
@@ -18,72 +49,89 @@ export interface NetworkNavigatorLike {
  * and route prefetching so prefetching warms the exact same ES module cache.
  */
 export const ROUTE_LOADERS = {
-  ParentHomeScreen: () =>
+  ParentHomeScreen: resilientLoader(() =>
     import('../features/parent-portal/ParentHomeScreen').then((m) => ({
       default: m.ParentHomeScreen,
     })),
-  TeacherPortalScreen: () =>
+  ),
+  TeacherPortalScreen: resilientLoader(() =>
     import('../features/teacher-portal/TeacherPortalScreen').then((m) => ({
       default: m.TeacherPortalScreen,
     })),
-  PlatformAdminScreen: () =>
+  ),
+  PlatformAdminScreen: resilientLoader(() =>
     import('../features/admin/PlatformAdminScreen').then((m) => ({
       default: m.PlatformAdminScreen,
     })),
-  StoryTimeScreen: () =>
+  ),
+  StoryTimeScreen: resilientLoader(() =>
     import('../features/story-time/StoryTimeScreen').then((m) => ({
       default: m.StoryTimeScreen,
     })),
-  AlphabetHomeworkScreen: () =>
+  ),
+  AlphabetHomeworkScreen: resilientLoader(() =>
     import('../features/alphabet/AlphabetHomeworkScreen').then((m) => ({
       default: m.AlphabetHomeworkScreen,
     })),
-  MiddleSchoolHubScreen: () =>
+  ),
+  MiddleSchoolHubScreen: resilientLoader(() =>
     import('../features/middle-school/MiddleSchoolHubScreen').then((m) => ({
       default: m.MiddleSchoolHubScreen,
     })),
-  GcseHubScreen: () =>
+  ),
+  GcseHubScreen: resilientLoader(() =>
     import('../features/gcse/GcseHubScreen').then((m) => ({
       default: m.GcseHubScreen,
     })),
-  ChildHomeScreen: () =>
+  ),
+  ChildHomeScreen: resilientLoader(() =>
     import('../features/child-hub/ChildHomeScreen').then((m) => ({
       default: m.ChildHomeScreen,
     })),
-  OdysseyMapScreen: () =>
+  ),
+  OdysseyMapScreen: resilientLoader(() =>
     import('../features/odyssey-map/OdysseyMapScreen').then((m) => ({
       default: m.OdysseyMapScreen,
     })),
-  MiniGamesScreen: () =>
+  ),
+  MiniGamesScreen: resilientLoader(() =>
     import('../features/child-hub/MiniGamesScreen').then((m) => ({
       default: m.MiniGamesScreen,
     })),
-  OpenWorldVillageScreen: () =>
-    import('../features/open-world/OpenWorldVillageScreen'),
-  ProfileSwitchScreen: () =>
+  ),
+  OpenWorldVillageScreen: resilientLoader(
+    () => import('../features/open-world/OpenWorldVillageScreen'),
+  ),
+  ProfileSwitchScreen: resilientLoader(() =>
     import('../features/profiles/ProfileSwitchScreen').then((m) => ({
       default: m.ProfileSwitchScreen,
     })),
-  ResetPasswordScreen: () =>
+  ),
+  ResetPasswordScreen: resilientLoader(() =>
     import('../features/auth/ResetPasswordScreen').then((m) => ({
       default: m.ResetPasswordScreen,
     })),
-  PrivacyPolicyScreen: () =>
+  ),
+  PrivacyPolicyScreen: resilientLoader(() =>
     import('../features/legal/PrivacyPolicyScreen').then((m) => ({
       default: m.PrivacyPolicyScreen,
     })),
-  TermsOfUseScreen: () =>
+  ),
+  TermsOfUseScreen: resilientLoader(() =>
     import('../features/legal/TermsOfUseScreen').then((m) => ({
       default: m.TermsOfUseScreen,
     })),
-  CookiePolicyScreen: () =>
+  ),
+  CookiePolicyScreen: resilientLoader(() =>
     import('../features/legal/CookiePolicyScreen').then((m) => ({
       default: m.CookiePolicyScreen,
     })),
-  SchoolPrivacySummaryScreen: () =>
+  ),
+  SchoolPrivacySummaryScreen: resilientLoader(() =>
     import('../features/legal/SchoolPrivacySummaryScreen').then((m) => ({
       default: m.SchoolPrivacySummaryScreen,
     })),
+  ),
 } satisfies Record<string, RouteLoader>;
 
 export type RouteLoaderKey = keyof typeof ROUTE_LOADERS;

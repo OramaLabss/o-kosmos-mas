@@ -44,7 +44,9 @@ describe('AppUpdateBanner', () => {
       window.dispatchEvent(preloadEvent);
     });
 
-    expect(preloadEvent.defaultPrevented).toBe(true);
+    // Must NOT call preventDefault() — swallowing vite:preloadError makes Vite
+    // resolve dynamic imports to `undefined` and crash React.lazy on `e._result.default`.
+    expect(preloadEvent.defaultPrevented).toBe(false);
 
     await waitFor(() => {
       expect(checkForAppUpdateMock).toHaveBeenCalledTimes(2);

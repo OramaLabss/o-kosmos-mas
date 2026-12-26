@@ -54,9 +54,11 @@ export function AppUpdateBanner() {
       }
     };
 
-    const handlePreloadError = (event: Event) => {
-      event.preventDefault();
-      // Only notify if the deployed version is actually newer than this bundle
+    const handlePreloadError = () => {
+      // Do NOT call event.preventDefault() here: doing so makes Vite resolve
+      // dynamic imports to `undefined` instead of rejecting, which crashes
+      // React.lazy with `undefined is not an object (evaluating 'e._result.default')`.
+      // Just check whether a newer version is deployed so we can notify the user.
       runCheck();
     };
 
