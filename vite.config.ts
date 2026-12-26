@@ -117,8 +117,43 @@ function cloudflarePagesFunctionsDevPlugin(mode: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
+function appVersionManifestPlugin(appVersion: string, builtAt: string): Plugin {
+  const payload = JSON.stringify({ version: appVersion, builtAt });
+  return {
+    name: 'mythiko-app-version-manifest',
+    configureServer(server) {
+      server.middlewares.use('/version.json', (_rawReq, rawRes) => {
+        const res = rawRes as unknown as MinimalNodeRes;
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.end(payload);
+      });
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: payload,
+      });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const builtAt = new Date().toISOString();
+  const commitPrefix =
+    process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 8) ||
+    process.env.GITHUB_SHA?.slice(0, 8) ||
+    'local';
+  const appBuildVersion = `${commitPrefix}-${Date.now().toString(36)}`;
+
+  return {
+  define: {
+    __APP_VERSION__: JSON.stringify(appBuildVersion),
+  },
   plugins: [
+    appVersionManifestPlugin(appBuildVersion, builtAt),
     react(),
     tailwindcss(),
     VitePWA({
@@ -163,6 +198,11 @@ export default defineConfig(({ mode }) => ({
         cleanupOutdatedCaches: true,
         navigateFallback: null,
         runtimeCaching: [
+          {
+            // Deployed version manifest must always be fetched live to detect new releases.
+            urlPattern: ({ url }) => url.pathname === '/version.json',
+            handler: 'NetworkOnly',
+          },
           {
             // Login, auth callbacks/resets, invites, admin, teacher, parent, profiles & API:
             // always live network, never cached offline.
@@ -242,4 +282,5 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-}));
+  };
+});
