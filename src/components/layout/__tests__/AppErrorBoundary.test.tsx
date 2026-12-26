@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AppVersionCheckResult } from '../../../services/appVersionService';
 
 const reportAppErrorMock = vi.fn<(payload: unknown) => void>();
 const clearCachesAndRestartMock = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+const checkForAppUpdateMock = vi.fn<() => Promise<AppVersionCheckResult>>();
 
 vi.mock('../../../services/errorReporter', () => ({
   reportAppError: (payload: unknown) => reportAppErrorMock(payload),
@@ -14,11 +16,7 @@ vi.mock('../../../services/appVersionService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../services/appVersionService')>();
   return {
     ...actual,
-    checkForAppUpdate: vi.fn<typeof actual.checkForAppUpdate>().mockResolvedValue({
-      updateAvailable: false,
-      currentVersion: 'test-v1',
-      deployedVersion: 'test-v1',
-    }),
+    checkForAppUpdate: () => checkForAppUpdateMock(),
     clearCachesAndRestart: () => clearCachesAndRestartMock(),
   };
 });
@@ -36,10 +34,19 @@ function StaleChunkChild(): null {
 }
 
 describe('AppErrorBoundary', () => {
+  beforeEach(() => {
+    checkForAppUpdateMock.mockResolvedValue({
+      updateAvailable: false,
+      currentVersion: 'test-v1',
+      deployedVersion: 'test-v1',
+    });
+  });
+
   afterEach(() => {
     cleanup();
     reportAppErrorMock.mockReset();
     clearCachesAndRestartMock.mockClear();
+    checkForAppUpdateMock.mockReset();
     vi.restoreAllMocks();
   });
 
@@ -68,6 +75,11 @@ describe('AppErrorBoundary', () => {
 
   it('shows a clear Update Required dialog and clears cache on restart for stale chunk errors', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    checkForAppUpdateMock.mockResolvedValue({
+      updateAvailable: true,
+      currentVersion: 'test-v1',
+      deployedVersion: 'test-v2',
+    });
 
     render(
       <AppErrorBoundary>
@@ -80,5 +92,24 @@ describe('AppErrorBoundary', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Restart & Load Latest Version/i }));
     expect(clearCachesAndRestartMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('upgrades a general render error to Update Required when a newer version is deployed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    checkForAppUpdateMock.mockResolvedValue({
+      updateAvailable: true,
+      currentVersion: 'test-v1',
+      deployedVersion: 'test-v2',
+    });
+
+    render(
+      <AppErrorBoundary>
+        <ExplodingChild />
+      </AppErrorBoundary>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('You must load the latest version')).toBeInTheDocument();
+    });
   });
 });
