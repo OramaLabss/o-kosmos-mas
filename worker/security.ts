@@ -140,28 +140,40 @@ export function scrubPiiValue(value: unknown, depth = 0): unknown {
   return value;
 }
 
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https:",
-  "media-src 'self' blob: https:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com",
-  "worker-src 'self' blob:",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ');
+function buildContentSecurityPolicy(allowLocalTestUrls = false): string {
+  const connectSrc = allowLocalTestUrls
+    ? "connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com"
+    : "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com";
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: https:",
+    connectSrc,
+    "worker-src 'self' blob:",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+}
 
-export function applySecurityHeaders(response: Response, isHtmlDocument = false): Response {
+export function applySecurityHeaders(
+  response: Response,
+  isHtmlDocument = false,
+  options?: { allowLocalTestUrls?: boolean },
+): Response {
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'DENY');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Permissions-Policy', 'camera=(), geolocation=(), payment=()');
   if (isHtmlDocument) {
-    headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+    headers.set(
+      'Content-Security-Policy',
+      buildContentSecurityPolicy(options?.allowLocalTestUrls === true),
+    );
   }
   return new Response(response.body, {
     status: response.status,

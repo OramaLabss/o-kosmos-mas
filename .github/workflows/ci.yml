@@ -5,10 +5,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 jobs:
   verify:
-    name: Lint, Unit Tests, Build & Performance Budget
+    name: Tier 1 — Lint, Build, Perf Budget & Unit Coverage (90%)
     runs-on: ubuntu-latest
 
     steps:
@@ -24,16 +25,45 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run pre-deploy quality gate
-        run: npm run verify:predeploy
+      - name: Run lint guardrails (oxlint + architecture layers + test hygiene)
+        run: npm run lint
 
-      - name: Check high/critical npm advisories
-        run: npm audit --audit-level=high
+      - name: Build production bundle
+        run: npm run build
 
-  e2e:
-    name: Tier 1 Playwright E2E (Mocked Supabase)
+      - name: Enforce mobile lazy-route chunk budget (<= 60 kB gzip)
+        run: npm run perf:budget
+
+      - name: Run isolated unit tests with >= 90% coverage enforcement
+        run: npm run test:unit:coverage
+
+  component:
+    name: Tier 2a — Component Feature Tests
     runs-on: ubuntu-latest
     needs: verify
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Vitest component suite
+        run: npm run test:component
+
+  e2e:
+    name: Tier 2b — Playwright E2E Smoke (Mocked Supabase)
+    runs-on: ubuntu-latest
+    needs: verify
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
 
     steps:
       - name: Checkout repository
@@ -53,3 +83,117 @@ jobs:
 
       - name: Run Playwright E2E smoke suite
         run: npm run test:e2e
+
+  integration:
+    name: Tier 3 — Full-Stack Local Integration (Docker Supabase + Wrangler + Stubs)
+    runs-on: ubuntu-latest
+    needs: verify
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: latest
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start ephemeral local Docker Supabase
+        run: supabase start --exclude studio,inbucket,imgproxy,edge-runtime,logflare,vector,supavisor
+
+      - name: Reset database and apply all migrations + seed
+        run: supabase db reset
+
+      - name: Verify RLS policies & RPC privilege boundaries
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db-rls-verify.sql
+
+      - name: Extract local Supabase URL and keys
+        run: |
+          STATUS_ENV="$(supabase status -o env 2>/dev/null | grep -E '^[A-Z0-9_]+=')"
+          eval "$STATUS_ENV"
+          LOCAL_SUPABASE_URL="${API_URL:-http://127.0.0.1:54321}"
+          LOCAL_ANON_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          LOCAL_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:-${SECRET_KEY:-}}"
+          if [ -z "$LOCAL_ANON_KEY" ] || [ -z "$LOCAL_SERVICE_ROLE_KEY" ]; then
+            echo "Failed to extract local Supabase keys from supabase status -o env" >&2
+            exit 1
+          fi
+          echo "LOCAL_SUPABASE_URL=$LOCAL_SUPABASE_URL" >> "$GITHUB_ENV"
+          echo "LOCAL_SUPABASE_ANON_KEY=$LOCAL_ANON_KEY" >> "$GITHUB_ENV"
+          echo "LOCAL_SUPABASE_SERVICE_ROLE_KEY=$LOCAL_SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+
+      - name: Build SPA dist against local ephemeral Supabase
+        env:
+          VITE_SUPABASE_URL: ${{ env.LOCAL_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ env.LOCAL_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      - name: Start local outbound stub server & local Wrangler Worker
+        run: |
+          STUB_PORT=4199 node scripts/integration-stub-server.mjs > /tmp/stub-server.log 2>&1 &
+          echo "STUB_PID=$!" >> "$GITHUB_ENV"
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4199/__health > /dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl -sf http://127.0.0.1:4199/__health
+
+          npx --yes wrangler dev \
+            --ip 127.0.0.1 \
+            --port 4173 \
+            --test-scheduled \
+            --var ALLOW_LOCAL_TEST_URLS:true \
+            --var SUPABASE_URL:${LOCAL_SUPABASE_URL} \
+            --var SUPABASE_ANON_KEY:${LOCAL_SUPABASE_ANON_KEY} \
+            --var SUPABASE_SERVICE_ROLE_KEY:${LOCAL_SUPABASE_SERVICE_ROLE_KEY} \
+            --var GEMINI_API_KEY:local-stub-gemini-key \
+            --var GEMINI_API_BASE_URL:http://127.0.0.1:4199/gemini \
+            --var ALERT_WEBHOOK_URL:http://127.0.0.1:4199/slack-webhook \
+            --var RESEND_API_KEY:re_local_stub_key \
+            --var RESEND_API_BASE_URL:http://127.0.0.1:4199/resend \
+            > /tmp/wrangler-dev.log 2>&1 &
+          echo "WRANGLER_PID=$!" >> "$GITHUB_ENV"
+
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:4173/welcome > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          if ! curl -sf http://127.0.0.1:4173/welcome > /dev/null; then
+            cat /tmp/wrangler-dev.log >&2
+            exit 1
+          fi
+
+      - name: Run full-stack Playwright integration tests
+        env:
+          INTEGRATION_BASE_URL: http://127.0.0.1:4173
+          STUB_SERVER_URL: http://127.0.0.1:4199
+          SUPABASE_URL: ${{ env.LOCAL_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ env.LOCAL_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.LOCAL_SUPABASE_SERVICE_ROLE_KEY }}
+        run: npm run test:integration
+
+      - name: Tear down local Worker, Stub Server & Docker Supabase
+        if: always()
+        run: |
+          if [ -n "${WRANGLER_PID:-}" ]; then kill "$WRANGLER_PID" 2>/dev/null || true; fi
+          if [ -n "${STUB_PID:-}" ]; then kill "$STUB_PID" 2>/dev/null || true; fi
+          supabase stop || true

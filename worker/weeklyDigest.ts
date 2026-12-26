@@ -5,6 +5,7 @@ export interface WeeklyDigestEnv {
   SUPABASE_SECRET_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   ALERT_WEBHOOK_URL?: string;
+  ALLOW_LOCAL_TEST_URLS?: string;
 }
 
 export interface WeeklyDigestMetrics {
@@ -123,15 +124,16 @@ export async function runWeeklyDigest(
   env: WeeklyDigestEnv,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ sent: boolean; reason?: string; metrics?: WeeklyDigestMetrics }> {
+  const allowLocalTestUrls = env.ALLOW_LOCAL_TEST_URLS === 'true';
   const supabaseUrl = env.SUPABASE_URL?.trim().replace(/\/+$/, '') ?? '';
   const serviceRoleKey = (env.SUPABASE_SECRET_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY)?.trim() ?? '';
   const webhookUrl = env.ALERT_WEBHOOK_URL?.trim() ?? '';
 
-  if (!isValidHttpsWebhookUrl(webhookUrl)) {
+  if (!isValidHttpsWebhookUrl(webhookUrl, allowLocalTestUrls)) {
     console.warn(JSON.stringify({ type: 'WEEKLY_DIGEST_SKIPPED', reason: 'missing_or_invalid_webhook' }));
     return { sent: false, reason: 'missing_or_invalid_webhook' };
   }
-  if (!isValidHttpsWebhookUrl(supabaseUrl) || !serviceRoleKey) {
+  if (!isValidHttpsWebhookUrl(supabaseUrl, allowLocalTestUrls) || !serviceRoleKey) {
     console.warn(JSON.stringify({ type: 'WEEKLY_DIGEST_SKIPPED', reason: 'missing_supabase_credentials' }));
     return { sent: false, reason: 'missing_supabase_credentials' };
   }

@@ -113,5 +113,13 @@ describe('worker/security', () => {
     const apiRes = applySecurityHeaders(new Response('{}'), false);
     expect(apiRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(apiRes.headers.get('Content-Security-Policy')).toBeNull();
+    expect(csp).not.toContain('http://127.0.0.1:*');
+
+    const localTestHtmlRes = applySecurityHeaders(new Response('<html></html>'), true, {
+      allowLocalTestUrls: true,
+    });
+    expect(localTestHtmlRes.headers.get('Content-Security-Policy') ?? '').toContain(
+      'http://127.0.0.1:*',
+    );
   });
 });

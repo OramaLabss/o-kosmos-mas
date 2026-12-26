@@ -3,6 +3,7 @@ import type { RoomState } from '../../../src/types/room';
 import {
   buildSanitizedRoomState,
   handleCustomizeRoomRequest,
+  resolveGeminiApiUrl,
   sanitizeKidHexColor,
 } from '../customize-room';
 
@@ -67,5 +68,39 @@ describe('functions/api/customize-room', () => {
     expect(data.ok).toBe(false);
     expect(data.fallback).toBe(true);
     expect(data.code).toBe('MISSING_API_KEY');
+  });
+
+  it('rejects loopback GEMINI_API_BASE_URL by default and permits http://127.0.0.1:* only when allowLocalTestUrls=true', async () => {
+    expect(resolveGeminiApiUrl()).toContain('https://generativelanguage.googleapis.com/');
+    expect(
+      resolveGeminiApiUrl({ geminiApiBaseUrl: 'http://127.0.0.1:4199/gemini' }),
+    ).toBeNull();
+    expect(
+      resolveGeminiApiUrl({
+        geminiApiBaseUrl: 'http://169.254.169.254/gemini',
+        allowLocalTestUrls: true,
+      }),
+    ).toBeNull();
+    expect(
+      resolveGeminiApiUrl({
+        geminiApiBaseUrl: 'http://127.0.0.1:4199/gemini',
+        allowLocalTestUrls: true,
+      }),
+    ).toBe('http://127.0.0.1:4199/gemini/v1beta/models/gemini-3.5-flash-lite:generateContent');
+
+    const blockedReq = new Request('https://example.com/api/customize-room', {
+      method: 'POST',
+      body: JSON.stringify({ transcript: 'space room', currentState: BASE_ROOM }),
+    });
+    const blockedRes = await handleCustomizeRoomRequest(blockedReq, 'stub-key', {
+      geminiApiBaseUrl: 'http://127.0.0.1:4199/gemini',
+      allowLocalTestUrls: false,
+    });
+    expect(blockedRes.status).toBe(500);
+    expect(await blockedRes.json()).toEqual({
+      ok: false,
+      fallback: true,
+      code: 'INVALID_GEMINI_BASE_URL',
+    });
   });
 });

@@ -42,6 +42,13 @@ describe('worker/alertDispatch', () => {
     expect(isValidHttpsWebhookUrl('https://user:pass@hooks.slack.com/services/a/b/c')).toBe(false);
     expect(isValidHttpsWebhookUrl('javascript:alert(1)')).toBe(false);
     expect(isValidHttpsWebhookUrl('')).toBe(false);
+
+    // Local test loopback URLs are rejected by default and ONLY permitted when allowLocalTestUrls=true
+    expect(isValidHttpsWebhookUrl('http://127.0.0.1:4199/slack-webhook')).toBe(false);
+    expect(isValidHttpsWebhookUrl('http://127.0.0.1:4199/slack-webhook', true)).toBe(true);
+    expect(isValidHttpsWebhookUrl('http://localhost:4199/slack-webhook', true)).toBe(false);
+    expect(isValidHttpsWebhookUrl('http://169.254.169.254/latest', true)).toBe(false);
+    expect(isValidHttpsWebhookUrl('http://user:pass@127.0.0.1:4199/slack-webhook', true)).toBe(false);
   });
 
   it('validates Telegram bot tokens without encoding the literal colon', () => {

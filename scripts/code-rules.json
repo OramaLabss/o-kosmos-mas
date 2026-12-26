@@ -1,0 +1,15 @@
+{
+  "maxLines": 500,
+  "maxUnitMocks": 10,
+  "excluded3dGlobs": [
+    "src/components/canvas/**/*.tsx"
+  ],
+  "excludedStaticDataGlobs": [
+    "src/core/data/**",
+    "**/types.ts",
+    "src/core/types.ts",
+    "src/types/**",
+    "src/main.tsx",
+    "src/vite-env.d.ts"
+  ]
+}

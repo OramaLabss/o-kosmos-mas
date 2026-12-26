@@ -4,6 +4,7 @@ import {
 } from '../functions/api/customize-room';
 import {
   dispatchErrorAlerts,
+  isValidHttpsWebhookUrl,
   type AlertDispatchEnv,
 } from './alertDispatch';
 import { runWeeklyDigest } from './weeklyDigest';
@@ -30,6 +31,8 @@ export interface WorkerEnv extends AlertDispatchEnv {
   SUPABASE_SECRET_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   GEMINI_API_KEY?: string;
+  GEMINI_API_BASE_URL?: string;
+  ALLOW_LOCAL_TEST_URLS?: string;
 }
 
 interface ErrorAlertPayload {
@@ -186,8 +189,13 @@ export default {
       if (!isAllowedOrigin(request)) {
         return jsonError({ ok: false, fallback: true, code: 'FORBIDDEN_ORIGIN' }, 403);
       }
-      if (env.SUPABASE_URL?.trim()) {
-        const auth = await verifySupabaseJwt(request, env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
+      const allowLocalTestUrls = env.ALLOW_LOCAL_TEST_URLS === 'true';
+      const supabaseUrl = env.SUPABASE_URL?.trim() ?? '';
+      if (supabaseUrl) {
+        if (!isValidHttpsWebhookUrl(supabaseUrl, allowLocalTestUrls)) {
+          return jsonError({ ok: false, fallback: true, code: 'INVALID_SUPABASE_URL' }, 500);
+        }
+        const auth = await verifySupabaseJwt(request, supabaseUrl, env.SUPABASE_ANON_KEY);
         if (!auth.ok) {
           return jsonError({ ok: false, fallback: true, code: auth.code }, 401);
         }
@@ -211,13 +219,18 @@ export default {
           appVersion,
         }),
       );
-      const res = await handleCustomizeRoomRequest(request, env.GEMINI_API_KEY);
+      const res = await handleCustomizeRoomRequest(request, env.GEMINI_API_KEY, {
+        geminiApiBaseUrl: env.GEMINI_API_BASE_URL,
+        allowLocalTestUrls,
+      });
       return applySecurityHeaders(res);
     }
 
     const assetRes = await env.ASSETS.fetch(request);
     const contentType = assetRes.headers.get('content-type') ?? '';
-    return applySecurityHeaders(assetRes, contentType.includes('text/html'));
+    return applySecurityHeaders(assetRes, contentType.includes('text/html'), {
+      allowLocalTestUrls: env.ALLOW_LOCAL_TEST_URLS === 'true',
+    });
   },
 
   async scheduled(

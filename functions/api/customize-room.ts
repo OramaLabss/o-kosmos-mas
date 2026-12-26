@@ -10,6 +10,14 @@ import {
 
 export interface Env {
   GEMINI_API_KEY?: string;
+  GEMINI_API_BASE_URL?: string;
+  ALLOW_LOCAL_TEST_URLS?: string;
+}
+
+export interface CustomizeRoomOptions {
+  geminiApiBaseUrl?: string;
+  allowLocalTestUrls?: boolean;
+  fetchImpl?: typeof fetch;
 }
 
 export interface PagesFunctionContext {
@@ -19,6 +27,38 @@ export interface PagesFunctionContext {
 
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+
+const PRIVATE_HOST_PATTERNS: readonly RegExp[] = [
+  /^localhost$/i,
+  /^127\./,
+  /^10\./,
+  /^169\.254\./,
+  /^192\.168\./,
+  /^172\.(1[6-9]|2\d|3[0-1])\./,
+  /^\[?::1\]?$/,
+  /^0\.0\.0\.0$/,
+];
+
+export function resolveGeminiApiUrl(options?: CustomizeRoomOptions): string | null {
+  const rawBase = options?.geminiApiBaseUrl?.trim();
+  if (!rawBase) return GEMINI_API_URL;
+  try {
+    const parsed = new URL(rawBase);
+    if (parsed.username || parsed.password || !parsed.hostname) return null;
+    const isLocalTestLoopback =
+      options?.allowLocalTestUrls === true &&
+      parsed.protocol === 'http:' &&
+      parsed.hostname === '127.0.0.1';
+    const isSafeHttps =
+      parsed.protocol === 'https:' &&
+      !PRIVATE_HOST_PATTERNS.some((re) => re.test(parsed.hostname));
+    if (!isLocalTestLoopback && !isSafeHttps) return null;
+    const cleanBase = rawBase.replace(/\/+$/, '');
+    return `${cleanBase}/v1beta/models/${GEMINI_MODEL}:generateContent`;
+  } catch {
+    return null;
+  }
+}
 
 const ALLOWED_THEMES: readonly ThemeId[] = ['cozy', 'space', 'dino', 'disco'];
 
@@ -300,7 +340,8 @@ export const onRequestOptions = async (): Promise<Response> => {
 
 export async function handleCustomizeRoomRequest(
   request: Request,
-  rawApiKey?: string
+  rawApiKey?: string,
+  options?: CustomizeRoomOptions
 ): Promise<Response> {
   const apiKey = rawApiKey?.trim();
   if (!apiKey || apiKey === 'your_gemini_api_key_here') {
@@ -310,6 +351,18 @@ export async function handleCustomizeRoomRequest(
       code: 'MISSING_API_KEY',
       message: 'GEMINI_API_KEY is not configured in serverless environment.',
     });
+  }
+
+  const geminiEndpoint = resolveGeminiApiUrl(options);
+  if (!geminiEndpoint) {
+    return jsonResponse(
+      {
+        ok: false,
+        fallback: true,
+        code: 'INVALID_GEMINI_BASE_URL',
+      },
+      500
+    );
   }
 
   let payload: { transcript?: unknown; currentState?: RoomState };
@@ -338,8 +391,10 @@ export async function handleCustomizeRoomRequest(
     props: (currentState.props ?? []).map((p) => ({ type: p.type, color: p.color ?? '#ffffff' })),
   };
 
+  const fetchFn = options?.fetchImpl ?? fetch;
+
   try {
-    const geminiRes = await fetch(GEMINI_API_URL, {
+    const geminiRes = await fetchFn(geminiEndpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -413,4 +468,7 @@ export async function handleCustomizeRoomRequest(
 }
 
 export const onRequestPost = async (context: PagesFunctionContext): Promise<Response> =>
-  handleCustomizeRoomRequest(context.request, context.env.GEMINI_API_KEY);
+  handleCustomizeRoomRequest(context.request, context.env.GEMINI_API_KEY, {
+    geminiApiBaseUrl: context.env.GEMINI_API_BASE_URL,
+    allowLocalTestUrls: context.env.ALLOW_LOCAL_TEST_URLS === 'true',
+  });

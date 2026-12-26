@@ -9,8 +9,8 @@
       "error",
       {
         "max": 500,
-        "skipBlankLines": true,
-        "skipComments": true
+        "skipBlankLines": false,
+        "skipComments": false
       }
     ],
     "import/max-dependencies": [
@@ -30,7 +30,13 @@
         "eslint/max-lines": "off",
         "import/max-dependencies": "off"
       }
+    },
+    {
+      "files": ["src/components/canvas/**/*.tsx"],
+      "rules": {
+        "eslint/max-lines": "off"
+      }
     }
   ],
-  "ignorePatterns": ["dist", "node_modules", "coverage", "public", "supabase", "playwright-report", "test-results"]
+  "ignorePatterns": ["dist", "node_modules", "coverage", "public", "supabase", "playwright-report", "playwright-report-integration", "test-results"]
 }

@@ -2,10 +2,12 @@ import { checkRateLimit } from './security';
 
 export interface AlertDispatchEnv {
   RESEND_API_KEY?: string;
+  RESEND_API_BASE_URL?: string;
   ALERT_EMAIL?: string;
   ALERT_WEBHOOK_URL?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
+  ALLOW_LOCAL_TEST_URLS?: string;
 }
 
 export interface NormalizedErrorAlert {
@@ -74,7 +76,21 @@ export function isValidTelegramBotToken(token: string): boolean {
   return TELEGRAM_TOKEN_RE.test(token.trim());
 }
 
-export function isValidHttpsWebhookUrl(rawUrl: string): boolean {
+export function isLocalLoopbackTestUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') return false;
+    if (parsed.username || parsed.password) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isValidHttpsWebhookUrl(rawUrl: string, allowLocalTestUrls = false): boolean {
+  if (allowLocalTestUrls && isLocalLoopbackTestUrl(rawUrl)) {
+    return true;
+  }
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:' || !parsed.hostname) return false;
@@ -194,11 +210,12 @@ export async function dispatchErrorAlerts(
     return { sentChannels: [] };
   }
 
+  const allowLocalTestUrls = env.ALLOW_LOCAL_TEST_URLS === 'true';
   const resendKey = env.RESEND_API_KEY?.trim() ?? '';
   const webhookUrl = env.ALERT_WEBHOOK_URL?.trim() ?? '';
   const telegramToken = env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
   const telegramChatId = env.TELEGRAM_CHAT_ID?.trim() ?? '';
-  const validWebhook = isValidHttpsWebhookUrl(webhookUrl);
+  const validWebhook = isValidHttpsWebhookUrl(webhookUrl, allowLocalTestUrls);
   const validTelegram = Boolean(telegramChatId) && isValidTelegramBotToken(telegramToken);
 
   if (!resendKey && !validWebhook && !validTelegram) {
@@ -221,8 +238,13 @@ export async function dispatchErrorAlerts(
 
   if (resendKey) {
     const alertTo = env.ALERT_EMAIL?.trim() || 'anthony.ladas@oramadigital.dev';
+    const rawResendBase = env.RESEND_API_BASE_URL?.trim().replace(/\/+$/, '') ?? '';
+    const resendEndpoint =
+      allowLocalTestUrls && rawResendBase && isLocalLoopbackTestUrl(rawResendBase)
+        ? `${rawResendBase}/emails`
+        : 'https://api.resend.com/emails';
     tasks.push(
-      fetchImpl('https://api.resend.com/emails', {
+      fetchImpl(resendEndpoint, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${resendKey}`,

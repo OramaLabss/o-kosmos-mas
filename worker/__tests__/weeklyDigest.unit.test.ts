@@ -130,4 +130,38 @@ describe('worker/weeklyDigest', () => {
     expect(noSupabase.reason).toBe('missing_supabase_credentials');
     expect(fakeFetch).not.toHaveBeenCalled();
   });
+
+  it('rejects http://127.0.0.1:* by default and permits it only when ALLOW_LOCAL_TEST_URLS=true', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const fakeFetch = vi.fn<typeof fetch>(async (url) => {
+      if (String(url).includes('/rest/v1/rpc/worker_get_weekly_digest')) {
+        return new Response(JSON.stringify(SAMPLE_METRICS), { status: 200 });
+      }
+      return new Response('{"ok":true}', { status: 200 });
+    });
+
+    const blockedByDefault = await runWeeklyDigest(
+      {
+        SUPABASE_URL: 'http://127.0.0.1:54321',
+        SUPABASE_SERVICE_ROLE_KEY: 'eyJ_local_service_role',
+        ALERT_WEBHOOK_URL: 'http://127.0.0.1:4199/slack-webhook',
+      },
+      fakeFetch,
+    );
+    expect(blockedByDefault.sent).toBe(false);
+    expect(fakeFetch).not.toHaveBeenCalled();
+
+    const allowedForLocalHarness = await runWeeklyDigest(
+      {
+        ALLOW_LOCAL_TEST_URLS: 'true',
+        SUPABASE_URL: 'http://127.0.0.1:54321',
+        SUPABASE_SERVICE_ROLE_KEY: 'eyJ_local_service_role',
+        ALERT_WEBHOOK_URL: 'http://127.0.0.1:4199/slack-webhook',
+      },
+      fakeFetch,
+    );
+    expect(allowedForLocalHarness.sent).toBe(true);
+    expect(fakeFetch).toHaveBeenCalledTimes(2);
+  });
 });
