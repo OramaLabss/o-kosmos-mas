@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   Building2,
@@ -19,12 +20,17 @@ import {
 } from '../../components/ui/MythPrimitives';
 import type { AdminDashboardData } from '../../core/types';
 import {
+  fetchAdminActivityRetention,
+  type AdminActivityRetentionData,
+} from '../../services/adminActivityRetention';
+import {
   fetchAdminDashboard,
   fetchAdminErrors,
   type AdminAppErrorLog,
 } from '../../services/platformAdmin';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
+import { ActivityRetentionTab } from './ActivityRetentionTab';
 import type { AdminSection } from './adminUtils';
 import { ContentAuditPanel } from './ContentAuditPanel';
 import { ErrorMonitorTab } from './ErrorMonitorTab';
@@ -47,14 +53,17 @@ export function PlatformAdminScreen() {
 
   const [appErrors, setAppErrors] = useState<AdminAppErrorLog[]>([]);
   const [openErrorCount, setOpenErrorCount] = useState(0);
+  const [activityData, setActivityData] = useState<AdminActivityRetentionData | null>(null);
+  const [activityError, setActivityError] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async (showFeedback = false) => {
     setLoading(true);
     setError(null);
     try {
-      const [res, errRes] = await Promise.all([
+      const [res, errRes, actRes] = await Promise.all([
         fetchAdminDashboard(),
         fetchAdminErrors('all', 100),
+        fetchAdminActivityRetention(30),
       ]);
       if (!res.ok || !res.data) {
         setError(res.error ?? 'Could not load Platform Admin dashboard.');
@@ -64,6 +73,13 @@ export function PlatformAdminScreen() {
       if (errRes.ok) {
         setAppErrors(errRes.errors);
         setOpenErrorCount(errRes.openCount);
+      }
+      if (actRes.ok && actRes.data) {
+        setActivityData(actRes.data);
+        setActivityError(null);
+      } else if (!actRes.ok) {
+        setActivityData(null);
+        setActivityError(actRes.error ?? 'Could not load activity and retention analytics.');
       }
       if (showFeedback) {
         showToast({ message: 'Admin dashboard refreshed', tone: 'olive' });
@@ -79,9 +95,10 @@ export function PlatformAdminScreen() {
 
     const run = async () => {
       try {
-        const [res, errRes] = await Promise.all([
+        const [res, errRes, actRes] = await Promise.all([
           fetchAdminDashboard(),
           fetchAdminErrors('all', 100),
+          fetchAdminActivityRetention(30),
         ]);
         if (cancelled) return;
         if (!res.ok || !res.data) {
@@ -93,6 +110,13 @@ export function PlatformAdminScreen() {
         if (errRes.ok) {
           setAppErrors(errRes.errors);
           setOpenErrorCount(errRes.openCount);
+        }
+        if (actRes.ok && actRes.data) {
+          setActivityData(actRes.data);
+          setActivityError(null);
+        } else if (!actRes.ok) {
+          setActivityData(null);
+          setActivityError(actRes.error ?? 'Could not load activity and retention analytics.');
         }
       } finally {
         if (!cancelled) {
@@ -180,9 +204,11 @@ export function PlatformAdminScreen() {
                 ? 'School Access & Monetisation Control'
                 : section === 'parents'
                   ? 'Family Accounts & Student Profiles'
-                  : section === 'errors'
-                    ? 'Application Errors & Diagnostics'
-                    : 'Game Images, Translations & Scoring Audit'}
+                  : section === 'activity'
+                    ? 'Player Activity, Frequency & Drop-Off Retention'
+                    : section === 'errors'
+                      ? 'Application Errors & Diagnostics'
+                      : 'Game Images, Translations & Scoring Audit'}
             </p>
             <h1 className="mt-1 text-2xl font-black tracking-tight text-aegean-navy sm:text-3xl">
               Platform Owner Console
@@ -255,6 +281,20 @@ export function PlatformAdminScreen() {
           <button
             type="button"
             role="tab"
+            aria-selected={section === 'activity'}
+            onClick={() => setSection('activity')}
+            className={`myth-tactile inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black transition-colors ${
+              section === 'activity'
+                ? 'bg-aegean-navy text-cycladic-white'
+                : 'text-aegean-navy-muted hover:text-aegean-navy'
+            }`}
+          >
+            <Activity className="h-4 w-4" />
+            <span>Activity &amp; Retention</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={section === 'errors'}
             onClick={() => setSection('errors')}
             className={`myth-tactile inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black transition-colors ${
@@ -309,6 +349,13 @@ export function PlatformAdminScreen() {
           />
         ) : section === 'parents' ? (
           <ParentsAdminTab dashboard={dashboard} loading={loading} />
+        ) : section === 'activity' ? (
+          <ActivityRetentionTab
+            data={activityData}
+            loading={loading}
+            error={activityError}
+            onRetry={handleSilentRefresh}
+          />
         ) : section === 'errors' ? (
           <ErrorMonitorTab
             appErrors={appErrors}

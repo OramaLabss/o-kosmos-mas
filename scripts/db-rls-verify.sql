@@ -179,6 +179,12 @@ BEGIN
   END IF;
 
   RAISE NOTICE 'OK: Teacher A isolated from School B classroom and unlinked children.';
+
+  -- Non-admin must be denied access to admin_get_activity_retention RPC
+  IF coalesce((public.admin_get_activity_retention(30) ->> 'ok')::boolean, false) THEN
+    RAISE EXCEPTION 'NON-ADMIN WAS ALLOWED TO CALL admin_get_activity_retention';
+  END IF;
+  RAISE NOTICE 'OK: Non-admin denied admin_get_activity_retention.';
 END $$;
 
 ROLLBACK;
