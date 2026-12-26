@@ -72,6 +72,12 @@ describe('villageStarShop catalog & reactions', () => {
 
     expect(isVillagePropUnlocked(null, sandBucket)).toBe(false);
     expect(isVillagePropUnlocked(undefined, sandBucket)).toBe(false);
+    expect(
+      isVillagePropUnlocked(
+        { unlockedGifts: null as unknown as string[] },
+        sandBucket,
+      ),
+    ).toBe(false);
     expect(getUnlockedVillagePropIds(null)).toEqual([]);
 
     const child = makeChild({

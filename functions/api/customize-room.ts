@@ -367,7 +367,11 @@ export async function handleCustomizeRoomRequest(
 
   let payload: { transcript?: unknown; currentState?: RoomState };
   try {
-    payload = (await request.json()) as { transcript?: unknown; currentState?: RoomState };
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return jsonResponse({ ok: false, fallback: true, code: 'INVALID_JSON' }, 400);
+    }
+    payload = parsed as { transcript?: unknown; currentState?: RoomState };
   } catch {
     return jsonResponse({ ok: false, fallback: true, code: 'INVALID_JSON' }, 400);
   }
@@ -376,7 +380,12 @@ export async function handleCustomizeRoomRequest(
     typeof payload.transcript === 'string' ? payload.transcript.trim().slice(0, 280) : '';
   const currentState = payload.currentState;
 
-  if (!transcript || !currentState || typeof currentState !== 'object') {
+  if (
+    !transcript ||
+    !currentState ||
+    typeof currentState !== 'object' ||
+    Array.isArray(currentState)
+  ) {
     return jsonResponse({ ok: false, fallback: true, code: 'MISSING_INPUT' }, 400);
   }
 

@@ -37,4 +37,23 @@ describe('Village Trophies & Rewards Catalog Integrity', () => {
     expect(isTrophyUnlockedForChild(child, VILLAGE_TROPHIES[0])).toBe(true);
     expect(isTrophyUnlockedForChild(child, VILLAGE_TROPHIES[7])).toBe(false);
   });
+
+  it('handles null, undefined, non-array, and malformed unlockedGifts defensively', () => {
+    expect(isTrophyUnlockedForChild(null, VILLAGE_TROPHIES[0])).toBe(false);
+    expect(isTrophyUnlockedForChild(undefined, VILLAGE_TROPHIES[0])).toBe(false);
+    expect(getUnlockedTrophiesForChild(null)).toEqual([]);
+    expect(getUnlockedTrophiesForChild(undefined)).toEqual([]);
+
+    expect(
+      isTrophyUnlockedForChild(
+        { unlockedGifts: null as unknown as string[] },
+        VILLAGE_TROPHIES[0],
+      ),
+    ).toBe(false);
+    expect(
+      getUnlockedTrophiesForChild({
+        unlockedGifts: [null, 42, 'golden lyre'] as unknown as string[],
+      }).map((t) => t.id),
+    ).toEqual(['trophy_golden_lyre']);
+  });
 });

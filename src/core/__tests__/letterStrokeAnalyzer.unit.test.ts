@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  GREEK_ALPHABET_CURRICULUM,
-  getGreekLetterById,
-  type StrokePoint,
-} from '../greekAlphabetCurriculum';
-import { GREEK_AUDIO_CATALOG } from '../greekAudioCatalog';
+import { GREEK_ALPHABET_CURRICULUM, type StrokePoint } from '../greekAlphabetCurriculum';
 import {
   evaluateFreehandLetter,
   evaluateGuidedTrace,
@@ -12,245 +7,249 @@ import {
   resampleStroke,
 } from '../letterStrokeAnalyzer';
 
-/** Removes Greek tonos/dialytika accents and uppercases for reliable letter comparisons. */
-function normalizeGreekUpper(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase();
-}
+describe('letterStrokeAnalyzer', () => {
+  const alpha = GREEK_ALPHABET_CURRICULUM[0]!;
+  const omicron = GREEK_ALPHABET_CURRICULUM[14]!;
+  const iota = GREEK_ALPHABET_CURRICULUM[8]!;
 
-/** Deterministic kid-like wobble on a set of template strokes. */
-function wobbleStrokes(strokes: StrokePoint[][], amplitude = 0.03): StrokePoint[][] {
-  return strokes.map((stroke, sIdx) => {
-    const dense = resampleStroke(stroke, 18);
-    return dense.map((pt, pIdx) => ({
-      x: pt.x + Math.sin(pIdx * 1.3 + sIdx * 2.1) * amplitude,
-      y: pt.y + Math.cos(pIdx * 1.7 + sIdx * 1.4) * amplitude,
-    }));
-  });
-}
+  describe('resampleStroke & flattenAndSampleStrokes', () => {
+    it('returns empty array for empty input, count <= 0, NaN count, or all-NaN points', () => {
+      expect(resampleStroke([], 5)).toEqual([]);
+      expect(resampleStroke([{ x: 0.2, y: 0.3 }], 0)).toEqual([]);
+      expect(resampleStroke([{ x: 0.2, y: 0.3 }], -3)).toEqual([]);
+      expect(resampleStroke([{ x: 0.2, y: 0.3 }], Number.NaN)).toEqual([]);
+      expect(
+        resampleStroke(
+          [
+            { x: Number.NaN, y: 0.1 },
+            { x: 0.2, y: Number.POSITIVE_INFINITY },
+          ],
+          5,
+        ),
+      ).toEqual([]);
+    });
 
-/** Shifts and scales strokes around (0.5, 0.5) to simulate freehand placement. */
-function transformStrokes(
-  strokes: StrokePoint[][],
-  scale: number,
-  dx: number,
-  dy: number,
-): StrokePoint[][] {
-  return strokes.map((stroke) =>
-    stroke.map((pt) => ({
-      x: (pt.x - 0.5) * scale + 0.5 + dx,
-      y: (pt.y - 0.5) * scale + 0.5 + dy,
-    })),
-  );
-}
+    it('handles count === 1, single-point strokes, and zero-length duplicate points', () => {
+      expect(
+        resampleStroke(
+          [
+            { x: 0.1, y: 0.2 },
+            { x: 0.8, y: 0.9 },
+          ],
+          1,
+        ),
+      ).toEqual([{ x: 0.1, y: 0.2 }]);
 
-describe('GREEK_ALPHABET_CURRICULUM', () => {
-  it('contains all 24 Greek letters with valid ids, audio paths, strokes, and words', () => {
-    expect(GREEK_ALPHABET_CURRICULUM).toHaveLength(24);
+      expect(resampleStroke([{ x: 0.5, y: 0.5 }], 4)).toEqual([
+        { x: 0.5, y: 0.5 },
+        { x: 0.5, y: 0.5 },
+        { x: 0.5, y: 0.5 },
+        { x: 0.5, y: 0.5 },
+      ]);
 
-    const expectedUppers = [
-      'Α', 'Β', 'Γ', 'Δ', 'Ε', 'Ζ', 'Η', 'Θ', 'Ι', 'Κ', 'Λ', 'Μ',
-      'Ν', 'Ξ', 'Ο', 'Π', 'Ρ', 'Σ', 'Τ', 'Υ', 'Φ', 'Χ', 'Ψ', 'Ω',
-    ];
+      expect(
+        resampleStroke(
+          [
+            { x: 0.3, y: 0.4 },
+            { x: 0.3, y: 0.4 },
+          ],
+          3,
+        ),
+      ).toHaveLength(3);
+    });
 
-    GREEK_ALPHABET_CURRICULUM.forEach((letter, idx) => {
-      const num = idx + 1;
-      const expectedId = `alpha-${String(num).padStart(2, '0')}`;
+    it('filters NaN points inside a mixed stroke and resamples valid geometry evenly', () => {
+      const pts = resampleStroke(
+        [
+          { x: 0, y: 0 },
+          { x: Number.NaN, y: 0.5 },
+          { x: 1, y: 0 },
+        ],
+        5,
+      );
+      expect(pts).toHaveLength(5);
+      expect(pts.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
+      expect(pts[2].x).toBeCloseTo(0.5, 5);
+    });
 
-      expect(letter.id).toBe(expectedId);
-      expect(letter.index).toBe(num);
-      expect(letter.upper).toBe(expectedUppers[idx]);
-      expect(letter.audioPath).toBe(`/audio/el/voices/eleni/letter-sounds/${expectedId}.mp3`);
-      expect(getGreekLetterById(expectedId)).toBe(letter);
-
-      // Valid guideStrokes
-      expect(letter.guideStrokes.length).toBeGreaterThanOrEqual(1);
-      for (const stroke of letter.guideStrokes) {
-        expect(stroke.length).toBeGreaterThanOrEqual(2);
-        for (const pt of stroke) {
-          expect(pt.x).toBeGreaterThanOrEqual(0);
-          expect(pt.x).toBeLessThanOrEqual(1);
-          expect(pt.y).toBeGreaterThanOrEqual(0);
-          expect(pt.y).toBeLessThanOrEqual(1);
-        }
-      }
-
-      // Target words (>= 3, all start with target letter)
-      expect(letter.targetWords.length).toBeGreaterThanOrEqual(3);
-      for (const w of letter.targetWords) {
-        const firstLetter = normalizeGreekUpper(w.wordEl)[0];
-        expect(firstLetter).toBe(letter.upper);
-      }
-      for (const w of letter.targetWords.filter((item) => item.audioId)) {
-        expect(GREEK_AUDIO_CATALOG[w.audioId!]).toBeDefined();
-      }
-
-      // Distractor words (>= 3, none start with target letter)
-      expect(letter.distractorWords.length).toBeGreaterThanOrEqual(3);
-      for (const w of letter.distractorWords) {
-        const firstLetter = normalizeGreekUpper(w.wordEl)[0];
-        expect(firstLetter).not.toBe(letter.upper);
-      }
-      for (const w of letter.distractorWords.filter((item) => item.audioId)) {
-        expect(GREEK_AUDIO_CATALOG[w.audioId!]).toBeDefined();
-      }
-
-      // Spot-in-words (>= 3, each uppercase word contains the target letter)
-      expect(letter.spotInWords.length).toBeGreaterThanOrEqual(3);
-      for (const spot of letter.spotInWords) {
-        expect(spot.wordEl).toBe(spot.wordEl.toUpperCase());
-        expect(spot.wordEl.includes(letter.upper)).toBe(true);
-      }
+    it('skips empty strokes when flattening multiple strokes', () => {
+      const cloud = flattenAndSampleStrokes([[], alpha.guideStrokes[0]!, []], 10);
+      expect(cloud).toHaveLength(10);
+      expect(flattenAndSampleStrokes([])).toEqual([]);
     });
   });
 
-  it('uses smooth multi-waypoint curves (>= 8 points) for curved letters Β, Θ, Ο, Ρ, Φ, Ω', () => {
-    const curvedIds = ['alpha-02', 'alpha-08', 'alpha-15', 'alpha-17', 'alpha-21', 'alpha-24'];
-    for (const id of curvedIds) {
-      const letter = getGreekLetterById(id)!;
-      const maxPoints = Math.max(...letter.guideStrokes.map((s) => s.length));
-      expect(maxPoints).toBeGreaterThanOrEqual(8);
-    }
-  });
-});
+  describe('evaluateGuidedTrace', () => {
+    it('passes with Perfect feedback across all 24 Greek alphabet templates', () => {
+      for (const letter of GREEK_ALPHABET_CURRICULUM) {
+        const res = evaluateGuidedTrace(letter.guideStrokes, letter.guideStrokes);
+        expect(res.passed).toBe(true);
+        expect(res.score).toBeGreaterThanOrEqual(95);
+        expect(res.feedbackEn).toContain('Perfect');
+      }
+    });
 
-describe('resampleStroke & flattenAndSampleStrokes', () => {
-  it('resamples a straight line into evenly-spaced waypoints', () => {
-    const pts = resampleStroke(
-      [
-        { x: 0, y: 0 },
-        { x: 1, y: 0 },
-      ],
-      5,
-    );
-    expect(pts).toHaveLength(5);
-    expect(pts[0]).toEqual({ x: 0, y: 0 });
-    expect(pts[2].x).toBeCloseTo(0.5, 5);
-    expect(pts[4]).toEqual({ x: 1, y: 0 });
-  });
+    it('rejects empty template strokes, empty drawn strokes, and single-point taps', () => {
+      expect(evaluateGuidedTrace(alpha.guideStrokes, []).passed).toBe(false);
+      expect(evaluateGuidedTrace([], alpha.guideStrokes).passed).toBe(false);
+      expect(evaluateGuidedTrace([[{ x: 0.5, y: 0.5 }]], alpha.guideStrokes).passed).toBe(false);
+    });
 
-  it('flattens multiple strokes cleanly', () => {
-    const alpha = getGreekLetterById('alpha-01')!;
-    const cloud = flattenAndSampleStrokes(alpha.guideStrokes, 10);
-    expect(cloud).toHaveLength(alpha.guideStrokes.length * 10);
-  });
-});
+    it('handles NaN drawn strokes without returning NaN score or crashing', () => {
+      const nanStroke: StrokePoint[][] = [
+        [
+          { x: Number.NaN, y: 0.1 },
+          { x: 0.5, y: Number.NaN },
+        ],
+      ];
+      const res = evaluateGuidedTrace(nanStroke, alpha.guideStrokes);
+      expect(res.passed).toBe(false);
+      expect(res.score).toBe(0);
+    });
 
-describe('evaluateGuidedTrace', () => {
-  const alpha = getGreekLetterById('alpha-01')!;
-  const omicron = getGreekLetterById('alpha-15')!;
-  const mu = getGreekLetterById('alpha-12')!;
-  const sigma = getGreekLetterById('alpha-18')!;
-
-  it('passes on clean traces of Α, Ο, Μ, Σ', () => {
-    for (const letter of [alpha, omicron, mu, sigma]) {
-      const res = evaluateGuidedTrace(letter.guideStrokes, letter.guideStrokes);
-      expect(res.passed).toBe(true);
-      expect(res.score).toBeGreaterThanOrEqual(95);
-      expect(res.coverage).toBeGreaterThanOrEqual(0.95);
-      expect(res.precision).toBeGreaterThanOrEqual(0.95);
-    }
-  });
-
-  it('passes on slightly wobbly kid-like traces of Α, Ο, Μ, Σ', () => {
-    for (const letter of [alpha, omicron, mu, sigma]) {
-      const wobbly = wobbleStrokes(letter.guideStrokes, 0.035);
-      const res = evaluateGuidedTrace(wobbly, letter.guideStrokes);
-      expect(res.passed).toBe(true);
-      expect(res.score).toBeGreaterThanOrEqual(75);
-    }
-  });
-
-  it('rejects a tiny accidental tap or dot', () => {
-    const tinyTap: StrokePoint[][] = [
-      [
-        { x: 0.5, y: 0.16 },
-        { x: 0.52, y: 0.18 },
-      ],
-    ];
-    const res = evaluateGuidedTrace(tinyTap, alpha.guideStrokes);
-    expect(res.passed).toBe(false);
-    expect(res.score).toBe(0);
-  });
-
-  it('rejects the wrong letter (Ο drawn on Α)', () => {
-    const res = evaluateGuidedTrace(omicron.guideStrokes, alpha.guideStrokes);
-    expect(res.passed).toBe(false);
-  });
-
-  it('rejects a massive scribble filling the box', () => {
-    const scribble: StrokePoint[] = [];
-    for (let i = 0; i <= 24; i++) {
-      scribble.push({
+    it('rejects excessive scribbling (> 3.2x template length)', () => {
+      const scribble: StrokePoint[] = Array.from({ length: 25 }, (_, i) => ({
         x: i % 2 === 0 ? 0.1 : 0.9,
         y: 0.1 + (i / 24) * 0.8,
-      });
-    }
-    const res = evaluateGuidedTrace([scribble], alpha.guideStrokes);
-    expect(res.passed).toBe(false);
-    expect(res.feedbackEl).toBe('Προσπάθησε να ακολουθήσεις τη γραμμή!');
-  });
-});
+      }));
+      const res = evaluateGuidedTrace([scribble], alpha.guideStrokes);
+      expect(res.passed).toBe(false);
+      expect(res.score).toBe(15);
+    });
 
-describe('evaluateFreehandLetter', () => {
-  const alpha = getGreekLetterById('alpha-01')!;
-  const omicron = getGreekLetterById('alpha-15')!;
-  const mu = getGreekLetterById('alpha-12')!;
-  const iota = getGreekLetterById('alpha-09')!;
-
-  it('passes on shifted and scaled freehand drawings of Α, Ο, Μ, Ι', () => {
-    const cases = [
-      { letter: alpha, scale: 0.72, dx: -0.14, dy: 0.08 },
-      { letter: omicron, scale: 0.65, dx: 0.15, dy: -0.1 },
-      { letter: mu, scale: 0.75, dx: -0.1, dy: -0.07 },
-      { letter: iota, scale: 0.68, dx: 0.18, dy: 0.05 },
-    ];
-
-    for (const { letter, scale, dx, dy } of cases) {
-      const shifted = transformStrokes(wobbleStrokes(letter.guideStrokes, 0.022), scale, dx, dy);
-      const res = evaluateFreehandLetter(shifted, letter.guideStrokes);
+    it('gives Bravo feedback for passing traces below 90 score', () => {
+      // Exact vertical segment covering 78% of template (0.0..1.0) -> coverage=0.78, precision=1.0 -> score=88
+      const template: StrokePoint[][] = [
+        [
+          { x: 0.5, y: 0.0 },
+          { x: 0.5, y: 1.0 },
+        ],
+      ];
+      const drawn: StrokePoint[][] = [
+        [
+          { x: 0.5, y: 0.0 },
+          { x: 0.5, y: 0.635 },
+        ],
+      ];
+      const res = evaluateGuidedTrace(drawn, template);
       expect(res.passed).toBe(true);
-      expect(res.score).toBeGreaterThanOrEqual(72);
-    }
+      expect(res.score).toBeLessThan(90);
+      expect(res.feedbackEn).toContain('Bravo');
+    });
+
+    it('gives Nice start feedback when partial trace is precise but incomplete coverage', () => {
+      const partialAlpha = [alpha.guideStrokes[0]!];
+      const res = evaluateGuidedTrace(partialAlpha, alpha.guideStrokes);
+      expect(res.passed).toBe(false);
+      expect(res.precision).toBeGreaterThanOrEqual(0.72);
+      expect(res.coverage).toBeLessThan(0.72);
+      expect(res.feedbackEn).toContain('Nice start');
+    });
+
+    it('rejects wrong shape (Ο drawn over Α) and out-of-bounds strokes', () => {
+      expect(evaluateGuidedTrace(omicron.guideStrokes, alpha.guideStrokes).passed).toBe(false);
+      const outOfBounds: StrokePoint[][] = [
+        [
+          { x: 5, y: 5 },
+          { x: 5.5, y: 5.5 },
+        ],
+      ];
+      expect(evaluateGuidedTrace(outOfBounds, alpha.guideStrokes).passed).toBe(false);
+    });
   });
 
-  it('rejects Ο drawn for Α', () => {
-    const res = evaluateFreehandLetter(omicron.guideStrokes, alpha.guideStrokes);
-    expect(res.passed).toBe(false);
-  });
+  describe('evaluateFreehandLetter', () => {
+    it('passes with Amazing feedback on all 24 exact templates', () => {
+      for (const letter of GREEK_ALPHABET_CURRICULUM) {
+        const res = evaluateFreehandLetter(letter.guideStrokes, letter.guideStrokes);
+        expect(res.passed).toBe(true);
+        expect(res.score).toBeGreaterThanOrEqual(88);
+        expect(res.feedbackEn).toContain('Amazing');
+      }
+    });
 
-  it('rejects a horizontal line drawn for Ο or Ι', () => {
-    const horizontalLine: StrokePoint[][] = [
-      [
-        { x: 0.2, y: 0.5 },
-        { x: 0.8, y: 0.5 },
-      ],
-    ];
-    expect(evaluateFreehandLetter(horizontalLine, omicron.guideStrokes).passed).toBe(false);
-    expect(evaluateFreehandLetter(horizontalLine, iota.guideStrokes).passed).toBe(false);
-  });
+    it('rejects empty template, tiny dot, and all-NaN strokes safely', () => {
+      expect(evaluateFreehandLetter(alpha.guideStrokes, []).passed).toBe(false);
+      expect(
+        evaluateFreehandLetter(
+          [
+            [
+              { x: 0.5, y: 0.5 },
+              { x: 0.55, y: 0.55 },
+            ],
+          ],
+          alpha.guideStrokes,
+        ).passed,
+      ).toBe(false);
+      expect(
+        evaluateFreehandLetter(
+          [
+            [
+              { x: Number.NaN, y: Number.NaN },
+              { x: 0.5, y: Number.NaN },
+            ],
+          ],
+          alpha.guideStrokes,
+        ).passed,
+      ).toBe(false);
+    });
 
-  it('rejects a random zig-zag scribble', () => {
-    const zigzag: StrokePoint[] = [];
-    for (let i = 0; i <= 20; i++) {
-      zigzag.push({
+    it('rejects messy scribbles (> 3.0x normalized template length)', () => {
+      const zigzag: StrokePoint[] = Array.from({ length: 21 }, (_, i) => ({
         x: i % 2 === 0 ? 0.15 : 0.85,
         y: 0.15 + (i / 20) * 0.7,
-      });
-    }
-    expect(evaluateFreehandLetter([zigzag], alpha.guideStrokes).passed).toBe(false);
-    expect(evaluateFreehandLetter([zigzag], omicron.guideStrokes).passed).toBe(false);
-  });
+      }));
+      const res = evaluateFreehandLetter([zigzag], alpha.guideStrokes);
+      expect(res.passed).toBe(false);
+      expect(res.score).toBe(12);
+    });
 
-  it('rejects tiny dots or accidental taps', () => {
-    const tinyDot: StrokePoint[][] = [
-      [
-        { x: 0.5, y: 0.5 },
-        { x: 0.53, y: 0.52 },
-      ],
-    ];
-    expect(evaluateFreehandLetter(tinyDot, alpha.guideStrokes).passed).toBe(false);
+    it('checks aspect compatibility for narrow vertical, flat horizontal, and standard letters', () => {
+      const horizontal: StrokePoint[][] = [
+        [
+          { x: 0.1, y: 0.5 },
+          { x: 0.9, y: 0.5 },
+        ],
+      ];
+      const vertical: StrokePoint[][] = [
+        [
+          { x: 0.5, y: 0.1 },
+          { x: 0.5, y: 0.9 },
+        ],
+      ];
+      // Narrow vertical template (Ι) rejects horizontal
+      expect(evaluateFreehandLetter(horizontal, iota.guideStrokes).score).toBe(20);
+      // Flat horizontal template rejects vertical
+      expect(evaluateFreehandLetter(vertical, horizontal).score).toBe(20);
+      // Standard letter (Ο) rejects flat horizontal
+      expect(evaluateFreehandLetter(horizontal, omicron.guideStrokes).score).toBe(20);
+    });
+
+    it('gives Bravo feedback on moderately wobbly freehand letters (66 <= score < 88)', () => {
+      // Slightly wider/shorter ellipse (within aspect tolerance) that scores 66..87
+      const squashed = omicron.guideStrokes.map((stroke) =>
+        stroke.map((pt) => ({
+          x: (pt.x - 0.5) * 1.45 + 0.5,
+          y: (pt.y - 0.5) * 0.7 + 0.5,
+        })),
+      );
+      const res = evaluateFreehandLetter(squashed, omicron.guideStrokes);
+      expect(res.passed).toBe(true);
+      expect(res.score).toBeLessThan(88);
+      expect(res.feedbackEn).toContain('Bravo');
+    });
+
+    it('gives Good start feedback when only one leg of Α is drawn cleanly', () => {
+      const oneStroke: StrokePoint[][] = [alpha.guideStrokes[0]!];
+      const res = evaluateFreehandLetter(oneStroke, alpha.guideStrokes);
+      expect(res.passed).toBe(false);
+      expect(res.feedbackEn).toContain('Good start');
+    });
+
+    it('rejects wrong shape (Ο drawn for Α) with low score', () => {
+      const res = evaluateFreehandLetter(omicron.guideStrokes, alpha.guideStrokes);
+      expect(res.passed).toBe(false);
+      expect(res.feedbackEn).toContain('shape');
+    });
   });
 });

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { GREEK_AUDIO_CATALOG } from '../greekAudioCatalog';
-import { filterWordsByTheme, ISLAND_QUESTS, VOCAB_THEMES } from '../islandQuests';
+import {
+  filterWordsByTheme,
+  ISLAND_QUESTS,
+  VOCAB_THEMES,
+  WORD_EMOJI_MAP,
+  type VocabThemeKey,
+} from '../islandQuests';
 import { CURRICULUM_LEVELS } from '../levelRelease';
 import { DEFAULT_VOCABULARY_WORDS } from '../miniGamesEngine';
 
@@ -30,5 +36,21 @@ describe('8-Island Odyssey Quests & Curriculum Vocabulary Themes', () => {
       const filtered = filterWordsByTheme(DEFAULT_VOCABULARY_WORDS, theme.key);
       expect(filtered.length, `Empty theme ${theme.key}`).toBeGreaterThanOrEqual(4);
     }
+    expect(Object.keys(WORD_EMOJI_MAP).length).toBeGreaterThan(0);
+  });
+
+  it('returns a shallow copy of all words for "all" or unknown theme keys and handles empty input', () => {
+    const allCopy = filterWordsByTheme(DEFAULT_VOCABULARY_WORDS, 'all');
+    expect(allCopy).toEqual(DEFAULT_VOCABULARY_WORDS);
+    expect(allCopy).not.toBe(DEFAULT_VOCABULARY_WORDS);
+
+    const unknownCopy = filterWordsByTheme(
+      DEFAULT_VOCABULARY_WORDS,
+      'theme_does_not_exist' as VocabThemeKey,
+    );
+    expect(unknownCopy).toEqual(DEFAULT_VOCABULARY_WORDS);
+    expect(unknownCopy).not.toBe(DEFAULT_VOCABULARY_WORDS);
+
+    expect(filterWordsByTheme([], 'animals' as VocabThemeKey)).toEqual([]);
   });
 });

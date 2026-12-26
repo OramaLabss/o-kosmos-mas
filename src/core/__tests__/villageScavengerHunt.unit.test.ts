@@ -9,6 +9,7 @@ import {
   VILLAGE_DISCOVERY_ITEMS,
   VILLAGE_ZONES,
   buildScavengerHuntRound,
+  getVillageZoneById,
   type VillageZoneId,
 } from '../villageScavengerHunt';
 
@@ -73,6 +74,18 @@ describe('Village Scavenger Hunt & Zones Catalog', () => {
 
     // Deterministic output for the same seed
     expect(buildScavengerHuntRound(42)).toEqual(round);
+  });
+
+  it('resolves zones by ID with safe fallback to home, and handles unseeded/non-finite seeds', () => {
+    expect(getVillageZoneById('beach').labelEn).toBe('Aegean Beach');
+    expect(getVillageZoneById('agora').id).toBe('agora');
+    expect(getVillageZoneById('unknown_zone' as VillageZoneId).id).toBe('home');
+
+    for (const seed of [undefined, Number.NaN, Number.POSITIVE_INFINITY, -1, 0]) {
+      const round = buildScavengerHuntRound(seed);
+      expect(round).toHaveLength(4);
+      expect(new Set(round.map((i) => i.zoneId)).size).toBe(4);
+    }
   });
 });
 

@@ -75,7 +75,8 @@ export function buildListenMatchRounds(
       ? candidatePool
       : DEFAULT_VOCABULARY_WORDS.filter((w) => Boolean(w.imageUrl));
 
-  const shuffledTargets = seededShuffle(usable, seed).slice(0, Math.min(roundCount, usable.length));
+  const safeRoundCount = Math.max(0, Math.min(roundCount, usable.length));
+  const shuffledTargets = seededShuffle(usable, seed).slice(0, safeRoundCount);
 
   return shuffledTargets.map((target, idx) => {
     const seenVisualKeys = new Set<string>([target.imageUrl ?? target.id]);
@@ -149,14 +150,14 @@ export function buildLetterBuilderRounds(
     );
     selected = selectProgressiveSlice(
       sortedByDifficulty,
-      Math.min(roundCount, sortedByDifficulty.length),
+      Math.max(0, Math.min(roundCount, sortedByDifficulty.length)),
       level,
       seed,
     ).sort(
       (a, b) => normalizeGreekLetters(a.wordEl).length - normalizeGreekLetters(b.wordEl).length,
     );
   } else {
-    selected = seededShuffle(pool, seed).slice(0, Math.min(roundCount, pool.length));
+    selected = seededShuffle(pool, seed).slice(0, Math.max(0, Math.min(roundCount, pool.length)));
   }
 
   return selected.map((word, idx) => {
@@ -203,11 +204,13 @@ export function calculateMiniGameStars(
   accuracy: number,
   hintsUsed: number,
 ): { stars: 1 | 2 | 3; score: number } {
-  const clampedAcc = Math.max(0, Math.min(1, accuracy));
-  const penalty = Math.min(0.25, hintsUsed * 0.05);
+  const safeAcc = Number.isFinite(accuracy) ? accuracy : 0;
+  const safeHints = Number.isFinite(hintsUsed) && hintsUsed > 0 ? hintsUsed : 0;
+  const clampedAcc = Math.max(0, Math.min(1, safeAcc));
+  const penalty = Math.min(0.25, safeHints * 0.05);
   const score = Math.max(10, Math.min(100, Math.round((clampedAcc - penalty * 0.5) * 100)));
 
-  if (clampedAcc >= 0.85 && hintsUsed <= 1) {
+  if (clampedAcc >= 0.85 && safeHints <= 1) {
     return { stars: 3, score };
   }
   if (clampedAcc >= 0.6) {

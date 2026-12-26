@@ -87,19 +87,20 @@ function normalizePoints(points: StrokePoint[], box: BoundingBox, scale: number)
  * Resamples a single stroke into `count` evenly-spaced waypoints along its arc length.
  */
 export function resampleStroke(points: StrokePoint[], count: number): StrokePoint[] {
-  if (points.length === 0 || count <= 0) return [];
-  if (count === 1) return [{ x: points[0].x, y: points[0].y }];
-  if (points.length === 1) {
-    return Array.from({ length: count }, () => ({ x: points[0].x, y: points[0].y }));
+  const validPoints = points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  if (validPoints.length === 0 || !Number.isFinite(count) || count <= 0) return [];
+  if (count === 1) return [{ x: validPoints[0].x, y: validPoints[0].y }];
+  if (validPoints.length === 1) {
+    return Array.from({ length: count }, () => ({ x: validPoints[0].x, y: validPoints[0].y }));
   }
 
   const cumulative: number[] = [0];
-  for (let i = 1; i < points.length; i++) {
-    cumulative.push(cumulative[i - 1] + dist(points[i - 1], points[i]));
+  for (let i = 1; i < validPoints.length; i++) {
+    cumulative.push(cumulative[i - 1] + dist(validPoints[i - 1], validPoints[i]));
   }
   const totalLen = cumulative[cumulative.length - 1];
   if (totalLen < 1e-6) {
-    return Array.from({ length: count }, () => ({ x: points[0].x, y: points[0].y }));
+    return Array.from({ length: count }, () => ({ x: validPoints[0].x, y: validPoints[0].y }));
   }
 
   const resampled: StrokePoint[] = [];
@@ -114,8 +115,8 @@ export function resampleStroke(points: StrokePoint[], count: number): StrokePoin
     const segEnd = cumulative[segIdx + 1];
     const segLen = segEnd - segStart;
     const t = segLen > 1e-6 ? Math.min(1, Math.max(0, (targetDist - segStart) / segLen)) : 0;
-    const p0 = points[segIdx];
-    const p1 = points[segIdx + 1];
+    const p0 = validPoints[segIdx];
+    const p1 = validPoints[segIdx + 1];
     resampled.push({
       x: p0.x + (p1.x - p0.x) * t,
       y: p0.y + (p1.y - p0.y) * t,

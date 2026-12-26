@@ -121,4 +121,28 @@ describe('deviceViewportMatrix (10-Device Mobile & Foldable UX Audit)', () => {
       expect(contentRatio).toBeGreaterThanOrEqual(MIN_CONTENT_HEIGHT_RATIO);
     }
   });
+
+  it('handles lookup misses and boundary/non-finite dimensions defensively', () => {
+    expect(getDeviceViewportById('unknown-device')).toBeUndefined();
+    expect(getDeviceViewportById('')).toBeUndefined();
+
+    // Compact viewport exact boundaries (width < 640 or height < 700)
+    expect(isCompactViewport(639, 800)).toBe(true);
+    expect(isCompactViewport(640, 700)).toBe(false);
+    expect(isCompactViewport(800, 699)).toBe(true);
+
+    // Foldable unfolded viewport exact boundaries (w: 680..1024, h: 640..960, aspect <= 1.35)
+    expect(isFoldableUnfoldedViewport(679, 680)).toBe(false);
+    expect(isFoldableUnfoldedViewport(1025, 900)).toBe(false);
+    expect(isFoldableUnfoldedViewport(800, 639)).toBe(false);
+    expect(isFoldableUnfoldedViewport(800, 961)).toBe(false);
+    expect(isFoldableUnfoldedViewport(950, 640)).toBe(false); // aspect 1.484 > 1.35
+    expect(isFoldableUnfoldedViewport(680, 640)).toBe(true); // aspect 1.0625 <= 1.35
+    expect(isFoldableUnfoldedViewport(1024, 960)).toBe(true);
+
+    // Non-finite chrome budgets return 0
+    expect(estimateChromeBudgetPx(Number.NaN)).toBe(0);
+    expect(estimateChromeBudgetPx(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(estimateChromeBudgetPx(Number.NEGATIVE_INFINITY)).toBe(0);
+  });
 });

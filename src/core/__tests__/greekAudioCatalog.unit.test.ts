@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GREEK_AUDIO_CATALOG, WEEKLY_PRACTICE_WORDS } from '../greekAudioCatalog';
+import {
+  GREEK_AUDIO_CATALOG,
+  WEEKLY_PRACTICE_WORDS,
+  type GreekAudioId,
+} from '../greekAudioCatalog';
 import { AESOP_FABLES } from '../levelRelease';
 
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
@@ -92,9 +96,12 @@ describe('Greek MP3 Audio & Artwork Asset Integrity (Zero-TTS Contract)', () => 
   });
 
   it('ensures all weekly practice words exist in the Greek audio catalog', () => {
+    expect(new Set(WEEKLY_PRACTICE_WORDS).size).toBe(WEEKLY_PRACTICE_WORDS.length);
     for (const id of WEEKLY_PRACTICE_WORDS) {
       expect(GREEK_AUDIO_CATALOG[id]).toBeDefined();
       expect(GREEK_AUDIO_CATALOG[id].phonetic).toBeTruthy();
     }
+    expect(GREEK_AUDIO_CATALOG['' as GreekAudioId]).toBeUndefined();
+    expect(GREEK_AUDIO_CATALOG['word_does_not_exist' as GreekAudioId]).toBeUndefined();
   });
 });

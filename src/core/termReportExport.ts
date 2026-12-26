@@ -6,10 +6,11 @@ import { sanitizeSafeImageUrl } from './urlSafety';
 
 function escapeCsvField(value: string | number): string {
   const str = String(value ?? '');
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  const safeStr = typeof value === 'string' && /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  if (/[",\r\n]/.test(safeStr)) {
+    return `"${safeStr.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safeStr;
 }
 
 function escapeHtml(value: string | number): string {

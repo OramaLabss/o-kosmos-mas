@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GCSE_ALL_LEVEL_IDS,
   GCSE_DIFFICULTY_META,
   GCSE_DIFFICULTY_ORDER,
   GCSE_EXAM_TASKS,
@@ -9,6 +10,9 @@ import {
   GCSE_VERB_TENSES,
   GCSE_VOCABULARY,
   estimateGcseBand,
+  getGcseExamPackByLevelId,
+  getGcseThemeByLevelId,
+  getGcseVerbTenseByLevelId,
   getGcseVocabForTheme,
   type GcsePronounKey,
   type GcseVerbTense,
@@ -122,8 +126,39 @@ describe('GCSE Greek (Pearson Edexcel 1GK0) Curriculum', () => {
 
   it('estimates GCSE grade bands cleanly across score percentages', () => {
     expect(estimateGcseBand(95, true).gradeLabel).toContain('8–9');
+    expect(estimateGcseBand(90, false).gradeLabel).toBe('Grade 5 / 8–9');
     expect(estimateGcseBand(78, true).gradeLabel).toContain('6–7');
+    expect(estimateGcseBand(75, false).gradeLabel).toBe('Grade 4–5');
+    expect(estimateGcseBand(55, false).gradeLabel).toBe('Grade 4–5');
     expect(estimateGcseBand(62, false).gradeLabel).toContain('4–5');
     expect(estimateGcseBand(40, false).gradeLabel).toContain('2–3');
+    expect(estimateGcseBand(0).gradeLabel).toBe('Grade 2–3');
+    expect(estimateGcseBand(-10).gradeLabel).toBe('Grade 2–3');
+    expect(estimateGcseBand(120, true).gradeLabel).toBe('Grade 8–9');
+    expect(estimateGcseBand(Number.NaN).gradeLabel).toBe('Grade 2–3');
+  });
+
+  it('resolves themes, verb tenses, exam packs, and unfiltered vocab with safe lookup misses', () => {
+    expect(GCSE_ALL_LEVEL_IDS).toHaveLength(10);
+
+    expect(getGcseThemeByLevelId('gcse-theme-1')?.id).toBe('theme-1');
+    expect(getGcseThemeByLevelId('gcse-theme-unknown')).toBeUndefined();
+    expect(getGcseThemeByLevelId('')).toBeUndefined();
+
+    expect(getGcseVerbTenseByLevelId('gcse-verbs-present')?.tense).toBe('present');
+    expect(getGcseVerbTenseByLevelId('gcse-verbs-unknown')).toBeUndefined();
+    expect(getGcseVerbTenseByLevelId('')).toBeUndefined();
+
+    expect(getGcseExamPackByLevelId('gcse-exam-foundation')).toBe(
+      GCSE_EXAM_TASKS['gcse-exam-foundation'],
+    );
+    expect(getGcseExamPackByLevelId('gcse-exam-higher')).toBe(GCSE_EXAM_TASKS['gcse-exam-higher']);
+    expect(getGcseExamPackByLevelId('gcse-theme-1')).toBeUndefined();
+    expect(getGcseExamPackByLevelId('')).toBeUndefined();
+
+    const allTheme1 = getGcseVocabForTheme('gcse-theme-1');
+    const allTheme1Explicit = getGcseVocabForTheme('gcse-theme-1', 'all');
+    expect(allTheme1).toEqual(allTheme1Explicit);
+    expect(allTheme1.length).toBeGreaterThanOrEqual(16);
   });
 });

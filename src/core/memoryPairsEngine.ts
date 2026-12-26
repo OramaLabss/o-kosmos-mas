@@ -257,6 +257,8 @@ export function buildAgoraMemoryDeck(
   seed?: number,
   level?: MiniGameLevel,
 ): AgoraMemoryCard[] {
+  const safePairCount = Number.isFinite(pairCount) ? Math.max(0, Math.floor(pairCount)) : 0;
+  if (safePairCount === 0) return [];
   const source = (words.length > 0 ? words : DEFAULT_VOCABULARY_WORDS).map((w) => ({
     ...w,
     imageUrl: w.imageUrl ?? WORD_IMAGE_MAP[w.id] ?? null,
@@ -267,7 +269,7 @@ export function buildAgoraMemoryDeck(
   const illustrated = source.filter((w) => Boolean(w.imageUrl));
   const distinctIllustrated = new Set(illustrated.map((w) => w.imageUrl)).size;
   // For colour/shape themes, keep all themed words (they use paint splatter / shape SVG visuals).
-  const pool = !isColorOrShapeTheme && distinctIllustrated >= pairCount ? illustrated : source;
+  const pool = !isColorOrShapeTheme && distinctIllustrated >= safePairCount ? illustrated : source;
 
   // Deduplicate by imageUrl when present (so shared cover photos appear once),
   // or by word.id for colour/shape/emoji cards.
@@ -297,11 +299,11 @@ export function buildAgoraMemoryDeck(
 
     // If this is a mixed Colours & Shapes deck, balance both colours and shapes per level!
     if (colorsInPool.length >= 2 && shapesInPool.length >= 2) {
-      const half = Math.floor(pairCount / 2);
+      const half = Math.floor(safePairCount / 2);
       const pickedColors = selectProgressiveSlice(colorsInPool, half, level, seed);
       const pickedShapes = selectProgressiveSlice(
         shapesInPool,
-        pairCount - pickedColors.length,
+        safePairCount - pickedColors.length,
         level,
         seed !== undefined ? seed + 29 : undefined,
       );
@@ -312,13 +314,13 @@ export function buildAgoraMemoryDeck(
       );
       visuallyDistinct = selectProgressiveSlice(
         sorted,
-        Math.min(pairCount, sorted.length),
+        Math.min(safePairCount, sorted.length),
         level,
         seed,
       );
     }
   } else {
-    visuallyDistinct = deduplicate(seededShuffle(pool, seed)).slice(0, pairCount);
+    visuallyDistinct = deduplicate(seededShuffle(pool, seed)).slice(0, safePairCount);
   }
 
   const cards: AgoraMemoryCard[] = visuallyDistinct.flatMap((word) => [

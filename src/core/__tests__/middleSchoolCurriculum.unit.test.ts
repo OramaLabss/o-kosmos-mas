@@ -178,5 +178,10 @@ describe('Middle School (Years 3–6) Curriculum Data Integrity', () => {
     expect(getMiddleSchoolGameKind('ms-dialogue-1')).toBe('dialogue');
     expect(getMiddleSchoolGameKind('ms-dialogue-2')).toBe('dialogue');
     expect(getMiddleSchoolGameKind('level-1')).toBeNull();
+    expect(getMiddleSchoolGameKind('')).toBeNull();
+
+    expect(getArticleItemsForLevel('ms-articles-99')).toEqual([]);
+    expect(getSentenceItemsForLevel('ms-sentences-99')).toEqual([]);
+    expect(getDialogueItemsForLevel('')).toEqual([]);
   });
 });

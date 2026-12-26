@@ -100,6 +100,7 @@ export function alignTimingsToBodyWords(
       if (
         matchedIdx + 1 < timings.length &&
         normTimings[matchedIdx].length < target.length &&
+        normTimings[matchedIdx + 1].length > 0 &&
         target.endsWith(normTimings[matchedIdx + 1])
       ) {
         endSec = timings[matchedIdx + 1][1];
@@ -168,14 +169,21 @@ export function resolveActiveStoryWord(params: {
   const bodyWords = params.tokens.filter((t) => t.isWord).map((t) => t.raw);
   const totalWords = bodyWords.length;
 
-  if (!params.isActive || totalWords === 0 || params.currentTime <= 0.01) {
+  if (
+    !params.isActive ||
+    totalWords === 0 ||
+    !Number.isFinite(params.currentTime) ||
+    params.currentTime <= 0.01
+  ) {
     return { activeWordIndex: -1, spokenThroughIndex: -1, totalWords, inPromptOrOutro: false };
   }
 
+  const fallbackDuration =
+    Number.isFinite(params.duration) && params.duration > 0 ? params.duration : totalWords * 0.45;
   const ranges: Array<readonly [number, number] | null> =
     params.timings && params.timings.length > 0
       ? alignTimingsToBodyWords(bodyWords, params.timings)
-      : buildWeightedWordRanges(params.tokens, params.duration > 0 ? params.duration : totalWords * 0.45);
+      : buildWeightedWordRanges(params.tokens, fallbackDuration);
 
   const t = params.currentTime + 0.06; // slight 60ms perceptual lead so highlight feels instantaneous
   let lastStarted = -1;
@@ -221,7 +229,7 @@ export function getWordStartFraction(params: {
   duration: number;
   timings?: readonly StoryWordTiming[];
 }): number | null {
-  if (params.duration <= 0 || params.wordIndex < 0) return null;
+  if (!Number.isFinite(params.duration) || params.duration <= 0 || params.wordIndex < 0) return null;
   const bodyWords = params.tokens.filter((t) => t.isWord).map((t) => t.raw);
   const ranges: Array<readonly [number, number] | null> =
     params.timings && params.timings.length > 0

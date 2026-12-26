@@ -308,8 +308,11 @@ export function resolveSolidCollisions(
   props: readonly PropItem[],
   radius = CHAR_COLLISION_RADIUS
 ): [number, number] {
-  let x = Math.max(ROOM_MIN_X, Math.min(ROOM_MAX_X, rawX));
-  let z = Math.max(ROOM_MIN_Z, Math.min(ROOM_MAX_Z, rawZ));
+  const safeRawX = Number.isNaN(rawX) ? 0 : rawX;
+  const safeRawZ = Number.isNaN(rawZ) ? 0 : rawZ;
+  const safeRadius = Number.isFinite(radius) && radius >= 0 ? radius : CHAR_COLLISION_RADIUS;
+  let x = Math.max(ROOM_MIN_X, Math.min(ROOM_MAX_X, safeRawX));
+  let z = Math.max(ROOM_MIN_Z, Math.min(ROOM_MAX_Z, safeRawZ));
   const obstacles = getSolidObstacles(props);
 
   for (let pass = 0; pass < 3; pass++) {
@@ -321,30 +324,30 @@ export function resolveSolidCollisions(
       const dz = z - closestZ;
       const distSq = dx * dx + dz * dz;
 
-      if (distSq < radius * radius) {
+      if (distSq < safeRadius * safeRadius) {
         moved = true;
         if (distSq > 1e-6) {
           // Circle overlaps outside edge/corner of AABB
           const dist = Math.sqrt(distSq);
-          const push = radius - dist + 0.005;
+          const push = safeRadius - dist + 0.005;
           x += (dx / dist) * push;
           z += (dz / dist) * push;
         } else {
           // Point is strictly inside AABB — push out via nearest IN-BOUNDS room face
           const dLeft =
-            box.minX - radius - 0.01 >= ROOM_MIN_X ? Math.abs(x - box.minX) : Infinity;
+            box.minX - safeRadius - 0.01 >= ROOM_MIN_X ? Math.abs(x - box.minX) : Infinity;
           const dRight =
-            box.maxX + radius + 0.01 <= ROOM_MAX_X ? Math.abs(box.maxX - x) : Infinity;
+            box.maxX + safeRadius + 0.01 <= ROOM_MAX_X ? Math.abs(box.maxX - x) : Infinity;
           const dTop =
-            box.minZ - radius - 0.01 >= ROOM_MIN_Z ? Math.abs(z - box.minZ) : Infinity;
+            box.minZ - safeRadius - 0.01 >= ROOM_MIN_Z ? Math.abs(z - box.minZ) : Infinity;
           const dBottom =
-            box.maxZ + radius + 0.01 <= ROOM_MAX_Z ? Math.abs(box.maxZ - z) : Infinity;
+            box.maxZ + safeRadius + 0.01 <= ROOM_MAX_Z ? Math.abs(box.maxZ - z) : Infinity;
           const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
 
-          if (minEdge === dLeft) x = box.minX - radius - 0.01;
-          else if (minEdge === dRight) x = box.maxX + radius + 0.01;
-          else if (minEdge === dTop) z = box.minZ - radius - 0.01;
-          else if (Number.isFinite(dBottom)) z = box.maxZ + radius + 0.01;
+          if (minEdge === dLeft) x = box.minX - safeRadius - 0.01;
+          else if (minEdge === dRight) x = box.maxX + safeRadius + 0.01;
+          else if (minEdge === dTop) z = box.minZ - safeRadius - 0.01;
+          else if (Number.isFinite(dBottom)) z = box.maxZ + safeRadius + 0.01;
         }
 
         x = Math.max(ROOM_MIN_X, Math.min(ROOM_MAX_X, x));

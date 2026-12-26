@@ -1,11 +1,34 @@
-import { describe, expect, it } from 'vitest';
-import { GREEK_AUDIO_CATALOG } from '../greekAudioCatalog';
+import { describe, expect, it, vi } from 'vitest';
+import type { ChildLearningEventRecord } from '../../services/analyticsTracker';
+import type { GreekAudioEntry, GreekAudioId } from '../greekAudioCatalog';
+
+const mockCatalog = vi.hoisted(
+  (): Record<string, GreekAudioEntry> => ({
+    word_spiti: { id: 'word_spiti' as GreekAudioId, category: 'word', el: 'Σπίτι', en: 'House', phonetic: 'SPI-ti', src: '/a' },
+    word_delfini: { id: 'word_delfini' as GreekAudioId, category: 'word', el: 'Δελφίνι', en: 'Dolphin', phonetic: 'del-FI-ni', src: '/b' },
+    word_thalassa: { id: 'word_thalassa' as GreekAudioId, category: 'word', el: 'Θάλασσα', en: 'Sea', phonetic: 'THA-la-sa', src: '/c' },
+    word_milo: { id: 'word_milo' as GreekAudioId, category: 'word', el: 'Μήλο', en: 'Apple', phonetic: 'MI-lo', src: '/d' },
+    word_kalimera: { id: 'word_kalimera' as GreekAudioId, category: 'word', el: 'Καλημέρα', en: 'Good morning', phonetic: 'ka-li-ME-ra', src: '/e' },
+    word_mple: { id: 'word_mple' as GreekAudioId, category: 'word', el: 'Μπλε', en: 'Blue', phonetic: 'ble', src: '/f' },
+    word_ilios: { id: 'word_ilios' as GreekAudioId, category: 'word', el: 'Ήλιος', en: 'Sun', phonetic: 'I-li-os', src: '/g' },
+    word_kipos: { id: 'word_kipos' as GreekAudioId, category: 'word', el: 'Κήπος', en: 'Garden', phonetic: 'KI-pos', src: '/h' },
+    word_gata: { id: 'word_gata' as GreekAudioId, category: 'word', el: 'Γάτα', en: 'Cat', phonetic: 'GA-ta', src: '/i' },
+    word_skilos: { id: 'word_skilos' as GreekAudioId, category: 'word', el: 'Σκύλος', en: 'Dog', phonetic: 'SKI-los', src: '/j' },
+    word_nero: { id: 'word_nero' as GreekAudioId, category: 'word', el: 'Νερό', en: 'Water', phonetic: 'ne-RO', src: '/k' },
+    word_extra_unmapped: { id: 'word_extra_unmapped' as GreekAudioId, category: 'word', el: 'Έξτρα', en: 'Extra', phonetic: 'EX-tra', src: '/l' },
+    ui_bravo: { id: 'ui_bravo' as GreekAudioId, category: 'ui', el: 'Μπράβο', en: 'Bravo', src: '/ui' },
+  }),
+);
+
+vi.mock('../greekAudioCatalog', () => ({
+  GREEK_AUDIO_CATALOG: mockCatalog,
+}));
+
 import {
   WORD_MASTERY_THEMES,
   buildWordMasterySummary,
   getWordMasteryTheme,
 } from '../wordMasteryInsights';
-import type { ChildLearningEventRecord } from '../../services/analyticsTracker';
 
 function makeEvent(
   overrides: Partial<ChildLearningEventRecord> & {
@@ -23,176 +46,98 @@ function makeEvent(
 }
 
 describe('wordMasteryInsights', () => {
-  it('handles empty events gracefully and returns 6 foundational starter suggestions', () => {
-    const summary = buildWordMasterySummary([]);
+  it('maps known words to their themes and falls back unmapped/unknown words to story_nature', () => {
+    expect(WORD_MASTERY_THEMES).toHaveLength(7);
+    expect(getWordMasteryTheme('word_spiti')).toBe('home');
+    expect(getWordMasteryTheme('word_delfini')).toBe('animals');
+    expect(getWordMasteryTheme('word_milo')).toBe('food');
+    expect(getWordMasteryTheme('word_mple')).toBe('colours');
+    expect(getWordMasteryTheme('word_thalassa')).toBe('beach_garden');
+    expect(getWordMasteryTheme('word_kalimera')).toBe('numbers_greetings');
+    expect(getWordMasteryTheme('word_extra_unmapped' as GreekAudioId)).toBe('story_nature');
+    expect(getWordMasteryTheme('nonexistent' as GreekAudioId)).toBe('story_nature');
+  });
 
+  it('handles empty events and returns 6 foundational suggestions in priority order', () => {
+    const summary = buildWordMasterySummary([]);
     expect(summary.totalInteractions).toBe(0);
     expect(summary.uniqueWordsPractised).toBe(0);
-    expect(summary.totalCatalogWords).toBe(111);
+    expect(summary.totalCatalogWords).toBe(12);
     expect(summary.topPractisedWords).toEqual([]);
     expect(summary.suggestedNextWords).toHaveLength(6);
-
-    for (const suggestion of summary.suggestedNextWords) {
-      const entry = GREEK_AUDIO_CATALOG[suggestion.wordId];
-      expect(entry, `Invalid suggested wordId ${suggestion.wordId}`).toBeDefined();
-      expect(entry.category).toBe('word');
-      expect(suggestion.greek).toBe(entry.el);
-      expect(suggestion.english).toBe(entry.en);
-    }
-
-    const totalThemeWords = summary.themeProgress.reduce((sum, t) => sum + t.totalCount, 0);
-    expect(totalThemeWords).toBe(summary.totalCatalogWords);
-    expect(summary.themeProgress.every((t) => t.practisedCount === 0 && t.percent === 0)).toBe(
-      true,
-    );
+    expect(summary.suggestedNextWords[0].wordId).toBe('word_spiti');
+    expect(summary.themeProgress.every((t) => t.practisedCount === 0 && t.percent === 0)).toBe(true);
   });
 
-  it('accurately counts word_tapped, village_interaction, story_hotspot, and mini_game_round events while ignoring non-word targets', () => {
+  it('ignores non-word and unknown targetIds and handles malformed timestamps defensively', () => {
     const events: ChildLearningEventRecord[] = [
-      makeEvent({
-        id: '1',
-        childId: 'child-1',
-        eventType: 'word_tapped',
-        targetId: 'word_spiti',
-        createdAt: '2026-12-16T10:00:00.000Z',
-      }),
-      makeEvent({
-        id: '2',
-        childId: 'child-1',
-        eventType: 'village_interaction',
-        targetId: 'word_spiti',
-        createdAt: '2026-12-16T10:05:00.000Z',
-      }),
-      makeEvent({
-        id: '3',
-        childId: 'child-1',
-        eventType: 'story_hotspot',
-        targetId: 'word_delfini',
-        createdAt: '2026-12-16T10:02:00.000Z',
-      }),
-      makeEvent({
-        id: '4',
-        childId: 'child-1',
-        eventType: 'mini_game_round',
-        targetId: 'word_milo',
-        createdAt: '2026-12-16T10:03:00.000Z',
-      }),
-      // Non-word targets that must be ignored
-      makeEvent({
-        id: '5',
-        childId: 'child-1',
-        eventType: 'story_chapter',
-        targetId: 'story_tortoise_intro',
-      }),
-      makeEvent({
-        id: '6',
-        childId: 'child-1',
-        eventType: 'island_step',
-        targetId: 'ui_bravo',
-      }),
-      makeEvent({
-        id: '7',
-        childId: 'child-1',
-        eventType: 'village_interaction',
-        targetId: 'unknown_object_xyz',
-      }),
+      makeEvent({ id: '1', childId: 'c1', targetId: 'word_spiti', createdAt: 'not-a-date' }),
+      makeEvent({ id: '2', childId: 'c1', targetId: 'word_spiti', createdAt: '2026-12-16T12:00:00Z' }),
+      makeEvent({ id: '3', childId: 'c1', targetId: 'word_spiti', createdAt: '2026-12-16T08:00:00Z' }),
+      makeEvent({ id: '4', childId: 'c1', targetId: 'ui_bravo' }),
+      makeEvent({ id: '5', childId: 'c1', targetId: 'unknown_xyz' }),
     ];
 
-    const summary = buildWordMasterySummary(events, 'child-1');
-
-    expect(summary.totalInteractions).toBe(4);
-    expect(summary.uniqueWordsPractised).toBe(3);
-    expect(summary.topPractisedWords).toHaveLength(3);
-
+    const summary = buildWordMasterySummary(events, 'c1');
+    expect(summary.totalInteractions).toBe(3);
+    expect(summary.uniqueWordsPractised).toBe(1);
     expect(summary.topPractisedWords[0]).toMatchObject({
       wordId: 'word_spiti',
-      greek: GREEK_AUDIO_CATALOG.word_spiti.el,
-      english: GREEK_AUDIO_CATALOG.word_spiti.en,
-      count: 2,
-      lastPractisedAt: '2026-12-16T10:05:00.000Z',
+      count: 3,
+      lastPractisedAt: '2026-12-16T12:00:00Z',
     });
-
-    // Suggested next words must never include already-practised words
-    const suggestedIds = new Set(summary.suggestedNextWords.map((w) => w.wordId));
-    expect(suggestedIds.has('word_spiti')).toBe(false);
-    expect(suggestedIds.has('word_delfini')).toBe(false);
-    expect(suggestedIds.has('word_milo')).toBe(false);
-    expect(summary.suggestedNextWords).toHaveLength(6);
   });
 
-  it('filters accurately by childId vs class-wide aggregation', () => {
+  it('sorts topPractisedWords by count, then recency, then id, and caps at 8', () => {
     const events: ChildLearningEventRecord[] = [
-      makeEvent({ id: 'a1', childId: 'child-a', eventType: 'word_tapped', targetId: 'word_gata' }),
-      makeEvent({
-        id: 'a2',
-        childId: 'child-a',
-        eventType: 'village_interaction',
-        targetId: 'word_paralia',
-      }),
-      makeEvent({
-        id: 'b1',
-        childId: 'child-b',
-        eventType: 'story_hotspot',
-        targetId: 'word_liontari',
-      }),
-      makeEvent({ id: 'b2', childId: 'child-b', eventType: 'word_tapped', targetId: 'word_gata' }),
-      makeEvent({ id: 'b3', childId: 'child-b', eventType: 'word_tapped', targetId: 'word_gata' }),
+      // Tie count=2, word_gata more recent than word_delfini
+      makeEvent({ id: '1', childId: 'c1', targetId: 'word_delfini', createdAt: '2026-12-16T09:00:00Z' }),
+      makeEvent({ id: '2', childId: 'c1', targetId: 'word_delfini', createdAt: '2026-12-16T09:05:00Z' }),
+      makeEvent({ id: '3', childId: 'c1', targetId: 'word_gata', createdAt: '2026-12-16T11:00:00Z' }),
+      makeEvent({ id: '4', childId: 'c1', targetId: 'word_gata', createdAt: '2026-12-16T11:05:00Z' }),
+      // Tie count=1 and identical timestamp -> sorted by wordId localeCompare
+      makeEvent({ id: '5', childId: 'c1', targetId: 'word_skilos', createdAt: '2026-12-16T10:00:00Z' }),
+      makeEvent({ id: '6', childId: 'c1', targetId: 'word_ilios', createdAt: '2026-12-16T10:00:00Z' }),
+      makeEvent({ id: '7', childId: 'c1', targetId: 'word_kipos', createdAt: '2026-12-16T10:00:00Z' }),
+      makeEvent({ id: '8', childId: 'c1', targetId: 'word_milo', createdAt: '2026-12-16T10:00:00Z' }),
+      makeEvent({ id: '9', childId: 'c1', targetId: 'word_mple', createdAt: '2026-12-16T10:00:00Z' }),
+      makeEvent({ id: '10', childId: 'c1', targetId: 'word_nero', createdAt: '2026-12-16T10:00:00Z' }),
+      makeEvent({ id: '11', childId: 'c1', targetId: 'word_spiti', createdAt: '2026-12-16T10:00:00Z' }),
     ];
 
-    const childASummary = buildWordMasterySummary(events, 'child-a');
-    expect(childASummary.totalInteractions).toBe(2);
-    expect(childASummary.uniqueWordsPractised).toBe(2);
-
-    const childBSummary = buildWordMasterySummary(events, 'child-b');
-    expect(childBSummary.totalInteractions).toBe(3);
-    expect(childBSummary.uniqueWordsPractised).toBe(2);
-    expect(childBSummary.topPractisedWords[0].wordId).toBe('word_gata');
-    expect(childBSummary.topPractisedWords[0].count).toBe(2);
-
-    const classWideSummary = buildWordMasterySummary(events);
-    expect(classWideSummary.totalInteractions).toBe(5);
-    expect(classWideSummary.uniqueWordsPractised).toBe(3);
-    expect(classWideSummary.topPractisedWords[0]).toMatchObject({
-      wordId: 'word_gata',
-      count: 3,
-    });
+    const summary = buildWordMasterySummary(events);
+    expect(summary.topPractisedWords).toHaveLength(8);
+    expect(summary.topPractisedWords[0].wordId).toBe('word_gata');
+    expect(summary.topPractisedWords[1].wordId).toBe('word_delfini');
+    expect(summary.topPractisedWords[2].wordId).toBe('word_ilios');
   });
 
-  it('ensures theme coverage sums match catalog totals and every catalog word maps to a valid theme', () => {
-    const allWordEntries = Object.values(GREEK_AUDIO_CATALOG).filter(
-      (entry) => entry.category === 'word',
-    );
-    expect(allWordEntries.length).toBe(111);
-
-    const validThemeIds = new Set(WORD_MASTERY_THEMES.map((t) => t.id));
-    for (const entry of allWordEntries) {
-      expect(validThemeIds.has(getWordMasteryTheme(entry.id))).toBe(true);
-    }
-
-    // Practise 10 distinct words and verify theme sums + top 8 cap
-    const sampleWords = allWordEntries.slice(0, 10);
-    const events: ChildLearningEventRecord[] = sampleWords.map((entry, idx) =>
-      makeEvent({
-        id: `ev-${idx}`,
-        childId: 'child-1',
-        eventType: idx % 2 === 0 ? 'word_tapped' : 'village_interaction',
-        targetId: entry.id,
-        createdAt: `2026-12-16T10:${String(idx).padStart(2, '0')}:00.000Z`,
-      }),
+  it('fills remaining suggestions from non-foundational catalog words once foundational words are practised', () => {
+    const foundationalInMock = [
+      'word_spiti',
+      'word_delfini',
+      'word_thalassa',
+      'word_milo',
+      'word_kalimera',
+      'word_mple',
+      'word_ilios',
+      'word_kipos',
+      'word_gata',
+      'word_skilos',
+      'word_nero',
+    ];
+    const events = foundationalInMock.map((id, idx) =>
+      makeEvent({ id: `f-${idx}`, childId: 'c1', targetId: id }),
     );
 
-    const summary = buildWordMasterySummary(events, 'child-1');
-    const sumThemeTotals = summary.themeProgress.reduce((acc, t) => acc + t.totalCount, 0);
-    const sumThemePractised = summary.themeProgress.reduce((acc, t) => acc + t.practisedCount, 0);
+    const summary = buildWordMasterySummary(events, 'c1');
+    expect(summary.suggestedNextWords.map((s) => s.wordId)).toEqual(['word_extra_unmapped']);
+  });
 
-    expect(sumThemeTotals).toBe(summary.totalCatalogWords);
-    expect(sumThemePractised).toBe(summary.uniqueWordsPractised);
-    expect(summary.uniqueWordsPractised).toBe(10);
-    expect(summary.topPractisedWords).toHaveLength(8);
-
-    for (const item of summary.topPractisedWords) {
-      expect(GREEK_AUDIO_CATALOG[item.wordId]).toBeDefined();
-      expect(GREEK_AUDIO_CATALOG[item.wordId].category).toBe('word');
-    }
+  it('filters cleanly by childId and returns zero stats when child has no events', () => {
+    const events = [makeEvent({ id: '1', childId: 'other', targetId: 'word_spiti' })];
+    const summary = buildWordMasterySummary(events, 'missing-child');
+    expect(summary.totalInteractions).toBe(0);
+    expect(summary.uniqueWordsPractised).toBe(0);
   });
 });

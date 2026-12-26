@@ -39,4 +39,37 @@ describe('contentAuditCatalog', () => {
     expect(item?.flags.some((f) => f.code === 'db_code_drift')).toBe(true);
     expect(snapshot.summary.vocabDbDrift).toBe(1);
   });
+
+  it('uses cloudFables when non-empty and falls back to local fables when empty', () => {
+    const baseline = buildContentAuditSnapshot({ cloudFables: [] });
+    const defaultSnapshot = buildContentAuditSnapshot();
+    expect(baseline.summary.totalStories).toBe(defaultSnapshot.summary.totalStories);
+
+    const customFable = {
+      id: 'custom-cloud-fable',
+      title: 'Cloud Story',
+      titleEl: 'Ιστορία Νέφους',
+      imageSrc: '/images/cloud.webp',
+      durationLabel: '4 min',
+      moral: 'Kindness',
+      moralEl: 'Καλοσύνη',
+      featuredWordIds: [],
+      hotspots: [],
+      nodes: {},
+    };
+    const withCloud = buildContentAuditSnapshot({
+      cloudFables: [customFable as unknown as Parameters<typeof buildContentAuditSnapshot>[0] extends { cloudFables?: readonly (infer T)[] } ? T : never],
+    });
+    expect(withCloud.summary.totalStories).toBe(1);
+    expect(withCloud.stories[0].id).toBe('custom-cloud-fable');
+    expect(withCloud.summary.totalFlags).toBe(
+      withCloud.vocab.flatMap((v) => v.flags).length +
+        withCloud.islandQuestSteps.flatMap((s) => s.flags).length +
+        withCloud.alphabet.flatMap((a) => a.flags).length +
+        withCloud.stories.flatMap((s) => s.flags).length +
+        withCloud.villageItems.flatMap((v) => v.flags).length +
+        withCloud.middleSchool.dialogues.flatMap((d) => d.flags).length +
+        withCloud.gcse.vocabulary.flatMap((g) => g.flags).length,
+    );
+  });
 });
