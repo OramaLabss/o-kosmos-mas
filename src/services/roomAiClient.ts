@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { APP_VERSION, supabase } from '../lib/supabase';
 import {
   ALLOWED_HATS,
   ALLOWED_PROPS,
@@ -58,6 +58,7 @@ export async function customizeRoomViaWorker(
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      'X-App-Version': APP_VERSION,
     };
     if (supabase) {
       const { data: sessionData } = await supabase.auth.getSession();

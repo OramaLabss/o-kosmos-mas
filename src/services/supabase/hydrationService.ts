@@ -17,7 +17,7 @@ import type {
   SchoolSummary,
 } from '../../core/types';
 import { reportAppError } from '../errorReporter';
-import { checkPlatformAdmin, resolveTeacherSchoolAccess } from '../platformAdmin';
+import { checkPlatformAdmin, resolveTeacherSchoolAccess } from '../schoolAccessService';
 import { ensureAdultBootstrap } from './authService';
 import { formatRelativeTime, isUuid } from './shared';
 

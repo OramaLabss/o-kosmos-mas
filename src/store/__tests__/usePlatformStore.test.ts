@@ -23,7 +23,11 @@ vi.mock('../../services/platformSupabase', () => ({
   upsertClassLevelRelease: vi.fn<() => Promise<void>>(async () => {}),
 }));
 
-vi.mock('../../services/platformAdmin', () => ({
+vi.mock('../../services/schoolAccessService', () => ({
+  checkPlatformAdmin: vi.fn<() => Promise<{ isAdmin: boolean; email: null }>>(async () => ({
+    isAdmin: false,
+    email: null,
+  })),
   resolveTeacherSchoolAccess: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: false })),
   submitSchoolOnboardingRequest: vi.fn<() => Promise<{ ok: boolean }>>(async () => ({ ok: false })),
 }));
