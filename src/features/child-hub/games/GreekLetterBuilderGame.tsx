@@ -16,8 +16,10 @@ import {
   playTactileSfx,
 } from '../../../services/mythAudio';
 import { showToast } from '../../../store/useToastStore';
+import { FlyingLetterOverlay, useFlyingLetters } from './FlyingLetterOverlay';
 import { MemoryCardVisual } from './MemoryCardVisual';
 import { MiniGameCompleteCard } from './MiniGameCompleteCard';
+import { MiniGameLevelSelector } from './MiniGameLevelSelector';
 
 interface GreekLetterBuilderGameProps {
   words: readonly VocabularyWord[];
@@ -28,33 +30,14 @@ interface GreekLetterBuilderGameProps {
   exitLabel?: string;
 }
 
-interface FlyingLetter {
-  id: string;
-  tile: LetterTile;
-  targetSlotIdx: number;
-  variantClass: string;
-  fromX: number;
-  fromY: number;
-  fromW: number;
-  fromH: number;
-  toX: number;
-  toY: number;
-  toW: number;
-  toH: number;
-  launched: boolean;
+function getSlotSizeClasses(wordLength: number): string {
+  if (wordLength <= 5) return 'h-12 w-12 rounded-2xl text-xl sm:h-16 sm:w-16 sm:rounded-[18px] sm:text-3xl';
+  if (wordLength <= 7) return 'h-11 w-11 rounded-xl text-lg sm:h-14 sm:w-14 sm:rounded-2xl sm:text-2xl';
+  return 'flex-1 max-w-[56px] min-w-0 aspect-square rounded-xl text-[clamp(0.95rem,2.6vw,1.5rem)] sm:rounded-2xl';
 }
 
-const LETTER_FLIGHT_DURATION_MS = 1000;
-const LEVELS: readonly MiniGameLevel[] = [1, 2, 3];
-
-function getSlotSizeClasses(wordLength: number): string {
-  if (wordLength <= 5) {
-    return 'h-12 w-12 rounded-2xl text-xl sm:h-16 sm:w-16 sm:rounded-[18px] sm:text-3xl';
-  }
-  if (wordLength <= 7) {
-    return 'h-11 w-11 rounded-xl text-lg sm:h-14 sm:w-14 sm:rounded-2xl sm:text-2xl';
-  }
-  return 'flex-1 max-w-[56px] min-w-0 aspect-square rounded-xl text-[clamp(0.95rem,2.6vw,1.5rem)] sm:rounded-2xl';
+function getTileVariantClass(idx: number): string {
+  return idx % 3 === 0 ? 'myth-btn-cobalt' : idx % 3 === 1 ? 'myth-btn-gold' : 'myth-btn-white';
 }
 
 export function GreekLetterBuilderGame({
@@ -76,7 +59,6 @@ export function GreekLetterBuilderGame({
   const [slots, setSlots] = useState<(LetterTile | null)[]>(() =>
     rounds[0] ? Array(rounds[0].targetLetters.length).fill(null) : [],
   );
-  const [flyingLetters, setFlyingLetters] = useState<FlyingLetter[]>([]);
   const [roundSolved, setRoundSolved] = useState(false);
   const [roundMismatch, setRoundMismatch] = useState(false);
   const [roundHadMistake, setRoundHadMistake] = useState(false);
@@ -90,8 +72,14 @@ export function GreekLetterBuilderGame({
   const slotsRef = useRef<(LetterTile | null)[]>(slots);
   const tileRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
   const slotRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const flightTimersRef = useRef<number[]>([]);
-  const flightRafsRef = useRef<number[]>([]);
+
+  const {
+    flyingLetters,
+    inFlightTileIds,
+    inFlightSlotIndices,
+    startLetterFlight,
+    clearInFlightAnimations,
+  } = useFlyingLetters();
 
   useEffect(() => {
     slotsRef.current = slots;
@@ -101,34 +89,9 @@ export function GreekLetterBuilderGame({
     startTimeRef.current = Date.now();
   }, []);
 
-  const clearInFlightAnimations = () => {
-    for (const id of flightTimersRef.current) {
-      window.clearTimeout(id);
-    }
-    flightTimersRef.current = [];
-    for (const id of flightRafsRef.current) {
-      window.cancelAnimationFrame(id);
-    }
-    flightRafsRef.current = [];
-    setFlyingLetters([]);
-  };
-
-  useEffect(() => {
-    return () => clearInFlightAnimations();
-  }, []);
-
   const round = rounds[roundIndex];
   const isLastRound = roundIndex >= rounds.length - 1;
   const levelMeta = MINI_GAME_LEVEL_META[gameLevel];
-
-  const inFlightTileIds = useMemo(
-    () => new Set(flyingLetters.map((f) => f.tile.tileId)),
-    [flyingLetters],
-  );
-  const inFlightSlotIndices = useMemo(
-    () => new Set(flyingLetters.map((f) => f.targetSlotIdx)),
-    [flyingLetters],
-  );
 
   const usedTileIds = useMemo(() => {
     const ids = new Set<string>(inFlightTileIds);
@@ -169,111 +132,40 @@ export function GreekLetterBuilderGame({
     tile: LetterTile,
     targetSlotIdx: number,
     variantClass: string,
-    playSound: 'letter' | 'sparkle',
+    withSparkle: boolean,
     baseSlotsOverride?: (LetterTile | null)[],
   ) => {
-    if (playSound === 'letter') {
-      playGreekLetterAudio(tile.letter);
-    } else {
-      playGreekLetterAudio(tile.letter);
-      playTactileSfx('sparkle');
-    }
+    playGreekLetterAudio(tile.letter);
+    if (withSparkle) playTactileSfx('sparkle');
 
     if (baseSlotsOverride) {
       slotsRef.current = baseSlotsOverride;
       setSlots(baseSlotsOverride);
     }
-
     setRoundMismatch(false);
 
-    const sourceEl = tileRefs.current.get(tile.tileId);
-    const targetEl = slotRefs.current[targetSlotIdx];
-    const sourceRect = sourceEl?.getBoundingClientRect();
-    const targetRect = targetEl?.getBoundingClientRect();
-
-    const hasMeasurableGeometry =
-      Boolean(sourceRect && targetRect) &&
-      (sourceRect!.width > 0 || targetRect!.width > 0);
-
-    const flightId = `${tile.tileId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-    if (hasMeasurableGeometry && sourceRect && targetRect) {
-      const flight: FlyingLetter = {
-        id: flightId,
-        tile,
-        targetSlotIdx,
-        variantClass,
-        fromX: sourceRect.left,
-        fromY: sourceRect.top,
-        fromW: sourceRect.width,
-        fromH: sourceRect.height,
-        toX: targetRect.left,
-        toY: targetRect.top,
-        toW: targetRect.width,
-        toH: targetRect.height,
-        launched: false,
-      };
-      setFlyingLetters((prev) => [...prev, flight]);
-
-      const raf1 = window.requestAnimationFrame(() => {
-        const raf2 = window.requestAnimationFrame(() => {
-          setFlyingLetters((prev) =>
-            prev.map((item) => (item.id === flightId ? { ...item, launched: true } : item)),
-          );
-        });
-        flightRafsRef.current.push(raf2);
-      });
-      flightRafsRef.current.push(raf1);
-    } else {
-      // Fallback for non-layout test environments (e.g. jsdom) while preserving the 1s timing contract
-      setFlyingLetters((prev) => [
-        ...prev,
-        {
-          id: flightId,
-          tile,
-          targetSlotIdx,
-          variantClass,
-          fromX: 0,
-          fromY: 0,
-          fromW: 48,
-          fromH: 48,
-          toX: 0,
-          toY: 0,
-          toW: 48,
-          toH: 48,
-          launched: true,
-        },
-      ]);
-    }
-
-    const landTimer = window.setTimeout(() => {
-      setFlyingLetters((prev) => prev.filter((item) => item.id !== flightId));
-      const nextSlots = [...slotsRef.current];
-      nextSlots[targetSlotIdx] = tile;
-      slotsRef.current = nextSlots;
-      setSlots(nextSlots);
-      playTactileSfx('pop');
-      evaluateCompletedSlots(nextSlots);
-    }, LETTER_FLIGHT_DURATION_MS);
-
-    flightTimersRef.current.push(landTimer);
+    startLetterFlight({
+      tile,
+      targetSlotIdx,
+      variantClass,
+      sourceEl: tileRefs.current.get(tile.tileId),
+      targetEl: slotRefs.current[targetSlotIdx],
+      onLand: () => {
+        const nextSlots = [...slotsRef.current];
+        nextSlots[targetSlotIdx] = tile;
+        slotsRef.current = nextSlots;
+        setSlots(nextSlots);
+        playTactileSfx('pop');
+        evaluateCompletedSlots(nextSlots);
+      },
+    });
   };
 
   const handleTileTap = (tile: LetterTile, tileIdx: number) => {
     if (!round || roundSolved || usedTileIds.has(tile.tileId)) return;
-    const emptyIdx = slots.findIndex(
-      (s, idx) => s === null && !inFlightSlotIndices.has(idx),
-    );
+    const emptyIdx = slots.findIndex((s, idx) => s === null && !inFlightSlotIndices.has(idx));
     if (emptyIdx === -1) return;
-
-    const variantClass =
-      tileIdx % 3 === 0
-        ? 'myth-btn-cobalt'
-        : tileIdx % 3 === 1
-          ? 'myth-btn-gold'
-          : 'myth-btn-white';
-
-    launchLetterToSlot(tile, emptyIdx, variantClass, 'letter');
+    launchLetterToSlot(tile, emptyIdx, getTileVariantClass(tileIdx), false);
   };
 
   const handleSlotTap = (slotIdx: number) => {
@@ -299,8 +191,7 @@ export function GreekLetterBuilderGame({
   const handleHint = () => {
     if (!round || roundSolved) return;
     const targetIdx = round.targetLetters.findIndex(
-      (expected, idx) =>
-        slots[idx]?.letter !== expected && !inFlightSlotIndices.has(idx),
+      (expected, idx) => slots[idx]?.letter !== expected && !inFlightSlotIndices.has(idx),
     );
     if (targetIdx === -1) return;
 
@@ -315,9 +206,7 @@ export function GreekLetterBuilderGame({
     if (!candidateTile) {
       const wrongHolderIdx = nextSlots.findIndex(
         (s, idx) =>
-          s !== null &&
-          s.letter === neededLetter &&
-          round.targetLetters[idx] !== neededLetter,
+          s !== null && s.letter === neededLetter && round.targetLetters[idx] !== neededLetter,
       );
       if (wrongHolderIdx !== -1) {
         candidateTile = nextSlots[wrongHolderIdx] ?? undefined;
@@ -327,15 +216,8 @@ export function GreekLetterBuilderGame({
     }
     if (!candidateTile) return;
 
-    const variantClass =
-      candidateIdx % 3 === 0
-        ? 'myth-btn-cobalt'
-        : candidateIdx % 3 === 1
-          ? 'myth-btn-gold'
-          : 'myth-btn-white';
-
     setHintsUsed((prev) => prev + 1);
-    launchLetterToSlot(candidateTile, targetIdx, variantClass, 'sparkle', nextSlots);
+    launchLetterToSlot(candidateTile, targetIdx, getTileVariantClass(candidateIdx), true, nextSlots);
   };
 
   const resetForLevel = (nextLevel: MiniGameLevel) => {
@@ -359,9 +241,7 @@ export function GreekLetterBuilderGame({
     setStreak(0);
     setCompletedResult(null);
     startTimeRef.current = Date.now();
-    if (nextRounds[0]) {
-      playGreekAudio(nextRounds[0].word.id);
-    }
+    if (nextRounds[0]) playGreekAudio(nextRounds[0].word.id);
   };
 
   const handleNextOrFinish = () => {
@@ -377,9 +257,7 @@ export function GreekLetterBuilderGame({
       setRoundSolved(false);
       setRoundMismatch(false);
       setRoundHadMistake(false);
-      if (nextRound) {
-        playGreekAudio(nextRound.word.id);
-      }
+      if (nextRound) playGreekAudio(nextRound.word.id);
       return;
     }
 
@@ -432,12 +310,10 @@ export function GreekLetterBuilderGame({
   if (!round) return null;
 
   const slotSizeClasses = getSlotSizeClasses(round.targetLetters.length);
-  const slotGapClass =
-    round.targetLetters.length >= 8 ? 'gap-1 sm:gap-2' : 'gap-1.5 sm:gap-2.5';
+  const slotGapClass = round.targetLetters.length >= 8 ? 'gap-1 sm:gap-2' : 'gap-1.5 sm:gap-2.5';
 
   return (
     <MythCard className="p-3 sm:p-5">
-      {/* Progress Dots + Level Selector + Streak */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <div
@@ -467,37 +343,7 @@ export function GreekLetterBuilderGame({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Progressive Difficulty Level Switcher */}
-          <div
-            className="inline-flex items-center gap-1 rounded-full border-2 border-aegean-border bg-aegean-mist p-0.5"
-            role="group"
-            aria-label="Difficulty level"
-          >
-            {LEVELS.map((lvl) => {
-              const meta = MINI_GAME_LEVEL_META[lvl];
-              const isActive = lvl === gameLevel;
-              return (
-                <button
-                  key={lvl}
-                  type="button"
-                  onClick={() => {
-                    if (lvl !== gameLevel) {
-                      playTactileSfx('pop');
-                      resetForLevel(lvl);
-                    }
-                  }}
-                  aria-pressed={isActive}
-                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-black transition-colors sm:px-3 sm:text-[12px] ${
-                    isActive
-                      ? 'bg-aegean-cobalt text-cycladic-white'
-                      : 'text-aegean-navy-muted hover:text-aegean-navy'
-                  }`}
-                >
-                  {meta.shortEl} • {meta.shortEn}
-                </button>
-              );
-            })}
-          </div>
+          <MiniGameLevelSelector gameLevel={gameLevel} onSelectLevel={resetForLevel} />
 
           <MythBadge tone={streak > 0 ? 'gold' : 'cobalt'} className="tabular-nums">
             <Flame className="h-3.5 w-3.5 stroke-[2.6]" aria-hidden="true" />
@@ -508,7 +354,6 @@ export function GreekLetterBuilderGame({
 
       {/* Wide Single-Column Word Builder Stage so every Greek word fits on ONE clean line */}
       <div className="mt-3 flex flex-col gap-3.5">
-        {/* Top Word Clue Banner: Illustration + Meaning + Listen Button */}
         <div className="flex flex-col gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <div className="flex min-w-0 items-center gap-3.5">
             <MemoryCardVisual word={round.word} themeKey={themeKey} size="clue" />
@@ -580,14 +425,12 @@ export function GreekLetterBuilderGame({
             })}
           </div>
 
-          {/* Action Controls: Clear + Owl Hint */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
             <MythButton
               variant="white"
               size="sm"
               disabled={
-                roundSolved ||
-                (slots.every((s) => s === null) && flyingLetters.length === 0)
+                roundSolved || (slots.every((s) => s === null) && flyingLetters.length === 0)
               }
               className="min-h-[44px]"
               icon={<Eraser className="h-4 w-4 stroke-[2.5]" />}
@@ -616,13 +459,6 @@ export function GreekLetterBuilderGame({
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             {round.tiles.map((tile, idx) => {
               const isUsed = usedTileIds.has(tile.tileId);
-              const variantClass =
-                idx % 3 === 0
-                  ? 'myth-btn-cobalt'
-                  : idx % 3 === 1
-                    ? 'myth-btn-gold'
-                    : 'myth-btn-white';
-
               return (
                 <button
                   key={tile.tileId}
@@ -636,7 +472,7 @@ export function GreekLetterBuilderGame({
                   className={`flex h-12 min-w-[48px] items-center justify-center rounded-2xl px-3 text-xl font-black sm:h-14 sm:min-w-[56px] sm:rounded-[16px] sm:px-3.5 sm:text-2xl ${
                     isUsed || roundSolved
                       ? 'myth-locked-flat opacity-35'
-                      : `myth-tactile ${variantClass}`
+                      : `myth-tactile ${getTileVariantClass(idx)}`
                   }`}
                 >
                   {tile.letter}
@@ -647,34 +483,8 @@ export function GreekLetterBuilderGame({
         </div>
       </div>
 
-      {/* 1-Second Flying Letter Overlay */}
-      {flyingLetters.map((flight) => {
-        const dx = flight.launched ? flight.toX - flight.fromX : 0;
-        const dy = flight.launched ? flight.toY - flight.fromY : 0;
-        return (
-          <div
-            key={flight.id}
-            aria-hidden="true"
-            data-testid="flying-letter-tile"
-            style={{
-              position: 'fixed',
-              left: `${flight.fromX}px`,
-              top: `${flight.fromY}px`,
-              width: `${flight.launched ? flight.toW : flight.fromW}px`,
-              height: `${flight.launched ? flight.toH : flight.fromH}px`,
-              transform: `translate3d(${dx}px, ${dy}px, 0) scale(${flight.launched ? 1 : 1.08})`,
-              transition: `transform ${LETTER_FLIGHT_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1), width ${LETTER_FLIGHT_DURATION_MS}ms ease, height ${LETTER_FLIGHT_DURATION_MS}ms ease`,
-              zIndex: 60,
-              pointerEvents: 'none',
-            }}
-            className={`flex items-center justify-center rounded-2xl text-xl font-black shadow-lg sm:text-2xl ${flight.variantClass}`}
-          >
-            {flight.tile.letter}
-          </div>
-        );
-      })}
+      <FlyingLetterOverlay flyingLetters={flyingLetters} />
 
-      {/* Reserved Fixed-Height Feedback Strip (0px layout shift) */}
       <div
         role="status"
         aria-live="polite"
@@ -689,13 +499,8 @@ export function GreekLetterBuilderGame({
         {roundSolved ? (
           <>
             <div className="flex min-w-0 flex-1 items-center gap-2 text-[13.5px] font-black text-aegean-navy sm:text-[14.5px]">
-              <CheckCircle2
-                className="h-5 w-5 shrink-0 stroke-[2.6] text-olive-green"
-                aria-hidden="true"
-              />
-              <span className="truncate">
-                Μπράβο! «{round.word.wordEl}» = {round.word.wordEn}
-              </span>
+              <CheckCircle2 className="h-5 w-5 shrink-0 stroke-[2.6] text-olive-green" aria-hidden="true" />
+              <span className="truncate">Μπράβο! «{round.word.wordEl}» = {round.word.wordEn}</span>
             </div>
             <MythButton
               variant="olive"
@@ -709,15 +514,8 @@ export function GreekLetterBuilderGame({
           </>
         ) : roundMismatch ? (
           <div className="flex min-w-0 items-center gap-2.5 text-[13.5px] font-extrabold text-aegean-navy sm:text-[14px]">
-            <img
-              src="/images/mythiko/owl.png"
-              alt="Athena Owl"
-              className="h-7 w-7 shrink-0 rounded-full border-2 border-olympus-gold-border object-cover"
-              draggable={false}
-            />
-            <span>
-              Αθηνά • Owl Hint: Σχεδόν έτοιμο! Πάτα ένα γράμμα από πάνω για αλλαγή ή Καθάρισε.
-            </span>
+            <img src="/images/mythiko/owl.png" alt="Athena Owl" className="h-7 w-7 shrink-0 rounded-full border-2 border-olympus-gold-border object-cover" draggable={false} />
+            <span>Αθηνά • Owl Hint: Σχεδόν έτοιμο! Πάτα ένα γράμμα από πάνω για αλλαγή ή Καθάρισε.</span>
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-aegean-navy-muted sm:text-[13.5px]">

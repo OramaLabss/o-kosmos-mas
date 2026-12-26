@@ -14,6 +14,7 @@ import { playGreekAudio, playTactileSfx } from '../../../services/mythAudio';
 import { showToast } from '../../../store/useToastStore';
 import { MemoryCardVisual } from './MemoryCardVisual';
 import { MiniGameCompleteCard } from './MiniGameCompleteCard';
+import { MiniGameLevelSelector } from './MiniGameLevelSelector';
 
 interface AgoraMemoryGameProps {
   words: readonly VocabularyWord[];
@@ -24,8 +25,6 @@ interface AgoraMemoryGameProps {
   onExit?: () => void;
   exitLabel?: string;
 }
-
-const LEVELS: readonly MiniGameLevel[] = [1, 2, 3];
 
 export function AgoraMemoryGame({
   words,
@@ -210,36 +209,7 @@ export function AgoraMemoryGame({
       {/* Top Stats & Level Progression Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="inline-flex items-center gap-1 rounded-full border-2 border-aegean-border bg-aegean-mist p-0.5"
-            role="group"
-            aria-label="Difficulty level"
-          >
-            {LEVELS.map((lvl) => {
-              const meta = MINI_GAME_LEVEL_META[lvl];
-              const isActive = lvl === gameLevel;
-              return (
-                <button
-                  key={lvl}
-                  type="button"
-                  onClick={() => {
-                    if (lvl !== gameLevel) {
-                      playTactileSfx('pop');
-                      resetForLevel(lvl);
-                    }
-                  }}
-                  aria-pressed={isActive}
-                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-black transition-colors sm:px-3 sm:text-[12px] ${
-                    isActive
-                      ? 'bg-aegean-cobalt text-cycladic-white'
-                      : 'text-aegean-navy-muted hover:text-aegean-navy'
-                  }`}
-                >
-                  {meta.shortEl} • {meta.shortEn}
-                </button>
-              );
-            })}
-          </div>
+          <MiniGameLevelSelector gameLevel={gameLevel} onSelectLevel={resetForLevel} />
           <span className="hidden text-[12.5px] font-bold text-aegean-navy-muted md:inline">
             Match all {totalPairs} pairs!
           </span>
