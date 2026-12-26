@@ -94,6 +94,16 @@ export function ErrorMonitorTab({
                     </strong>
                     {errItem.userRole ? ` (${errItem.userRole})` : ''}
                   </span>
+                  {typeof errItem.context?.appVersion === 'string' ? (
+                    <span className="rounded-md bg-aegean-mist px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-aegean-navy">
+                      Build: {errItem.context.appVersion}
+                    </span>
+                  ) : null}
+                  {typeof errItem.context?.displayMode === 'string' ? (
+                    <span className="rounded-md bg-olympus-cream px-1.5 py-0.5 text-[11px] font-extrabold text-aegean-navy">
+                      {errItem.context.displayMode === 'standalone' ? 'PWA Standalone' : 'Browser'}
+                    </span>
+                  ) : null}
                   <span>{new Date(errItem.createdAt).toLocaleString('en-GB')}</span>
                 </div>
                 {errItem.context && Object.keys(errItem.context).length > 0 ? (

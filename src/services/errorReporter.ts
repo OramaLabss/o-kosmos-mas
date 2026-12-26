@@ -2,6 +2,13 @@ import { supabase } from '../lib/supabase';
 
 export type AppErrorSeverity = 'warning' | 'error' | 'critical';
 
+export function detectDisplayMode(): 'standalone' | 'browser' {
+  if (typeof window === 'undefined') return 'browser';
+  const navStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const mediaStandalone = window.matchMedia?.('(display-mode: standalone)').matches === true;
+  return navStandalone || mediaStandalone ? 'standalone' : 'browser';
+}
+
 export interface ReportAppErrorInput {
   action: string;
   error: unknown;
@@ -51,6 +58,13 @@ export function reportAppError(input: ReportAppErrorInput): void {
     const route = typeof window !== 'undefined' ? window.location.pathname : null;
     const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : null;
     const severity: AppErrorSeverity = input.severity ?? 'error';
+    const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+    const displayMode = detectDisplayMode();
+    const enrichedContext: Record<string, unknown> = {
+      appVersion,
+      displayMode,
+      ...(input.context ?? {}),
+    };
 
     // Deduplicate identical rapid-fire errors in the same tab
     const fingerprint = `${input.action}::${code ?? ''}::${message.slice(0, 120)}`;
@@ -71,7 +85,7 @@ export function reportAppError(input: ReportAppErrorInput): void {
           p_severity: severity,
           p_route: route,
           p_user_role: input.userRole ?? null,
-          p_context: input.context ?? {},
+          p_context: enrichedContext,
           p_user_agent: userAgent,
         }),
       ).catch(() => {
@@ -79,7 +93,7 @@ export function reportAppError(input: ReportAppErrorInput): void {
       });
     }
 
-    // 2. Forward to Cloudflare Worker for Observability logs & instant Resend alerts
+    // 2. Forward to Cloudflare Worker for Observability logs & instant alerts
     if (typeof fetch === 'function' && typeof window !== 'undefined') {
       void fetch('/api/report-error', {
         method: 'POST',
@@ -92,7 +106,9 @@ export function reportAppError(input: ReportAppErrorInput): void {
           severity,
           route,
           userRole: input.userRole ?? null,
-          context: input.context ?? {},
+          appVersion,
+          displayMode,
+          context: enrichedContext,
           userAgent,
         }),
       }).catch(() => {

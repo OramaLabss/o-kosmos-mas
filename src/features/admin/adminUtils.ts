@@ -6,7 +6,7 @@ import type {
   SchoolTier,
 } from '../../core/types';
 
-export type AdminSection = 'schools' | 'parents' | 'errors' | 'content_audit';
+export type AdminSection = 'schools' | 'parents' | 'activity' | 'errors' | 'content_audit';
 export type SchoolSubTab = 'schools' | 'requests';
 export type ParentLinkFilter = 'all' | 'linked' | 'self_paced' | 'no_children';
 
