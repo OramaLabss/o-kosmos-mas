@@ -189,9 +189,10 @@ export default defineConfig(({ mode }) => {
         ],
       },
       workbox: {
-        // Precache only content-hashed/static assets (never precache index.html) so login,
-        // auth, invite, admin, teacher, and parent pages can never serve a stale bundle.
-        globPatterns: ['**/*.{js,css,svg,png,webp,woff2}'],
+        // Precache only static visual/font assets (never precache .js/.css bundles or
+        // index.html). Cloudflare CDN already caches hashed /assets/* immutably, while
+        // avoiding SW precache of .js prevents stale-chunk & iOS Safari PWA preload loops.
+        globPatterns: ['**/*.{svg,png,webp,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         skipWaiting: true,
         clientsClaim: true,
@@ -204,40 +205,10 @@ export default defineConfig(({ mode }) => {
             handler: 'NetworkOnly',
           },
           {
-            // Login, auth callbacks/resets, invites, admin, teacher, parent, profiles & API:
-            // always live network, never cached offline.
-            urlPattern: ({ request, url }) =>
-              request.mode === 'navigate' &&
-              (url.pathname === '/' ||
-                /^\/(welcome|auth|invite|admin|teacher|parent|profiles|api)(\/|$)/.test(
-                  url.pathname,
-                )),
+            // All HTML navigations must always fetch fresh index.html from the network so
+            // hashed JS chunk references never go stale across deployments.
+            urlPattern: ({ request }) => request.mode === 'navigate',
             handler: 'NetworkOnly',
-          },
-          {
-            // Kid learning routes & guest story preview: NetworkFirst (fresh when online,
-            // offline fallback for tablets & bedtime listening).
-            urlPattern: ({ request, url }) =>
-              request.mode === 'navigate' &&
-              /^\/(kid|preview)(\/|$)/.test(url.pathname),
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'mythiko-kid-pages-v1',
-              networkTimeoutSeconds: 4,
-              expiration: { maxEntries: 16, maxAgeSeconds: 7 * 24 * 60 * 60 },
-            },
-          },
-          {
-            // Legal / static info pages: NetworkFirst
-            urlPattern: ({ request, url }) =>
-              request.mode === 'navigate' &&
-              /^\/(privacy|terms|cookies|schools-privacy)(\/|$)/.test(url.pathname),
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'mythiko-info-pages-v1',
-              networkTimeoutSeconds: 4,
-              expiration: { maxEntries: 8, maxAgeSeconds: 7 * 24 * 60 * 60 },
-            },
           },
         ],
       },
@@ -247,6 +218,7 @@ export default defineConfig(({ mode }) => {
   build: {
     chunkSizeWarningLimit: 850,
     modulePreload: {
+      polyfill: false,
       resolveDependencies(_filename, deps) {
         return deps.filter(
           (dep) => !dep.includes('three-core') && !dep.includes('r3f-vendor'),
