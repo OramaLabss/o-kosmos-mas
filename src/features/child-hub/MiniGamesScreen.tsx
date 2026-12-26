@@ -322,7 +322,7 @@ export function MiniGamesScreen() {
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 w-full overflow-y-auto px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
+        <main className="min-h-0 flex-1 w-full overflow-y-auto overscroll-y-contain px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
           <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5">
             <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
               <div>
@@ -455,7 +455,7 @@ export function MiniGamesScreen() {
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 w-full overflow-y-auto px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
+      <main className="min-h-0 flex-1 w-full overflow-y-auto overscroll-y-contain px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
         <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5">
           {/* Heading + Stats Summary (Games Played & Average Score) */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">

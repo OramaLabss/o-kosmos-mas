@@ -75,7 +75,7 @@ export function ChildHomeScreen() {
       />
 
       {/* Scrollable Middle Content */}
-      <main className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-2.5 py-1 sm:px-6 sm:py-3">
+      <main className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-2.5 py-1 sm:px-6 sm:py-3">
         <div className="mx-auto flex min-h-full w-full max-w-[1140px] flex-col justify-start gap-2 sm:justify-center sm:gap-3.5 [@media(max-height:700px)]:gap-1.5">
           <HeroWelcomeBanner
             childName={activeChild.displayName}

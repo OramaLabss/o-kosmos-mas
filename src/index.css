@@ -50,13 +50,23 @@ html,
 body,
 #root {
   width: 100%;
-  min-height: 100dvh;
+  height: 100%;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
   font-family: var(--font-body);
   color: var(--color-aegean-navy);
   background-color: var(--color-aegean-mist);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Pin body to visual viewport on iOS Safari so dragging headers/bottom-nav
+   cannot rubber-band bounce the outer document off-screen. */
+body {
+  position: fixed;
+  inset: 0;
+  touch-action: manipulation;
 }
 
 /* Lock scroll & browser gestures only on full-screen 3D Open World */

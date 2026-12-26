@@ -101,7 +101,7 @@ export function FocusedGameShell({
       </header>
 
       {/* Distraction-Free Centered Game Stage */}
-      <main className="min-h-0 flex-1 w-full overflow-y-auto px-3 py-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
+      <main className="min-h-0 flex-1 w-full overflow-y-auto overscroll-y-contain px-3 py-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
         <div className={`mx-auto flex min-h-full w-full ${maxWidthClass} flex-col justify-center`}>
           {children}
         </div>
