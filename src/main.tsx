@@ -18,6 +18,8 @@ configureAnalyticsContext({
   },
 });
 
+(window as Window & { __MYTHIKO_BOOTED__?: boolean }).__MYTHIKO_BOOTED__ = true;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary>

@@ -4,8 +4,44 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: microphone=(self)
 
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+/
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/index.html
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/sw.js
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/registerSW.js
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/manifest.webmanifest
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/boot-guard.js
+  Cache-Control: no-store, no-cache, must-revalidate
 
 /version.json
   Cache-Control: no-store, no-cache, must-revalidate
+
+/kid/*
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/parent/*
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/teacher/*
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/admin
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/admin/*
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/preview/*
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
