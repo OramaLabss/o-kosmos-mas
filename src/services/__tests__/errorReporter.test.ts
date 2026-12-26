@@ -31,9 +31,12 @@ describe('errorReporter', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0]!;
     expect(url).toBe('/api/report-error');
+    const headers = init?.headers as Record<string, string>;
+    expect(typeof headers['X-App-Version']).toBe('string');
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     expect(body.action).toBe('unit_test_crash');
     expect(typeof body.appVersion).toBe('string');
+    expect(headers['X-App-Version']).toBe(body.appVersion);
     expect(body.displayMode).toBe('browser');
 
     // Immediate identical error is deduplicated

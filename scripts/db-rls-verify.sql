@@ -185,6 +185,15 @@ BEGIN
     RAISE EXCEPTION 'NON-ADMIN WAS ALLOWED TO CALL admin_get_activity_retention';
   END IF;
   RAISE NOTICE 'OK: Non-admin denied admin_get_activity_retention.';
+
+  -- Authenticated role must NOT have EXECUTE privilege on service-role-only worker_get_weekly_digest
+  IF has_function_privilege('authenticated', 'public.worker_get_weekly_digest()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'AUTHENTICATED ROLE HAS EXECUTE ON worker_get_weekly_digest';
+  END IF;
+  IF has_function_privilege('anon', 'public.worker_get_weekly_digest()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'ANON ROLE HAS EXECUTE ON worker_get_weekly_digest';
+  END IF;
+  RAISE NOTICE 'OK: worker_get_weekly_digest is strictly restricted to service_role.';
 END $$;
 
 ROLLBACK;

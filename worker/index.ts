@@ -6,6 +6,7 @@ import {
   dispatchErrorAlerts,
   type AlertDispatchEnv,
 } from './alertDispatch';
+import { runWeeklyDigest } from './weeklyDigest';
 import {
   applySecurityHeaders,
   enforceRateLimit,
@@ -24,6 +25,7 @@ export interface WorkerEnv extends AlertDispatchEnv {
   ERROR_REPORT_LIMITER?: RateLimiterBinding;
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
   GEMINI_API_KEY?: string;
 }
 
@@ -105,8 +107,10 @@ export async function handleReportErrorRequest(
   const severity = String(body.severity ?? 'error').slice(0, 20);
   const route = body.route ? String(scrubPiiValue(String(body.route))).slice(0, 200) : '/';
   const userRole = body.userRole ? String(body.userRole).slice(0, 40) : 'unknown';
-  const appVersion = body.appVersion
-    ? String(scrubPiiValue(String(body.appVersion))).slice(0, 60)
+  const headerAppVersion = request.headers.get('x-app-version');
+  const rawAppVersion = body.appVersion || headerAppVersion;
+  const appVersion = rawAppVersion
+    ? String(scrubPiiValue(String(rawAppVersion))).slice(0, 60)
     : 'unknown';
   const displayMode = body.displayMode === 'standalone' ? 'standalone' : 'browser';
   const userAgent = body.userAgent ? String(body.userAgent).slice(0, 240) : '';
@@ -196,6 +200,14 @@ export default {
       ) {
         return jsonError({ ok: false, fallback: true, code: 'RATE_LIMITED' }, 429);
       }
+      const appVersion = request.headers.get('x-app-version')?.slice(0, 60) ?? 'unknown';
+      console.info(
+        JSON.stringify({
+          type: 'MYTHIKO_API_REQUEST',
+          route: '/api/customize-room',
+          appVersion,
+        }),
+      );
       const res = await handleCustomizeRoomRequest(request, env.GEMINI_API_KEY);
       return applySecurityHeaders(res);
     }
@@ -203,5 +215,18 @@ export default {
     const assetRes = await env.ASSETS.fetch(request);
     const contentType = assetRes.headers.get('content-type') ?? '';
     return applySecurityHeaders(assetRes, contentType.includes('text/html'));
+  },
+
+  async scheduled(
+    _controller: { scheduledTime?: number; cron?: string },
+    env: WorkerEnv,
+    ctx?: WorkerExecutionContext,
+  ): Promise<void> {
+    const digestTask = runWeeklyDigest(env);
+    if (ctx) {
+      ctx.waitUntil(digestTask);
+    } else {
+      await digestTask;
+    }
   },
 };

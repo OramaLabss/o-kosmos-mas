@@ -9,11 +9,18 @@ export const isSupabaseConfigured =
   !rawUrl.includes('your-project-id.supabase.co') &&
   rawAnonKey !== 'your_supabase_anon_public_key';
 
+export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(rawUrl, rawAnonKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
+      },
+      global: {
+        headers: {
+          'X-App-Version': APP_VERSION,
+        },
       },
     })
   : null;
