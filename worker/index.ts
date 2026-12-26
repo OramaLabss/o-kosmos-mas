@@ -6,7 +6,7 @@ import {
   dispatchErrorAlerts,
   type AlertDispatchEnv,
 } from './alertDispatch';
-import { runWeeklyDigest } from './weeklyDigest';
+import { isLondonDigestHour, runWeeklyDigest } from './weeklyDigest';
 import {
   applySecurityHeaders,
   enforceRateLimit,
@@ -219,10 +219,17 @@ export default {
   },
 
   async scheduled(
-    _controller: { scheduledTime?: number; cron?: string },
+    controller: { scheduledTime?: number; cron?: string },
     env: WorkerEnv,
     ctx?: WorkerExecutionContext,
   ): Promise<void> {
+    const fireDate =
+      typeof controller?.scheduledTime === 'number'
+        ? new Date(controller.scheduledTime)
+        : new Date();
+    if (!isLondonDigestHour(fireDate)) {
+      return;
+    }
     const digestTask = runWeeklyDigest(env);
     if (ctx) {
       ctx.waitUntil(digestTask);

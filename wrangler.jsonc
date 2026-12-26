@@ -28,7 +28,7 @@
     }
   ],
   "triggers": {
-    "crons": ["0 18 * * SUN"]
+    "crons": ["0 6,7 * * SAT"]
   },
   "observability": {
     "enabled": true,
