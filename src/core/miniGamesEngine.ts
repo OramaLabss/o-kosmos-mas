@@ -168,6 +168,149 @@ export function buildListenMatchRounds(
   });
 }
 
+export type MiniGameLevel = 1 | 2 | 3;
+
+export interface MiniGameLevelMeta {
+  level: MiniGameLevel;
+  labelEl: string;
+  labelEn: string;
+  shortEl: string;
+  shortEn: string;
+  memoryPairs: number;
+}
+
+export const MINI_GAME_LEVEL_META: Record<MiniGameLevel, MiniGameLevelMeta> = {
+  1: {
+    level: 1,
+    labelEl: 'Επίπεδο 1 • Εύκολο',
+    labelEn: 'Level 1 • Easy',
+    shortEl: 'Επ. 1',
+    shortEn: 'Easy',
+    memoryPairs: 4,
+  },
+  2: {
+    level: 2,
+    labelEl: 'Επίπεδο 2 • Μεσαίο',
+    labelEn: 'Level 2 • Medium',
+    shortEl: 'Επ. 2',
+    shortEn: 'Medium',
+    memoryPairs: 6,
+  },
+  3: {
+    level: 3,
+    labelEl: 'Επίπεδο 3 • Πρόκληση',
+    labelEn: 'Level 3 • Challenge',
+    shortEl: 'Επ. 3',
+    shortEn: 'Challenge',
+    memoryPairs: 8,
+  },
+};
+
+export const COLOR_WORD_DIFFICULTY_ORDER: readonly GreekAudioId[] = [
+  // Level 1 (Easy)
+  'word_mple',
+  'word_kokkino',
+  'word_kitrino',
+  'word_prasino',
+  // Level 2 (Medium)
+  'word_aspro',
+  'word_mavro',
+  'word_portokali_xroma',
+  'word_roz',
+  // Level 3 (Challenging)
+  'word_mov',
+  'word_kafe',
+  'word_gkri',
+  'word_chryso',
+];
+
+export const SHAPE_WORD_DIFFICULTY_ORDER: readonly GreekAudioId[] = [
+  // Level 1 (Easy)
+  'word_kyklos',
+  'word_trigono',
+  'word_tetragono',
+  'word_asteri',
+  // Level 2 (Medium)
+  'word_kardia',
+  'word_orthogonio',
+  'word_oval',
+  'word_romvos',
+  // Level 3 (Challenging)
+  'word_pentagono',
+  'word_exagono',
+  'word_imikyklio',
+  'word_trapezio',
+];
+
+const COLOR_DIFFICULTY_INDEX = new Map<GreekAudioId, number>(
+  COLOR_WORD_DIFFICULTY_ORDER.map((id, idx) => [id, idx]),
+);
+const SHAPE_DIFFICULTY_INDEX = new Map<GreekAudioId, number>(
+  SHAPE_WORD_DIFFICULTY_ORDER.map((id, idx) => [id, idx]),
+);
+
+export function isColorWordId(id: GreekAudioId): boolean {
+  return COLOR_DIFFICULTY_INDEX.has(id);
+}
+
+export function isShapeWordId(id: GreekAudioId): boolean {
+  return SHAPE_DIFFICULTY_INDEX.has(id);
+}
+
+/**
+ * Returns a difficulty score (lower = easier, higher = more challenging).
+ * Uses explicit pedagogical progression for colours & shapes, and normalized
+ * Greek word length for general vocabulary.
+ */
+export function getWordDifficultyScore(word: VocabularyWord): number {
+  const colorIdx = COLOR_DIFFICULTY_INDEX.get(word.id);
+  if (colorIdx !== undefined) {
+    return colorIdx;
+  }
+  const shapeIdx = SHAPE_DIFFICULTY_INDEX.get(word.id);
+  if (shapeIdx !== undefined) {
+    return shapeIdx;
+  }
+  return normalizeGreekLetters(word.wordEl).length;
+}
+
+function selectProgressiveSlice<T>(
+  sortedAsc: readonly T[],
+  count: number,
+  level: MiniGameLevel,
+  seed?: number,
+): T[] {
+  const total = sortedAsc.length;
+  if (total <= count) {
+    return seededShuffle(sortedAsc, seed);
+  }
+
+  let primaryPool: T[];
+  let fallbackPool: T[];
+
+  if (level === 1) {
+    const cutoff = Math.max(count, Math.ceil(total * 0.42));
+    primaryPool = sortedAsc.slice(0, cutoff);
+    fallbackPool = sortedAsc.slice(cutoff);
+  } else if (level === 2) {
+    const start = Math.floor(total * 0.25);
+    const end = Math.max(start + count, Math.ceil(total * 0.78));
+    primaryPool = sortedAsc.slice(start, end);
+    fallbackPool = [...sortedAsc.slice(0, start), ...sortedAsc.slice(end)];
+  } else {
+    const start = Math.max(0, Math.min(total - count, Math.floor(total * 0.45)));
+    primaryPool = sortedAsc.slice(start);
+    fallbackPool = sortedAsc.slice(0, start).reverse();
+  }
+
+  const picked = seededShuffle(primaryPool, seed).slice(0, count);
+  if (picked.length < count) {
+    const needed = count - picked.length;
+    picked.push(...seededShuffle(fallbackPool, seed !== undefined ? seed + 17 : undefined).slice(0, needed));
+  }
+  return picked;
+}
+
 export interface LetterTile {
   tileId: string;
   letter: string;
@@ -184,17 +327,55 @@ export function buildLetterBuilderRounds(
   words: readonly VocabularyWord[],
   roundCount = 5,
   seed?: number,
+  level?: MiniGameLevel,
 ): LetterBuilderRound[] {
+  const minLen = level !== undefined ? 3 : 4;
+  const maxLen = level !== undefined ? 10 : 8;
+
   const candidates = (words.length > 0 ? words : DEFAULT_VOCABULARY_WORDS).filter((w) => {
     const normalized = normalizeGreekLetters(w.wordEl);
-    return !w.wordEl.includes(' ') && normalized.length >= 4 && normalized.length <= 8;
+    return !w.wordEl.includes(' ') && normalized.length >= minLen && normalized.length <= maxLen;
   });
 
-  const selected = seededShuffle(candidates, seed).slice(0, Math.min(roundCount, candidates.length));
+  const pool =
+    candidates.length > 0
+      ? candidates
+      : DEFAULT_VOCABULARY_WORDS.filter((w) => {
+          const normalized = normalizeGreekLetters(w.wordEl);
+          return !w.wordEl.includes(' ') && normalized.length >= 3 && normalized.length <= 10;
+        });
+
+  let selected: VocabularyWord[];
+  if (level !== undefined) {
+    const sortedByDifficulty = [...pool].sort(
+      (a, b) =>
+        getWordDifficultyScore(a) - getWordDifficultyScore(b) ||
+        normalizeGreekLetters(a.wordEl).length - normalizeGreekLetters(b.wordEl).length,
+    );
+    selected = selectProgressiveSlice(
+      sortedByDifficulty,
+      Math.min(roundCount, sortedByDifficulty.length),
+      level,
+      seed,
+    ).sort((a, b) => normalizeGreekLetters(a.wordEl).length - normalizeGreekLetters(b.wordEl).length);
+  } else {
+    selected = seededShuffle(pool, seed).slice(0, Math.min(roundCount, pool.length));
+  }
 
   return selected.map((word, idx) => {
     const targetLetters = Array.from(normalizeGreekLetters(word.wordEl));
-    const distractorCount = targetLetters.length <= 5 ? 3 : 2;
+    const distractorCount =
+      level === 1
+        ? 2
+        : level === 2
+          ? 3
+          : level === 3
+            ? targetLetters.length >= 8
+              ? 3
+              : 4
+            : targetLetters.length <= 5
+              ? 3
+              : 2;
     const distractorPool = GREEK_ALPHABET_UPPER.filter((l) => !targetLetters.includes(l));
     const distractors = seededShuffle(
       distractorPool,
@@ -231,26 +412,70 @@ export function buildAgoraMemoryDeck(
   words: readonly VocabularyWord[],
   pairCount = 6,
   seed?: number,
+  level?: MiniGameLevel,
 ): AgoraMemoryCard[] {
   const source = (words.length > 0 ? words : DEFAULT_VOCABULARY_WORDS).map((w) => ({
     ...w,
     imageUrl: w.imageUrl ?? WORD_IMAGE_MAP[w.id] ?? null,
   }));
 
+  const isColorOrShapeTheme =
+    source.length > 0 && source.every((w) => isColorWordId(w.id) || isShapeWordId(w.id));
   const illustrated = source.filter((w) => Boolean(w.imageUrl));
   const distinctIllustrated = new Set(illustrated.map((w) => w.imageUrl)).size;
-  const pool = distinctIllustrated >= pairCount ? illustrated : source;
+  // For colour/shape themes, keep all themed words (they use paint splatter / shape SVG visuals).
+  const pool = !isColorOrShapeTheme && distinctIllustrated >= pairCount ? illustrated : source;
 
   // Deduplicate by imageUrl when present (so shared cover photos appear once),
-  // or by word.id when imageUrl is null (for emoji-backed themed words).
-  const seenVisualKeys = new Set<string>();
-  const visuallyDistinct: VocabularyWord[] = [];
-  for (const item of seededShuffle(pool, seed)) {
-    const visualKey = item.imageUrl ?? item.id;
-    if (seenVisualKeys.has(visualKey)) continue;
-    seenVisualKeys.add(visualKey);
-    visuallyDistinct.push(item);
-    if (visuallyDistinct.length >= pairCount) break;
+  // or by word.id for colour/shape/emoji cards.
+  const deduplicate = (items: readonly VocabularyWord[]): VocabularyWord[] => {
+    const seenVisualKeys = new Set<string>();
+    const out: VocabularyWord[] = [];
+    for (const item of items) {
+      const visualKey =
+        isColorWordId(item.id) || isShapeWordId(item.id) ? item.id : (item.imageUrl ?? item.id);
+      if (seenVisualKeys.has(visualKey)) continue;
+      seenVisualKeys.add(visualKey);
+      out.push(item);
+    }
+    return out;
+  };
+
+  let visuallyDistinct: VocabularyWord[];
+
+  if (level !== undefined) {
+    const uniquePool = deduplicate(pool);
+    const colorsInPool = uniquePool
+      .filter((w) => isColorWordId(w.id))
+      .sort((a, b) => getWordDifficultyScore(a) - getWordDifficultyScore(b));
+    const shapesInPool = uniquePool
+      .filter((w) => isShapeWordId(w.id))
+      .sort((a, b) => getWordDifficultyScore(a) - getWordDifficultyScore(b));
+
+    // If this is a mixed Colours & Shapes deck, balance both colours and shapes per level!
+    if (colorsInPool.length >= 2 && shapesInPool.length >= 2) {
+      const half = Math.floor(pairCount / 2);
+      const pickedColors = selectProgressiveSlice(colorsInPool, half, level, seed);
+      const pickedShapes = selectProgressiveSlice(
+        shapesInPool,
+        pairCount - pickedColors.length,
+        level,
+        seed !== undefined ? seed + 29 : undefined,
+      );
+      visuallyDistinct = [...pickedColors, ...pickedShapes];
+    } else {
+      const sorted = [...uniquePool].sort(
+        (a, b) => getWordDifficultyScore(a) - getWordDifficultyScore(b),
+      );
+      visuallyDistinct = selectProgressiveSlice(
+        sorted,
+        Math.min(pairCount, sorted.length),
+        level,
+        seed,
+      );
+    }
+  } else {
+    visuallyDistinct = deduplicate(seededShuffle(pool, seed)).slice(0, pairCount);
   }
 
   const cards: AgoraMemoryCard[] = visuallyDistinct.flatMap((word) => [

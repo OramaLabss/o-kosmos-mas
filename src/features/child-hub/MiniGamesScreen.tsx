@@ -63,7 +63,7 @@ const GAME_TYPES: GameTypeDef[] = [
     id: 'agora_memory',
     el: 'Μνήμη της Αγοράς',
     en: 'Agora Memory Pairs',
-    description: 'Flip cards to hear Greek words and match all 6 pairs.',
+    description: 'Flip cards to hear Greek words and progress through Easy, Medium & Challenge levels.',
     audioId: 'ui_mnimi_agoras',
     icon: Layers,
     accentBg: 'bg-olive-tint text-olive-green border-olive-green/40',
@@ -137,14 +137,18 @@ export function MiniGamesScreen() {
     setSearchParams(nextParams);
   };
 
-  const handleSelectTheme = (theme: VocabThemeDef) => {
+  const handleSwitchThemeKey = (nextThemeKey: VocabThemeKey) => {
     if (!selectedGame) return;
     playTactileSfx('pop');
     const nextParams = new URLSearchParams();
     nextParams.set('game', selectedGame);
-    nextParams.set('theme', theme.key);
+    nextParams.set('theme', nextThemeKey);
     if (levelParam) nextParams.set('level', levelParam);
     setSearchParams(nextParams);
+  };
+
+  const handleSelectTheme = (theme: VocabThemeDef) => {
+    handleSwitchThemeKey(theme.key);
   };
 
   const handleSelectRandomTheme = () => {
@@ -217,6 +221,11 @@ export function MiniGamesScreen() {
         onToggleSoundMuted={toggleSoundMuted}
         exitLabel={exitLabel}
         onExit={handleExitToGameSelector}
+        maxWidthClass={
+          selectedGame === 'letter_builder' || selectedGame === 'agora_memory'
+            ? 'max-w-[1220px]'
+            : 'max-w-[1040px]'
+        }
       >
         {selectedGame === 'listen_match' ? (
           <ListenAndMatchGame
@@ -233,6 +242,7 @@ export function MiniGamesScreen() {
           <GreekLetterBuilderGame
             key={`letter_builder-${selectedTheme}`}
             words={themedWords}
+            themeKey={selectedTheme}
             levelId={levelParam}
             onComplete={handleGameComplete}
             onExit={handleExitToGameSelector}
@@ -244,8 +254,10 @@ export function MiniGamesScreen() {
           <AgoraMemoryGame
             key={`agora_memory-${selectedTheme}`}
             words={themedWords}
+            themeKey={selectedTheme}
             levelId={levelParam}
             onComplete={handleGameComplete}
+            onSwitchTheme={handleSwitchThemeKey}
             onExit={handleExitToGameSelector}
             exitLabel={exitLabel}
           />
@@ -336,6 +348,16 @@ export function MiniGamesScreen() {
               {VOCAB_THEMES.map((theme) => {
                 const count =
                   theme.key === 'all' ? vocabularyWords.length : theme.wordIds.length;
+                const progressionTag =
+                  selectedGame === 'agora_memory'
+                    ? theme.key === 'colors'
+                      ? 'Step 1 • Paint Splatters'
+                      : theme.key === 'shapes'
+                        ? 'Step 2 • Shapes'
+                        : theme.key === 'colors_shapes'
+                          ? 'Step 3 • Mixed Progression'
+                          : null
+                    : null;
                 return (
                   <button
                     key={theme.key}
@@ -358,8 +380,15 @@ export function MiniGamesScreen() {
                           primaryClassName="text-[16px] leading-tight"
                           secondaryClassName="text-[12.5px]"
                         />
-                        <div className="mt-0.5 text-[11px] font-extrabold text-aegean-cobalt">
-                          {count} λέξεις • {count} words
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-aegean-cobalt">
+                          <span>
+                            {count} λέξεις • {count} words
+                          </span>
+                          {progressionTag ? (
+                            <span className="rounded-full border border-olympus-gold-border bg-olympus-cream px-2 py-0.5 text-[10px] font-black text-aegean-navy">
+                              {progressionTag}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                     </div>

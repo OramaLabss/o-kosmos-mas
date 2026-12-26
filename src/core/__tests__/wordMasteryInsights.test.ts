@@ -28,7 +28,7 @@ describe('wordMasteryInsights', () => {
 
     expect(summary.totalInteractions).toBe(0);
     expect(summary.uniqueWordsPractised).toBe(0);
-    expect(summary.totalCatalogWords).toBe(96);
+    expect(summary.totalCatalogWords).toBe(111);
     expect(summary.topPractisedWords).toEqual([]);
     expect(summary.suggestedNextWords).toHaveLength(6);
 
@@ -162,7 +162,7 @@ describe('wordMasteryInsights', () => {
     const allWordEntries = Object.values(GREEK_AUDIO_CATALOG).filter(
       (entry) => entry.category === 'word',
     );
-    expect(allWordEntries.length).toBe(96);
+    expect(allWordEntries.length).toBe(111);
 
     const validThemeIds = new Set(WORD_MASTERY_THEMES.map((t) => t.id));
     for (const entry of allWordEntries) {

@@ -190,3 +190,69 @@ export function playGreekAudio(
 
   return audio;
 }
+
+const GREEK_LETTER_AUDIO_MAP: Record<string, string> = {
+  Α: '/audio/el/letters/alpha-01.mp3',
+  Β: '/audio/el/letters/alpha-02.mp3',
+  Γ: '/audio/el/letters/alpha-03.mp3',
+  Δ: '/audio/el/letters/alpha-04.mp3',
+  Ε: '/audio/el/letters/alpha-05.mp3',
+  Ζ: '/audio/el/letters/alpha-06.mp3',
+  Η: '/audio/el/letters/alpha-07.mp3',
+  Θ: '/audio/el/letters/alpha-08.mp3',
+  Ι: '/audio/el/letters/alpha-09.mp3',
+  Κ: '/audio/el/letters/alpha-10.mp3',
+  Λ: '/audio/el/letters/alpha-11.mp3',
+  Μ: '/audio/el/letters/alpha-12.mp3',
+  Ν: '/audio/el/letters/alpha-13.mp3',
+  Ξ: '/audio/el/letters/alpha-14.mp3',
+  Ο: '/audio/el/letters/alpha-15.mp3',
+  Π: '/audio/el/letters/alpha-16.mp3',
+  Ρ: '/audio/el/letters/alpha-17.mp3',
+  Σ: '/audio/el/letters/alpha-18.mp3',
+  Τ: '/audio/el/letters/alpha-19.mp3',
+  Υ: '/audio/el/letters/alpha-20.mp3',
+  Φ: '/audio/el/letters/alpha-21.mp3',
+  Χ: '/audio/el/letters/alpha-22.mp3',
+  Ψ: '/audio/el/letters/alpha-23.mp3',
+  Ω: '/audio/el/letters/alpha-24.mp3',
+};
+
+/**
+ * Plays the pre-recorded Greek phonetic sound for a single Greek letter (Α–Ω).
+ */
+export function playGreekLetterAudio(letter: string): HTMLAudioElement | null {
+  const normalized = letter
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ς/g, 'σ')
+    .toUpperCase()
+    .trim();
+
+  const src = GREEK_LETTER_AUDIO_MAP[normalized];
+  if (!src) return null;
+  if (audioMuted) return null;
+
+  stopGreekAudio();
+
+  try {
+    const audio = new Audio(src);
+    audio.preload = 'auto';
+    currentAudio = audio;
+    currentClipId = null;
+
+    audio.addEventListener('ended', () => {
+      if (currentAudio === audio) {
+        currentClipId = null;
+      }
+    });
+
+    void audio.play().catch(() => {
+      // Autoplay blocked before user gesture; safe no-op
+    });
+
+    return audio;
+  } catch {
+    return null;
+  }
+}

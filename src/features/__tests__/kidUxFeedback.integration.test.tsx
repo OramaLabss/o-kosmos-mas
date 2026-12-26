@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getChildHomePath, resolveChildSchoolTier, type ChildProfile, type Classroom } from '../../core/types';
+import { playGreekLetterAudio } from '../../services/mythAudio';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { MiniGamesScreen } from '../child-hub/MiniGamesScreen';
 import { OdysseyMapScreen } from '../odyssey-map/OdysseyMapScreen';
 
 vi.mock('../../services/mythAudio', () => ({
   playGreekAudio: vi.fn<() => void>(),
+  playGreekLetterAudio: vi.fn<() => void>(),
   playTactileSfx: vi.fn<() => void>(),
   stopGreekAudio: vi.fn<() => void>(),
   setAudioMuted: vi.fn<() => void>(),
@@ -140,5 +142,72 @@ describe('Kid UX feedback flows', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Play Greek question audio/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Back to Odyssey Map/i })).toBeInTheDocument();
+  });
+
+  it('plays Greek letter sound and animates letter for 1s to single-line slot in Greek Letter Builder', () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(playGreekLetterAudio).mockClear();
+
+      render(
+        <MemoryRouter initialEntries={['/kid/games?game=letter_builder&theme=colors']}>
+          <Routes>
+            <Route path="/kid/games" element={<MiniGamesScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      const slotsRow = screen.getByLabelText('Word letter slots');
+      expect(slotsRow.className).toContain('flex-nowrap');
+
+      const letterButtons = screen.getAllByRole('button', { name: /^Letter /i });
+      expect(letterButtons.length).toBeGreaterThan(0);
+
+      fireEvent.click(letterButtons[0]!);
+
+      // Immediately plays the phonetic Greek letter sound
+      expect(playGreekLetterAudio).toHaveBeenCalledTimes(1);
+
+      // Spawns the 1-second flying letter animation tile
+      const flyingTile = screen.getByTestId('flying-letter-tile');
+      expect(flyingTile.style.transition).toContain('1000ms');
+
+      // Lands in slot 1 after 1000ms
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.queryByTestId('flying-letter-tile')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Slot 1: .*Tap to remove/i })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers separate Colours, Shapes, and Mixed Agora Memory games with paint splatters and level scaling', () => {
+    render(
+      <MemoryRouter initialEntries={['/kid/games?game=agora_memory']}>
+        <Routes>
+          <Route path="/kid/games" element={<MiniGamesScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    // Step 2 shows separate Colours, Shapes, and Mixed progression themes
+    expect(screen.getByRole('button', { name: /Χρώματα.*Step 1 • Paint Splatters/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Σχήματα.*Step 2 • Shapes/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Χρώματα & Σχήματα.*Step 3 • Mixed Progression/i })).toBeInTheDocument();
+
+    // Launch Colours memory game -> starts at Level 1 (8 cards = 4 pairs)
+    fireEvent.click(screen.getByRole('button', { name: /Χρώματα.*Step 1 • Paint Splatters/i }));
+    const hiddenCardsL1 = screen.getAllByRole('button', { name: /Hidden Agora memory card/i });
+    expect(hiddenCardsL1).toHaveLength(8);
+
+    // Flip first colour card -> renders a paint splatter SVG
+    fireEvent.click(hiddenCardsL1[0]!);
+    expect(document.querySelector('[data-visual-kind="paint-splatter"]')).toBeInTheDocument();
+
+    // Switch to Level 3 (Challenge) -> scales up to 16 cards (8 pairs)
+    fireEvent.click(screen.getByRole('button', { name: /Επ\. 3 • Challenge/i }));
+    expect(screen.getAllByRole('button', { name: /Hidden Agora memory card/i })).toHaveLength(16);
   });
 });

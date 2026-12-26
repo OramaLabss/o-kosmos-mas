@@ -259,15 +259,30 @@ export const VOCABULARY_AUDIO: Record<string, GreekAudioEntry> = {
   word_katsika: { id: 'word_katsika', src: '/audio/el/words/katsika.mp3', el: 'Κατσίκα', en: 'Goat', phonetic: 'ka-TSEE-ka', category: 'word', sfx: 'pop' },
   word_petalouda: { id: 'word_petalouda', src: '/audio/el/words/petalouda.mp3', el: 'Πεταλούδα', en: 'Butterfly', phonetic: 'pe-ta-LOO-tha', category: 'word', sfx: 'sparkle' },
 
-  // Island 5: Colours & Shapes
+  // Island 5: Colours & Shapes (Easy -> Medium -> Challenging)
   word_mple: { id: 'word_mple', src: '/audio/el/words/mple.mp3', el: 'Μπλε', en: 'Blue', phonetic: 'BLEH', category: 'word', sfx: 'pop' },
   word_kokkino: { id: 'word_kokkino', src: '/audio/el/words/kokkino.mp3', el: 'Κόκκινο', en: 'Red', phonetic: 'KO-kee-no', category: 'word', sfx: 'pop' },
   word_kitrino: { id: 'word_kitrino', src: '/audio/el/words/kitrino.mp3', el: 'Κίτρινο', en: 'Yellow', phonetic: 'KEE-tree-no', category: 'word', sfx: 'pop' },
   word_prasino: { id: 'word_prasino', src: '/audio/el/words/prasino.mp3', el: 'Πράσινο', en: 'Green', phonetic: 'PRAH-see-no', category: 'word', sfx: 'pop' },
   word_aspro: { id: 'word_aspro', src: '/audio/el/words/aspro.mp3', el: 'Άσπρο', en: 'White', phonetic: 'AH-spro', category: 'word', sfx: 'pop' },
+  word_mavro: { id: 'word_mavro', src: '/audio/el/words/mavro.mp3', el: 'Μαύρο', en: 'Black', phonetic: 'MAHV-ro', category: 'word', sfx: 'pop' },
+  word_portokali_xroma: { id: 'word_portokali_xroma', src: '/audio/el/words/portokali_xroma.mp3', el: 'Πορτοκαλί', en: 'Orange', phonetic: 'por-to-ka-LEE', category: 'word', sfx: 'pop' },
+  word_roz: { id: 'word_roz', src: '/audio/el/words/roz.mp3', el: 'Ροζ', en: 'Pink', phonetic: 'ROZ', category: 'word', sfx: 'pop' },
+  word_mov: { id: 'word_mov', src: '/audio/el/words/mov.mp3', el: 'Μωβ', en: 'Purple', phonetic: 'MOV', category: 'word', sfx: 'pop' },
+  word_kafe: { id: 'word_kafe', src: '/audio/el/words/kafe.mp3', el: 'Καφέ', en: 'Brown', phonetic: 'ka-FEH', category: 'word', sfx: 'pop' },
+  word_gkri: { id: 'word_gkri', src: '/audio/el/words/gkri.mp3', el: 'Γκρι', en: 'Grey', phonetic: 'GREE', category: 'word', sfx: 'pop' },
+  word_chryso: { id: 'word_chryso', src: '/audio/el/words/chryso.mp3', el: 'Χρυσό', en: 'Gold', phonetic: 'hree-SO', category: 'word', sfx: 'sparkle' },
   word_kyklos: { id: 'word_kyklos', src: '/audio/el/words/kyklos.mp3', el: 'Κύκλος', en: 'Circle', phonetic: 'KEE-klos', category: 'word', sfx: 'pop' },
   word_trigono: { id: 'word_trigono', src: '/audio/el/words/trigono.mp3', el: 'Τρίγωνο', en: 'Triangle', phonetic: 'TREE-go-no', category: 'word', sfx: 'pop' },
   word_tetragono: { id: 'word_tetragono', src: '/audio/el/words/tetragono.mp3', el: 'Τετράγωνο', en: 'Square', phonetic: 'te-TRAH-go-no', category: 'word', sfx: 'pop' },
+  word_kardia: { id: 'word_kardia', src: '/audio/el/words/kardia.mp3', el: 'Καρδιά', en: 'Heart', phonetic: 'kar-THYAH', category: 'word', sfx: 'sparkle' },
+  word_orthogonio: { id: 'word_orthogonio', src: '/audio/el/words/orthogonio.mp3', el: 'Ορθογώνιο', en: 'Rectangle', phonetic: 'or-tho-GO-nee-o', category: 'word', sfx: 'pop' },
+  word_oval: { id: 'word_oval', src: '/audio/el/words/oval.mp3', el: 'Οβάλ', en: 'Oval', phonetic: 'o-VAHL', category: 'word', sfx: 'pop' },
+  word_romvos: { id: 'word_romvos', src: '/audio/el/words/romvos.mp3', el: 'Ρόμβος', en: 'Diamond', phonetic: 'ROM-vos', category: 'word', sfx: 'pop' },
+  word_pentagono: { id: 'word_pentagono', src: '/audio/el/words/pentagono.mp3', el: 'Πεντάγωνο', en: 'Pentagon', phonetic: 'pen-DAH-go-no', category: 'word', sfx: 'pop' },
+  word_exagono: { id: 'word_exagono', src: '/audio/el/words/exagono.mp3', el: 'Εξάγωνο', en: 'Hexagon', phonetic: 'ek-SAH-go-no', category: 'word', sfx: 'pop' },
+  word_imikyklio: { id: 'word_imikyklio', src: '/audio/el/words/imikyklio.mp3', el: 'Ημικύκλιο', en: 'Semicircle', phonetic: 'ee-mee-KEE-klee-o', category: 'word', sfx: 'pop' },
+  word_trapezio: { id: 'word_trapezio', src: '/audio/el/words/trapezio.mp3', el: 'Τραπέζιο', en: 'Trapezoid', phonetic: 'tra-PEH-zee-o', category: 'word', sfx: 'pop' },
 
   // Island 6: Agora Food & Fruit
   word_milo: { id: 'word_milo', src: '/audio/el/words/milo.mp3', el: 'Μήλο', en: 'Apple', phonetic: 'MEE-lo', category: 'word', sfx: 'pop' },
