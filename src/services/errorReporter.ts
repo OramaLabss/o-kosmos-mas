@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { APP_VERSION, supabase } from '../lib/supabase';
 
 export type AppErrorSeverity = 'warning' | 'error' | 'critical';
 
@@ -58,7 +58,7 @@ export function reportAppError(input: ReportAppErrorInput): void {
     const route = typeof window !== 'undefined' ? window.location.pathname : null;
     const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : null;
     const severity: AppErrorSeverity = input.severity ?? 'error';
-    const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+    const appVersion = APP_VERSION;
     const displayMode = detectDisplayMode();
     const enrichedContext: Record<string, unknown> = {
       appVersion,
@@ -87,6 +87,7 @@ export function reportAppError(input: ReportAppErrorInput): void {
           p_user_role: input.userRole ?? null,
           p_context: enrichedContext,
           p_user_agent: userAgent,
+          p_app_version: appVersion,
         }),
       ).catch(() => {
         // Swallow reporting errors
@@ -97,7 +98,10 @@ export function reportAppError(input: ReportAppErrorInput): void {
     if (typeof fetch === 'function' && typeof window !== 'undefined') {
       void fetch('/api/report-error', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-App-Version': appVersion,
+        },
         keepalive: true,
         body: JSON.stringify({
           action: input.action,

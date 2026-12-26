@@ -4,7 +4,7 @@ import { clearLocalChildLearningEvents } from '../../services/analyticsTracker';
 import {
   resolveTeacherSchoolAccess,
   submitSchoolOnboardingRequest,
-} from '../../services/platformAdmin';
+} from '../../services/schoolAccessService';
 import {
   createCloudParentInvite,
   createCloudSchool,

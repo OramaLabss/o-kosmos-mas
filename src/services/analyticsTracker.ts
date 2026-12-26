@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { APP_VERSION, supabase } from '../lib/supabase';
 import { isUuid } from './platformSupabase';
 
 export type AnalyticsConsentChoice = 'unset' | 'essential' | 'all';
@@ -196,6 +196,7 @@ export function trackAdultProductEvent(
       account_role: isAuthAdult ? accountRole : 'guest',
       event_name: eventName,
       route,
+      app_version: APP_VERSION,
       metadata,
     })
     .then(() => {
@@ -236,6 +237,7 @@ export function trackChildLearningEvent(params: {
       classroom_id: isUuid(params.classroomId) ? params.classroomId : null,
       event_type: params.eventType,
       target_id: params.targetId,
+      app_version: APP_VERSION,
       metadata: params.metadata ?? {},
     })
     .then(() => {
