@@ -25,6 +25,12 @@
 /version.json
   Cache-Control: no-store, no-cache, must-revalidate
 
+/offline-manifest.json
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/offline-sw-fallback.js
+  Cache-Control: no-store, no-cache, must-revalidate
+
 /kid/*
   Cache-Control: no-store, no-cache, must-revalidate
 

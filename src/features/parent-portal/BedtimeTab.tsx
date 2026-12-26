@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Clock, KeyRound, Lock, Moon } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
+import { OfflineModeCard } from './OfflineModeCard';
 import {
   MythBadge,
   MythButton,
@@ -287,6 +288,10 @@ export function BedtimeTab({
           </div>
         </form>
       </MythCard>
+
+      <div className="lg:col-span-2">
+        <OfflineModeCard />
+      </div>
 
       <div className="lg:col-span-2">
         <CloudAccountGdprPanel role="parent" />

@@ -1,3 +1,5 @@
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -117,8 +119,41 @@ function cloudflarePagesFunctionsDevPlugin(mode: string): Plugin {
   };
 }
 
+function collectPublicAssets(
+  rootDir: string,
+  subDir: string,
+  allowedExts: readonly string[],
+): { paths: string[]; totalBytes: number } {
+  const paths: string[] = [];
+  let totalBytes = 0;
+  const walk = (absDir: string, relPrefix: string) => {
+    let entries;
+    try {
+      entries = readdirSync(absDir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const nextAbs = join(absDir, entry.name);
+      const nextRel = `${relPrefix}/${entry.name}`;
+      if (entry.isDirectory()) {
+        walk(nextAbs, nextRel);
+      } else if (entry.isFile() && allowedExts.some((ext) => entry.name.endsWith(ext))) {
+        paths.push(nextRel);
+        try {
+          totalBytes += statSync(nextAbs).size;
+        } catch {
+          // Ignore stat errors
+        }
+      }
+    }
+  };
+  walk(join(rootDir, subDir), `/${subDir}`);
+  return { paths, totalBytes };
+}
+
 function appVersionManifestPlugin(appVersion: string, builtAt: string): Plugin {
-  const payload = JSON.stringify({ version: appVersion, builtAt });
+  const versionPayload = JSON.stringify({ version: appVersion, builtAt });
   return {
     name: 'mythiko-app-version-manifest',
     configureServer(server) {
@@ -127,14 +162,67 @@ function appVersionManifestPlugin(appVersion: string, builtAt: string): Plugin {
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        res.end(payload);
+        res.end(versionPayload);
+      });
+      server.middlewares.use('/offline-manifest.json', (_rawReq, rawRes) => {
+        const res = rawRes as unknown as MinimalNodeRes;
+        const audio = collectPublicAssets('public', 'audio', ['.mp3']);
+        const images = collectPublicAssets('public', 'images', ['.webp', '.png', '.jpg', '.svg']);
+        const devPayload = JSON.stringify({
+          version: appVersion,
+          builtAt,
+          totalBytes: audio.totalBytes + images.totalBytes,
+          assets: ['/', '/manifest.webmanifest', ...audio.paths, ...images.paths],
+        });
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.end(devPayload);
       });
     },
-    generateBundle() {
+    generateBundle(_options, bundle) {
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: payload,
+        source: versionPayload,
+      });
+
+      const bundleAssets: string[] = [];
+      let bundleBytes = 0;
+      for (const [fileName, output] of Object.entries(bundle)) {
+        if (!fileName.startsWith('assets/')) continue;
+        if (!fileName.endsWith('.js') && !fileName.endsWith('.css')) continue;
+        bundleAssets.push(`/${fileName}`);
+        if (output.type === 'chunk') {
+          bundleBytes += Buffer.byteLength(output.code, 'utf8');
+        } else if (output.type === 'asset') {
+          bundleBytes +=
+            typeof output.source === 'string'
+              ? Buffer.byteLength(output.source, 'utf8')
+              : output.source.byteLength;
+        }
+      }
+
+      const audio = collectPublicAssets('public', 'audio', ['.mp3']);
+      const images = collectPublicAssets('public', 'images', ['.webp', '.png', '.jpg', '.svg']);
+      const offlinePayload = JSON.stringify({
+        version: appVersion,
+        builtAt,
+        totalBytes: bundleBytes + audio.totalBytes + images.totalBytes,
+        assets: [
+          '/',
+          '/boot-guard.js',
+          '/manifest.webmanifest',
+          ...bundleAssets.sort(),
+          ...audio.paths.sort(),
+          ...images.paths.sort(),
+        ],
+      });
+
+      this.emitFile({
+        type: 'asset',
+        fileName: 'offline-manifest.json',
+        source: offlinePayload,
       });
     },
   };
@@ -198,16 +286,12 @@ export default defineConfig(({ mode }) => {
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         navigateFallback: null,
+        importScripts: ['/offline-sw-fallback.js'],
         runtimeCaching: [
           {
-            // Deployed version manifest must always be fetched live to detect new releases.
-            urlPattern: ({ url }) => url.pathname === '/version.json',
-            handler: 'NetworkOnly',
-          },
-          {
-            // All HTML navigations must always fetch fresh index.html from the network so
-            // hashed JS chunk references never go stale across deployments.
-            urlPattern: ({ request }) => request.mode === 'navigate',
+            // Deployed version & offline manifests must always be fetched live.
+            urlPattern: ({ url }) =>
+              url.pathname === '/version.json' || url.pathname === '/offline-manifest.json',
             handler: 'NetworkOnly',
           },
         ],
