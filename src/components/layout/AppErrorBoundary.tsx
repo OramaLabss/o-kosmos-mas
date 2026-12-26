@@ -53,6 +53,16 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
           this.setState({ isUpdateRequired: true });
         }
       });
+    } else {
+      void checkForAppUpdate().then((result) => {
+        if (
+          !result.updateAvailable &&
+          result.deployedVersion !== null &&
+          this.state.hasError
+        ) {
+          this.setState({ isUpdateRequired: false });
+        }
+      });
     }
   }
 

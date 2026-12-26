@@ -9,20 +9,32 @@ const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 /**
  * Quietly checks whether a newer version of Mythiko Chorio has been deployed:
- * - While the app is functioning normally: shows a non-blocking notification
- *   so the user can restart & clear cache whenever they want.
- * - If Vite reports a chunk preload failure (`vite:preloadError`): shows a
- *   clear blocking dialog explaining that the latest version must be loaded.
+ * - While the app is functioning normally: shows a non-blocking, dismissible
+ *   notification so the user can restart & clear cache whenever they want.
+ * - On `vite:preloadError` (e.g. background idle prefetch on iOS PWA):
+ *   prevents uncaught errors and verifies against `/version.json` before
+ *   showing anything — never locks an up-to-date user in an update modal.
+ *   Real fatal navigation/chunk crashes are handled by `AppErrorBoundary`.
  */
 export function AppUpdateBanner() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
   const [deployedVersion, setDeployedVersion] = useState<string | null>(null);
-  const [updateRequiredByError, setUpdateRequiredByError] = useState(false);
   const [isRestarting, setIsRestarting] = useState(false);
 
   useEffect(() => {
     let active = true;
+
+    // Clean up any one-time cache-bust query param left from a previous restart
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('_v')) {
+        url.searchParams.delete('_v');
+        window.history.replaceState(window.history.state, '', url.toString());
+      }
+    } catch {
+      // Ignore history errors in restricted environments
+    }
 
     const runCheck = () => {
       void checkForAppUpdate().then((result) => {
@@ -44,7 +56,8 @@ export function AppUpdateBanner() {
 
     const handlePreloadError = (event: Event) => {
       event.preventDefault();
-      setUpdateRequiredByError(true);
+      // Only notify if the deployed version is actually newer than this bundle
+      runCheck();
     };
 
     const intervalId = window.setInterval(runCheck, VERSION_CHECK_INTERVAL_MS);
@@ -65,46 +78,6 @@ export function AppUpdateBanner() {
     setIsRestarting(true);
     void clearCachesAndRestart();
   };
-
-  if (updateRequiredByError) {
-    return (
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="update-required-title"
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-aegean-navy/60 px-4 backdrop-blur-xs"
-      >
-        <div className="myth-panel-static max-w-md rounded-[28px] bg-cycladic-white p-7 text-center shadow-2xl">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-aegean-cobalt">
-            Απαιτείται Ενημέρωση • Update Required
-          </p>
-          <h2
-            id="update-required-title"
-            className="mt-2 text-2xl font-black text-aegean-navy"
-          >
-            You must load the latest version
-          </h2>
-          <p className="mt-2.5 text-sm font-semibold leading-relaxed text-aegean-navy-muted">
-            A newer version of Mythiko Chorio has been deployed and this older cached version
-            could not load the next screen. Tap below to clear the cache and restart — your
-            progress is safely saved.
-          </p>
-          <button
-            type="button"
-            disabled={isRestarting}
-            onClick={handleRestart}
-            className="myth-tactile myth-btn-cobalt mt-6 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] px-6 py-2.5 text-[15px] font-extrabold"
-          >
-            <RefreshCw
-              className={`h-4 w-4 stroke-[2.6] ${isRestarting ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            <span>{isRestarting ? 'Updating & Clearing Cache...' : 'Restart & Load Latest Version'}</span>
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   const isDismissed = deployedVersion !== null && dismissedVersion === deployedVersion;
   if (!updateAvailable || isDismissed) {
