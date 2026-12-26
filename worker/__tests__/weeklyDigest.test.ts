@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildWeeklyDigestWebhookBody,
-  isLondonDigestHour,
   runWeeklyDigest,
   type WeeklyDigestMetrics,
 } from '../weeklyDigest';
@@ -24,16 +23,6 @@ const SAMPLE_METRICS: WeeklyDigestMetrics = {
 describe('worker/weeklyDigest', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it('matches 07:00 Europe/London accurately across GMT (winter) and BST (summer)', () => {
-    // Winter (GMT = UTC+0): 07:00 UTC is 07:00 London; 06:00 UTC is 06:00 London
-    expect(isLondonDigestHour(new Date('2026-12-26T06:00:00Z'))).toBe(false);
-    expect(isLondonDigestHour(new Date('2026-12-26T07:00:00Z'))).toBe(true);
-
-    // Summer (BST = UTC+1): 06:00 UTC is 07:00 London; 07:00 UTC is 08:00 London
-    expect(isLondonDigestHour(new Date('2026-07-04T06:00:00Z'))).toBe(true);
-    expect(isLondonDigestHour(new Date('2026-07-04T07:00:00Z'))).toBe(false);
   });
 
   it('formats Slack, Discord, and generic webhook payloads cleanly', () => {

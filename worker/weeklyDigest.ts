@@ -24,27 +24,6 @@ export interface WeeklyDigestMetrics {
 
 const ADMIN_URL = 'https://mythiko-chorio.oramalabs.dev/admin';
 const OUTBOUND_TIMEOUT_MS = 5_000;
-const DIGEST_TIMEZONE = 'Europe/London';
-const DIGEST_TARGET_HOUR = 7;
-
-/**
- * Cloudflare Cron Triggers run in UTC, so we schedule `0 6,7 * * SAT` and only
- * dispatch when the wall-clock hour in `Europe/London` is 07:00 (handles GMT/BST
- * automatically so the digest always lands at 7:00 AM London time year-round).
- */
-export function isLondonDigestHour(date: Date = new Date()): boolean {
-  try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: DIGEST_TIMEZONE,
-      hour: '2-digit',
-      hour12: false,
-    }).formatToParts(date);
-    const hourStr = parts.find((p) => p.type === 'hour')?.value;
-    return Number(hourStr) === DIGEST_TARGET_HOUR;
-  } catch {
-    return date.getUTCHours() === DIGEST_TARGET_HOUR;
-  }
-}
 
 function makeTimeoutSignal(): AbortSignal | undefined {
   if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
