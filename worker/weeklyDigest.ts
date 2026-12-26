@@ -2,6 +2,7 @@ import { isValidHttpsWebhookUrl } from './alertDispatch';
 
 export interface WeeklyDigestEnv {
   SUPABASE_URL?: string;
+  SUPABASE_SECRET_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   ALERT_WEBHOOK_URL?: string;
 }
@@ -123,7 +124,7 @@ export async function runWeeklyDigest(
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ sent: boolean; reason?: string; metrics?: WeeklyDigestMetrics }> {
   const supabaseUrl = env.SUPABASE_URL?.trim().replace(/\/+$/, '') ?? '';
-  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
+  const serviceRoleKey = (env.SUPABASE_SECRET_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY)?.trim() ?? '';
   const webhookUrl = env.ALERT_WEBHOOK_URL?.trim() ?? '';
 
   if (!isValidHttpsWebhookUrl(webhookUrl)) {
@@ -135,15 +136,22 @@ export async function runWeeklyDigest(
     return { sent: false, reason: 'missing_supabase_credentials' };
   }
 
+  // New Supabase `sb_secret_...` keys are NOT JWTs and must ONLY be sent via `apikey`
+  // (PostgREST rejects non-JWT tokens in `Authorization: Bearer`). Legacy `service_role`
+  // JWTs (starting with `eyJ`) still receive both `apikey` and `Authorization: Bearer`.
+  const rpcHeaders: Record<string, string> = {
+    apikey: serviceRoleKey,
+    'Content-Type': 'application/json',
+  };
+  if (!serviceRoleKey.startsWith('sb_secret_')) {
+    rpcHeaders.Authorization = `Bearer ${serviceRoleKey}`;
+  }
+
   let metrics: WeeklyDigestMetrics;
   try {
     const rpcRes = await fetchImpl(`${supabaseUrl}/rest/v1/rpc/worker_get_weekly_digest`, {
       method: 'POST',
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers: rpcHeaders,
       body: '{}',
       signal: makeTimeoutSignal(),
     });

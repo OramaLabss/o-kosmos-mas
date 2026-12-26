@@ -74,9 +74,36 @@ describe('worker/weeklyDigest', () => {
     expect(String(fakeFetch.mock.calls[0]?.[0])).toBe(
       'https://fygvirgwprbizozmuvie.supabase.co/rest/v1/rpc/worker_get_weekly_digest',
     );
+    const legacyHeaders = fakeFetch.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(legacyHeaders.apikey).toBe('eyJ_service_role_test');
+    expect(legacyHeaders.Authorization).toBe('Bearer eyJ_service_role_test');
     expect(String(fakeFetch.mock.calls[1]?.[0])).toBe(
       'https://hooks.slack.com/services/T1/B1/X',
     );
+  });
+
+  it('sends new sb_secret_ keys via apikey header only (no Bearer header)', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const fakeFetch = vi.fn<typeof fetch>(async (url) => {
+      if (String(url).includes('/rest/v1/rpc/worker_get_weekly_digest')) {
+        return new Response(JSON.stringify(SAMPLE_METRICS), { status: 200 });
+      }
+      return new Response('ok', { status: 200 });
+    });
+
+    const result = await runWeeklyDigest(
+      {
+        SUPABASE_URL: 'https://fygvirgwprbizozmuvie.supabase.co',
+        SUPABASE_SECRET_KEY: 'sb_secret_test_12345',
+        ALERT_WEBHOOK_URL: 'https://hooks.slack.com/services/T1/B1/X',
+      },
+      fakeFetch,
+    );
+
+    expect(result.sent).toBe(true);
+    const headers = fakeFetch.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers.apikey).toBe('sb_secret_test_12345');
+    expect(headers.Authorization).toBeUndefined();
   });
 
   it('skips cleanly when credentials or webhook are missing or invalid', async () => {
