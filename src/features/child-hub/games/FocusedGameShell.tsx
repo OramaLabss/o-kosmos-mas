@@ -24,7 +24,6 @@ interface FocusedGameShellProps {
 export function FocusedGameShell({
   titleEl,
   titleEn,
-  titleIcon,
   themeBadge,
   starBalance,
   sessionEarnedStars = 0,
@@ -35,12 +34,18 @@ export function FocusedGameShell({
   maxWidthClass = 'max-w-[1040px]',
   children,
 }: FocusedGameShellProps) {
+  const subtitleParts = [
+    titleEn,
+    themeBadge?.label ? `${themeBadge.emoji ? `${themeBadge.emoji} ` : ''}${themeBadge.label}` : null,
+  ].filter(Boolean);
+  const subtitle = subtitleParts.join(' • ');
+
   return (
     <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b from-[#E6F4FE] via-[#EDF5FF] to-[#FFFFFF]">
-      {/* Minimal Single-Row Focus Top Bar — Exit + Title + Stars + Mute */}
-      <header className="z-30 w-full shrink-0 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 sm:px-5 sm:pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className={`mx-auto flex h-11 w-full ${maxWidthClass} items-center justify-between gap-2`}>
-          <div className="flex min-w-0 items-center gap-2">
+      {/* Clean Single-Row Header matching MiniGamesScreen (no pill titles) */}
+      <header className="z-30 w-full shrink-0 border-b-2 border-aegean-border/80 bg-cycladic-white/95 px-3 py-2.5 backdrop-blur-xs sm:px-5">
+        <div className={`mx-auto flex w-full ${maxWidthClass} items-center justify-between gap-2`}>
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={onExit}
@@ -51,23 +56,16 @@ export function FocusedGameShell({
               <span>Έξοδος</span>
             </button>
 
-            <MythBadge tone="cobalt" className="min-w-0 truncate py-1 text-[12px] sm:text-[13px]">
-              {titleIcon}
-              <span className="truncate">{titleEl}</span>
-              {titleEn ? (
-                <span className="hidden truncate font-bold opacity-85 md:inline">• {titleEn}</span>
+            <div className="min-w-0">
+              <div className="truncate text-[15px] font-black leading-tight text-aegean-navy sm:text-[18px]">
+                {titleEl}
+              </div>
+              {subtitle ? (
+                <p className="truncate text-[11.5px] font-bold text-aegean-navy-muted">
+                  {subtitle}
+                </p>
               ) : null}
-            </MythBadge>
-
-            {themeBadge ? (
-              <MythBadge
-                tone="gold"
-                className="hidden min-w-0 truncate py-1 text-[12px] sm:inline-flex"
-              >
-                {themeBadge.emoji ? <span aria-hidden="true">{themeBadge.emoji}</span> : null}
-                <span className="truncate">{themeBadge.label}</span>
-              </MythBadge>
-            ) : null}
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">

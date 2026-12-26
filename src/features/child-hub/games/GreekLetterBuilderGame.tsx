@@ -20,6 +20,7 @@ import { FlyingLetterOverlay, useFlyingLetters } from './FlyingLetterOverlay';
 import { MemoryCardVisual } from './MemoryCardVisual';
 import { MiniGameCompleteCard } from './MiniGameCompleteCard';
 import { MiniGameLevelSelector } from './MiniGameLevelSelector';
+import { useAutoAdvanceCountdown } from './useAutoAdvanceCountdown';
 
 interface GreekLetterBuilderGameProps {
   words: readonly VocabularyWord[];
@@ -285,6 +286,8 @@ export function GreekLetterBuilderGame({
     onComplete(result);
   };
 
+  const autoAdvanceSeconds = useAutoAdvanceCountdown(roundSolved, handleNextOrFinish, 5);
+
   if (completedResult) {
     const nextLevel = gameLevel < 3 ? ((gameLevel + 1) as MiniGameLevel) : null;
     return (
@@ -376,9 +379,12 @@ export function GreekLetterBuilderGame({
           <MythButton
             variant="cobalt"
             size="kid"
+            disabled={roundSolved}
             audioId={round.word.id}
             icon={<Volume2 className="h-5 w-5 stroke-[2.6] sm:h-6 sm:w-6" />}
-            className="min-h-[48px] w-full shrink-0 sm:min-h-[52px] sm:w-auto sm:min-w-[200px]"
+            className={`min-h-[48px] w-full shrink-0 sm:min-h-[52px] sm:w-auto sm:min-w-[200px] ${
+              roundSolved ? 'opacity-50' : ''
+            }`}
           >
             Άκουσε • Listen
           </MythButton>
@@ -505,11 +511,14 @@ export function GreekLetterBuilderGame({
             <MythButton
               variant="olive"
               size="sm"
-              className="min-h-[44px] shrink-0"
+              className="min-h-[44px] shrink-0 tabular-nums"
               icon={<ArrowRight className="h-4 w-4 stroke-[2.6]" />}
               onClick={handleNextOrFinish}
             >
               {isLastRound ? 'Δες Αστέρια • Finish' : 'Επόμενη Λέξη • Next Word'}
+              {autoAdvanceSeconds !== null && autoAdvanceSeconds > 0
+                ? ` (${autoAdvanceSeconds}s)`
+                : ''}
             </MythButton>
           </>
         ) : roundMismatch ? (
