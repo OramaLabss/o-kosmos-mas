@@ -12,6 +12,7 @@ import { playGreekAudio, stopGreekAudio } from '../../services/mythAudio';
 import { showToast } from '../../store/useToastStore';
 import { AudioPlayCircleButton } from '../child-hub/games/AudioPlayCircleButton';
 import { FocusedGameShell } from '../child-hub/games/FocusedGameShell';
+import { useAutoAdvanceCountdown } from '../child-hub/games/useAutoAdvanceCountdown';
 import { QuestCompletionView } from './QuestCompletionView';
 
 interface IslandQuestScreenProps {
@@ -166,6 +167,12 @@ function IslandQuestSession({
     });
   };
 
+  const autoAdvanceSeconds = useAutoAdvanceCountdown(
+    stepSolved && !challengeCompleted,
+    handleAdvanceStep,
+    5,
+  );
+
   if (challengeCompleted) {
     return (
       <MythCard className="p-6 sm:p-8">
@@ -236,6 +243,7 @@ function IslandQuestSession({
           audioId={currentStep.audioId}
           label="Άκουσε • Play Greek"
           ariaLabel="Play Greek question audio"
+          disabled={stepSolved}
         />
 
         <p className="mt-4 text-[18px] font-black leading-snug text-aegean-navy sm:text-[21px]">
@@ -308,12 +316,16 @@ function IslandQuestSession({
           <MythButton
             variant="olive"
             size="portal"
+            className="tabular-nums"
             icon={<ArrowRight className="h-4 w-4 stroke-[2.6]" />}
             onClick={handleAdvanceStep}
           >
             {stepIndex < activeQuest.steps.length - 1
               ? 'Επόμενο Βήμα • Next'
               : 'Δες Αστέρια • Finish'}
+            {autoAdvanceSeconds !== null && autoAdvanceSeconds > 0
+              ? ` (${autoAdvanceSeconds}s)`
+              : ''}
           </MythButton>
         </div>
       ) : wrongIndices.length > 0 ? (

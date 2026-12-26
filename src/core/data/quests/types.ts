@@ -7,6 +7,8 @@ export type VocabThemeKey =
   | 'numbers'
   | 'family'
   | 'animals'
+  | 'colors'
+  | 'shapes'
   | 'colors_shapes'
   | 'food'
   | 'nature'

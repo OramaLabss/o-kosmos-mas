@@ -1,36 +1,49 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Flame, Layers, Sparkles } from 'lucide-react';
 import { MythBadge, MythCard } from '../../../components/ui/MythPrimitives';
-import { WORD_EMOJI_MAP } from '../../../core/islandQuests';
+import type { VocabThemeKey } from '../../../core/islandQuests';
 import {
   buildAgoraMemoryDeck,
   calculateMiniGameStars,
+  MINI_GAME_LEVEL_META,
   type AgoraMemoryCard,
+  type MiniGameLevel,
 } from '../../../core/miniGamesEngine';
 import type { MiniGameResult, VocabularyWord } from '../../../core/types';
 import { playGreekAudio, playTactileSfx } from '../../../services/mythAudio';
 import { showToast } from '../../../store/useToastStore';
+import { MemoryCardVisual } from './MemoryCardVisual';
 import { MiniGameCompleteCard } from './MiniGameCompleteCard';
+import { MiniGameLevelSelector } from './MiniGameLevelSelector';
 
 interface AgoraMemoryGameProps {
   words: readonly VocabularyWord[];
+  themeKey?: VocabThemeKey;
   levelId?: string;
   onComplete: (result: MiniGameResult) => void;
+  onSwitchTheme?: (nextTheme: VocabThemeKey) => void;
   onExit?: () => void;
   exitLabel?: string;
 }
 
-const TOTAL_PAIRS = 6;
-
 export function AgoraMemoryGame({
   words,
+  themeKey,
   levelId,
   onComplete,
+  onSwitchTheme,
   onExit,
   exitLabel,
 }: AgoraMemoryGameProps) {
+  const [gameLevel, setGameLevel] = useState<MiniGameLevel>(1);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000) + 1);
-  const deck = useMemo(() => buildAgoraMemoryDeck(words, TOTAL_PAIRS, seed), [words, seed]);
+
+  const levelMeta = MINI_GAME_LEVEL_META[gameLevel];
+  const deck = useMemo(
+    () => buildAgoraMemoryDeck(words, levelMeta.memoryPairs, seed, gameLevel),
+    [words, levelMeta.memoryPairs, seed, gameLevel],
+  );
+  const totalPairs = Math.floor(deck.length / 2);
 
   const [flippedIds, setFlippedIds] = useState<string[]>([]);
   const [matchedKeys, setMatchedKeys] = useState<string[]>([]);
@@ -58,8 +71,9 @@ export function AgoraMemoryGame({
     return () => clearPendingTimers();
   }, []);
 
-  const handlePlayAgain = () => {
+  const resetForLevel = (nextLevel: MiniGameLevel) => {
     clearPendingTimers();
+    setGameLevel(nextLevel);
     setSeed(Math.floor(Math.random() * 1_000_000) + 1);
     setFlippedIds([]);
     setMatchedKeys([]);
@@ -106,9 +120,9 @@ export function AgoraMemoryGame({
       }, 650);
       timersRef.current.push(bravoTimer);
 
-      if (nextMatched.length === TOTAL_PAIRS) {
+      if (nextMatched.length === totalPairs) {
         const timeSpentSecs = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
-        const accuracy = Math.min(1, TOTAL_PAIRS / Math.max(TOTAL_PAIRS, nextMoves));
+        const accuracy = Math.min(1, totalPairs / Math.max(totalPairs, nextMoves));
         const { stars, score } = calculateMiniGameStars(accuracy, 0);
 
         const result: MiniGameResult = {
@@ -152,36 +166,59 @@ export function AgoraMemoryGame({
   };
 
   if (completedResult) {
+    const nextLevel = gameLevel < 3 ? ((gameLevel + 1) as MiniGameLevel) : null;
+    let onNextProgression: (() => void) | undefined;
+    let nextProgressionLabel: string | undefined;
+
+    if (nextLevel) {
+      onNextProgression = () => resetForLevel(nextLevel);
+      nextProgressionLabel = `Επόμενο Επίπεδο (${MINI_GAME_LEVEL_META[nextLevel].shortEn}) • Level ${nextLevel}`;
+    } else if (themeKey === 'colors' && onSwitchTheme) {
+      onNextProgression = () => onSwitchTheme('shapes');
+      nextProgressionLabel = 'Επόμενο: Σχήματα • Next: Shapes';
+    } else if (themeKey === 'shapes' && onSwitchTheme) {
+      onNextProgression = () => onSwitchTheme('colors_shapes');
+      nextProgressionLabel = 'Μικτό: Χρώματα & Σχήματα • Play Mixed!';
+    }
+
     return (
       <MiniGameCompleteCard
         titleEl="Μνήμη της Αγοράς"
         titleEn="Agora Memory Pairs"
         result={completedResult}
         statLabel={`${moves} Moves`}
-        onPlayAgain={handlePlayAgain}
+        levelBadge={`${levelMeta.labelEl} • ${levelMeta.shortEn}`}
+        onNextLevel={onNextProgression}
+        nextLevelLabel={nextProgressionLabel}
+        onPlayAgain={() => resetForLevel(gameLevel)}
         onExit={onExit}
         exitLabel={exitLabel}
       />
     );
   }
 
+  const gridColsClass =
+    totalPairs <= 4
+      ? 'grid-cols-2 sm:grid-cols-4'
+      : totalPairs <= 6
+        ? 'grid-cols-3 sm:grid-cols-4'
+        : 'grid-cols-4';
+
   return (
     <MythCard className="p-3 sm:p-5">
-      {/* Top Stats Strip */}
+      {/* Top Stats & Level Progression Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="hidden sm:block">
-          <h2 className="text-[18px] font-black leading-tight text-aegean-navy sm:text-[22px]">
-            Μνήμη της Αγοράς • Agora Memory Pairs
-          </h2>
-          <p className="mt-0.5 text-[12.5px] font-bold text-aegean-navy-muted sm:text-[13.5px] [@media(max-height:520px)]:hidden">
-            Flip cards to hear Greek words and match all {TOTAL_PAIRS} Aegean pairs!
-          </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <MiniGameLevelSelector gameLevel={gameLevel} onSelectLevel={resetForLevel} />
+          <span className="hidden text-[12.5px] font-bold text-aegean-navy-muted md:inline">
+            Match all {totalPairs} pairs!
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <MythBadge tone="cobalt" className="tabular-nums">
             <Layers className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
-            Ζευγάρια • {matchedKeys.length}/{TOTAL_PAIRS}
+            Ζευγάρια • {matchedKeys.length}/{totalPairs}
           </MythBadge>
           <MythBadge tone="gold" className="tabular-nums">
             Κινήσεις • {moves}
@@ -193,8 +230,10 @@ export function AgoraMemoryGame({
         </div>
       </div>
 
-      {/* 12-Card Responsive Memory Grid (4x3 portrait, 3x4 landscape/unfolded) */}
-      <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 [@media(max-height:520px)]:mt-2 [@media(max-height:520px)]:gap-2">
+      {/* Responsive Memory Grid (8 cards Easy, 12 cards Medium, 16 cards Challenge) */}
+      <div
+        className={`mt-3 grid ${gridColsClass} gap-2.5 sm:gap-3 [@media(max-height:520px)]:mt-2 [@media(max-height:520px)]:gap-2`}
+      >
         {deck.map((card) => {
           const isMatched = matchedKeys.includes(card.pairKey);
           const isFlipped = flippedIds.includes(card.cardId);
@@ -239,23 +278,7 @@ export function AgoraMemoryGame({
                   : 'border-aegean-cobalt bg-cycladic-white shadow-none'
               }`}
             >
-              {card.word.imageUrl ? (
-                <img
-                  src={card.word.imageUrl}
-                  alt={card.word.wordEn}
-                  className="h-10 w-full max-w-[110px] shrink-0 rounded-lg border border-aegean-border bg-cycladic-white object-cover sm:h-14 sm:rounded-xl [@media(max-height:520px)]:h-8"
-                  draggable={false}
-                />
-              ) : (
-                <div className="flex h-10 w-full max-w-[110px] shrink-0 items-center justify-center rounded-lg border border-olympus-gold-border/60 bg-gradient-to-br from-[#FFFBEB] via-[#FFFFFF] to-[#E6F4FE] sm:h-14 sm:rounded-xl [@media(max-height:520px)]:h-8">
-                  <span
-                    className="text-[24px] leading-none sm:text-[32px] [@media(max-height:520px)]:text-[20px]"
-                    aria-hidden="true"
-                  >
-                    {WORD_EMOJI_MAP[card.word.id] ?? '🏛️'}
-                  </span>
-                </div>
-              )}
+              <MemoryCardVisual word={card.word} themeKey={themeKey} size="card" />
               <div className="w-full min-w-0 leading-tight">
                 <div className="truncate text-[12px] font-black text-aegean-navy sm:text-[14px] [@media(max-height:520px)]:text-[11.5px]">
                   {card.word.wordEl}

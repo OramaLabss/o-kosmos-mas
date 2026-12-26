@@ -8,6 +8,7 @@ import { playGreekAudio } from '../../../services/mythAudio';
 import { showToast } from '../../../store/useToastStore';
 import { AudioPlayCircleButton } from './AudioPlayCircleButton';
 import { MiniGameCompleteCard } from './MiniGameCompleteCard';
+import { useAutoAdvanceCountdown } from './useAutoAdvanceCountdown';
 
 interface ListenAndMatchGameProps {
   words: readonly VocabularyWord[];
@@ -143,6 +144,8 @@ export function ListenAndMatchGame({
     onComplete(result);
   };
 
+  const autoAdvanceSeconds = useAutoAdvanceCountdown(roundSolved, handleNextOrFinish, 5);
+
   if (completedResult) {
     return (
       <MiniGameCompleteCard
@@ -221,6 +224,7 @@ export function ListenAndMatchGame({
             audioId={round.target.id}
             label="Άκουσε τη λέξη • Listen"
             ariaLabel="Play Greek word"
+            disabled={roundSolved}
           />
         </div>
 
@@ -325,11 +329,14 @@ export function ListenAndMatchGame({
             <MythButton
               variant="olive"
               size="sm"
-              className="min-h-[44px] shrink-0"
+              className="min-h-[44px] shrink-0 tabular-nums"
               icon={<ArrowRight className="h-4 w-4 stroke-[2.6]" />}
               onClick={handleNextOrFinish}
             >
               {isLastRound ? 'Δες Αστέρια • Finish' : 'Επόμενη Λέξη • Next'}
+              {autoAdvanceSeconds !== null && autoAdvanceSeconds > 0
+                ? ` (${autoAdvanceSeconds}s)`
+                : ''}
             </MythButton>
           </>
         ) : hintRevealed ? (

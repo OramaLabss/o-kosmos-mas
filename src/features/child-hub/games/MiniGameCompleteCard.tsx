@@ -1,4 +1,4 @@
-import { ArrowLeft, Award, RefreshCw, Star } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, RefreshCw, Star } from 'lucide-react';
 import { MythBadge, MythButton, MythCard } from '../../../components/ui/MythPrimitives';
 import type { MiniGameResult } from '../../../core/types';
 import { usePlatformStore } from '../../../store/usePlatformStore';
@@ -8,6 +8,9 @@ interface MiniGameCompleteCardProps {
   titleEn: string;
   result: MiniGameResult;
   statLabel: string;
+  levelBadge?: string;
+  onNextLevel?: () => void;
+  nextLevelLabel?: string;
   onPlayAgain: () => void;
   onExit?: () => void;
   exitLabel?: string;
@@ -18,6 +21,9 @@ export function MiniGameCompleteCard({
   titleEn,
   result,
   statLabel,
+  levelBadge,
+  onNextLevel,
+  nextLevelLabel,
   onPlayAgain,
   onExit,
   exitLabel = 'Επιλογή Παιχνιδιού • Back to Games',
@@ -54,7 +60,13 @@ export function MiniGameCompleteCard({
           })}
         </div>
 
-        <h2 className="mt-4 text-[26px] font-black leading-tight text-aegean-navy sm:text-[30px]">
+        {levelBadge ? (
+          <div className="mt-3">
+            <MythBadge tone="cobalt">{levelBadge}</MythBadge>
+          </div>
+        ) : null}
+
+        <h2 className="mt-3 text-[26px] font-black leading-tight text-aegean-navy sm:text-[30px]">
           {childName ? `Μπράβο, ${childName}!` : 'Φανταστικά!'} • {titleEl}
         </h2>
         <p className="mt-1 text-[15px] font-bold text-aegean-navy-muted">
@@ -109,6 +121,17 @@ export function MiniGameCompleteCard({
         )}
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {onNextLevel ? (
+            <MythButton
+              variant="gold"
+              size="kid"
+              audioId="ui_pame"
+              icon={<ArrowRight className="h-5 w-5 stroke-[2.6]" />}
+              onClick={onNextLevel}
+            >
+              {nextLevelLabel ?? 'Επόμενο Επίπεδο • Next Level'}
+            </MythButton>
+          ) : null}
           <MythButton
             variant="olive"
             size="kid"

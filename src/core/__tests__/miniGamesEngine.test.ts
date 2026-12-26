@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { filterWordsByTheme } from '../islandQuests';
 import {
   buildAgoraMemoryDeck,
   buildLetterBuilderRounds,
   buildListenMatchRounds,
   calculateMiniGameStars,
   DEFAULT_VOCABULARY_WORDS,
+  isColorWordId,
+  isShapeWordId,
+  MINI_GAME_LEVEL_META,
   normalizeGreekLetters,
 } from '../miniGamesEngine';
 
@@ -77,5 +81,40 @@ describe('Greek Mini-Games Engine (Pure Logic)', () => {
     expect(calculateMiniGameStars(0.9, 2).stars).toBe(2);
     expect(calculateMiniGameStars(0.65, 0).stars).toBe(2);
     expect(calculateMiniGameStars(0.4, 2).stars).toBe(1);
+  });
+
+  it('progresses Greek Letter Builder from shorter easy words on Level 1 to longer words on Level 3', () => {
+    const lvl1 = buildLetterBuilderRounds(DEFAULT_VOCABULARY_WORDS, 5, 11, 1);
+    const lvl3 = buildLetterBuilderRounds(DEFAULT_VOCABULARY_WORDS, 5, 11, 3);
+
+    const avgLen1 = lvl1.reduce((acc, r) => acc + r.targetLetters.length, 0) / lvl1.length;
+    const avgLen3 = lvl3.reduce((acc, r) => acc + r.targetLetters.length, 0) / lvl3.length;
+
+    expect(avgLen3).toBeGreaterThan(avgLen1);
+  });
+
+  it('progresses Agora Memory Pairs across Colours, Shapes, and balanced Mixed levels', () => {
+    const colors = filterWordsByTheme(DEFAULT_VOCABULARY_WORDS, 'colors');
+    const shapes = filterWordsByTheme(DEFAULT_VOCABULARY_WORDS, 'shapes');
+    const mixed = filterWordsByTheme(DEFAULT_VOCABULARY_WORDS, 'colors_shapes');
+
+    expect(colors.length).toBe(12);
+    expect(shapes.length).toBe(12);
+    expect(mixed.length).toBe(24);
+
+    const colorDeckL1 = buildAgoraMemoryDeck(colors, MINI_GAME_LEVEL_META[1].memoryPairs, 15, 1);
+    const colorDeckL3 = buildAgoraMemoryDeck(colors, MINI_GAME_LEVEL_META[3].memoryPairs, 15, 3);
+    expect(colorDeckL1).toHaveLength(8);
+    expect(colorDeckL3).toHaveLength(16);
+    expect(colorDeckL1.every((c) => isColorWordId(c.pairKey))).toBe(true);
+
+    const shapeDeckL2 = buildAgoraMemoryDeck(shapes, MINI_GAME_LEVEL_META[2].memoryPairs, 21, 2);
+    expect(shapeDeckL2).toHaveLength(12);
+    expect(shapeDeckL2.every((c) => isShapeWordId(c.pairKey))).toBe(true);
+
+    const mixedDeckL2 = buildAgoraMemoryDeck(mixed, MINI_GAME_LEVEL_META[2].memoryPairs, 31, 2);
+    expect(mixedDeckL2).toHaveLength(12);
+    expect(mixedDeckL2.some((c) => isColorWordId(c.pairKey))).toBe(true);
+    expect(mixedDeckL2.some((c) => isShapeWordId(c.pairKey))).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { ArrowLeft, Compass, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Volume2, VolumeX } from 'lucide-react';
 import { BilingualLabel, GreekWordChip, MythBadge } from '../../components/ui/MythPrimitives';
 import { SchoolLogoAvatar } from '../../components/ui/SchoolBrandBadge';
 import type { Classroom } from '../../core/types';
@@ -36,19 +36,13 @@ export function OdysseyHeaderBar({
             <ArrowLeft className="h-4 w-4 stroke-[2.8]" aria-hidden="true" />
             <span>Αρχική</span>
           </button>
-          <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-aegean-border bg-aegean-mist px-2.5 py-1 sm:rounded-2xl sm:border-2 sm:px-3.5 sm:py-1.5">
-            <Compass className="h-4 w-4 shrink-0 text-aegean-cobalt sm:h-5 sm:w-5" aria-hidden="true" />
-            <span className="truncate text-[13px] font-black text-aegean-navy sm:hidden">
-              Χάρτης
-            </span>
-            <BilingualLabel
-              el="Χάρτης Οδύσσειας"
-              en="Odyssey Map"
-              primary="el"
-              className="hidden sm:flex"
-              primaryClassName="text-[15px]"
-              secondaryClassName="text-[11px]"
-            />
+          <div className="min-w-0">
+            <div className="truncate text-[15px] font-black leading-tight text-aegean-navy sm:text-[18px]">
+              Χάρτης Οδύσσειας
+            </div>
+            <p className="truncate text-[11.5px] font-bold text-aegean-navy-muted">
+              Odyssey Map
+            </p>
           </div>
         </div>
 
