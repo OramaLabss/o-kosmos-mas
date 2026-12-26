@@ -1,0 +1,191 @@
+import { Eraser, HelpCircle, Volume2 } from 'lucide-react';
+import { MythButton } from '../../../components/ui/MythPrimitives';
+import type { VocabThemeKey } from '../../../core/islandQuests';
+import type { LetterBuilderRound, LetterTile } from '../../../core/miniGamesEngine';
+import { MemoryCardVisual } from './MemoryCardVisual';
+
+export function getSlotSizeClasses(wordLength: number): string {
+  if (wordLength <= 5) {
+    return 'h-12 w-12 rounded-2xl text-xl sm:h-16 sm:w-16 sm:rounded-[18px] sm:text-3xl';
+  }
+  if (wordLength <= 7) {
+    return 'h-11 w-11 rounded-xl text-lg sm:h-14 sm:w-14 sm:rounded-2xl sm:text-2xl';
+  }
+  return 'flex-1 max-w-[56px] min-w-0 aspect-square rounded-xl text-[clamp(0.95rem,2.6vw,1.5rem)] sm:rounded-2xl';
+}
+
+export function getTileVariantClass(idx: number): string {
+  return idx % 3 === 0 ? 'myth-btn-cobalt' : idx % 3 === 1 ? 'myth-btn-gold' : 'myth-btn-white';
+}
+
+export interface LetterBuilderBoardProps {
+  round: LetterBuilderRound;
+  themeKey?: VocabThemeKey;
+  levelLabelEn: string;
+  slots: readonly (LetterTile | null)[];
+  usedTileIds: ReadonlySet<string>;
+  inFlightSlotIndices: ReadonlySet<number>;
+  hasActiveFlights: boolean;
+  roundSolved: boolean;
+  roundMismatch: boolean;
+  onTileTap: (tile: LetterTile, tileIdx: number) => void;
+  onSlotTap: (slotIdx: number) => void;
+  onClear: () => void;
+  onHint: () => void;
+  onRegisterSlotRef: (slotIdx: number, el: HTMLButtonElement | null) => void;
+  onRegisterTileRef: (tileId: string, el: HTMLButtonElement | null) => void;
+}
+
+export function LetterBuilderBoard({
+  round,
+  themeKey,
+  levelLabelEn,
+  slots,
+  usedTileIds,
+  inFlightSlotIndices,
+  hasActiveFlights,
+  roundSolved,
+  roundMismatch,
+  onTileTap,
+  onSlotTap,
+  onClear,
+  onHint,
+  onRegisterSlotRef,
+  onRegisterTileRef,
+}: LetterBuilderBoardProps) {
+  const slotSizeClasses = getSlotSizeClasses(round.targetLetters.length);
+  const slotGapClass = round.targetLetters.length >= 8 ? 'gap-1 sm:gap-2' : 'gap-1.5 sm:gap-2.5';
+
+  return (
+    <div className="mt-3 flex flex-col gap-3.5">
+      <div className="flex flex-col gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <MemoryCardVisual word={round.word} themeKey={themeKey} size="clue" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-extrabold uppercase tracking-wide text-aegean-cobalt sm:text-[12.5px]">
+              Φτιάξε τη Λέξη • {levelLabelEn}
+            </div>
+            <div className="mt-0.5 truncate text-[22px] font-black leading-tight text-aegean-navy sm:text-[26px]">
+              {round.word.wordEn}
+            </div>
+            {round.word.phonetic ? (
+              <div className="mt-0.5 text-[13px] font-bold text-aegean-navy-muted sm:text-[14px]">
+                Ήχος • Sound:{' '}
+                <span className="italic text-aegean-cobalt">{round.word.phonetic}</span>
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <MythButton
+          variant="cobalt"
+          size="kid"
+          disabled={roundSolved}
+          audioId={round.word.id}
+          icon={<Volume2 className="h-5 w-5 stroke-[2.6] sm:h-6 sm:w-6" />}
+          className={`min-h-[48px] w-full shrink-0 sm:min-h-[52px] sm:w-auto sm:min-w-[200px] ${
+            roundSolved ? 'opacity-50' : ''
+          }`}
+        >
+          Άκουσε • Listen
+        </MythButton>
+      </div>
+
+      {/* Full-Width Single-Line Word Slots Box */}
+      <div className="flex w-full flex-col items-center rounded-2xl border-2 border-aegean-border/80 bg-cycladic-white px-2.5 py-4 sm:px-6 sm:py-5">
+        <div
+          className={`flex w-full flex-nowrap items-center justify-center ${slotGapClass}`}
+          aria-label="Word letter slots"
+        >
+          {slots.map((placed, idx) => {
+            const isFilled = placed !== null;
+            const isIncoming = inFlightSlotIndices.has(idx);
+            return (
+              <button
+                key={`slot-${idx}`}
+                ref={(el) => {
+                  onRegisterSlotRef(idx, el);
+                }}
+                type="button"
+                disabled={!isFilled || roundSolved || isIncoming}
+                onClick={() => onSlotTap(idx)}
+                aria-label={
+                  isFilled
+                    ? `Slot ${idx + 1}: ${placed.letter}. Tap to remove`
+                    : `Slot ${idx + 1}: empty`
+                }
+                className={`flex shrink-0 items-center justify-center border-[2.5px] font-black transition-colors ${slotSizeClasses} ${
+                  roundSolved
+                    ? 'border-olympus-gold-border bg-olympus-gold text-aegean-navy shadow-none'
+                    : isFilled
+                      ? roundMismatch
+                        ? 'myth-tactile border-terracotta bg-olympus-cream text-aegean-navy shadow-[0_4px_0_#B45309]'
+                        : 'myth-tactile myth-btn-white'
+                      : isIncoming
+                        ? 'border-dashed border-aegean-cobalt bg-aegean-sky-soft text-aegean-cobalt shadow-none'
+                        : 'border-dashed border-aegean-cobalt/50 bg-aegean-mist text-aegean-navy-muted shadow-none'
+                }`}
+              >
+                {placed ? placed.letter : '_'}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+          <MythButton
+            variant="white"
+            size="sm"
+            disabled={roundSolved || (slots.every((s) => s === null) && !hasActiveFlights)}
+            className="min-h-[44px]"
+            icon={<Eraser className="h-4 w-4 stroke-[2.5]" />}
+            onClick={onClear}
+          >
+            Καθάρισε • Clear
+          </MythButton>
+          <MythButton
+            variant="gold"
+            size="sm"
+            disabled={roundSolved}
+            className="min-h-[44px]"
+            icon={<HelpCircle className="h-4 w-4 stroke-[2.5]" />}
+            onClick={onHint}
+          >
+            Βοήθεια • Hint
+          </MythButton>
+        </div>
+      </div>
+
+      {/* Full-Width Chunky Tappable Greek Letter Tiles */}
+      <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/60 p-3.5 sm:p-4">
+        <div className="mb-2.5 text-center text-[12px] font-extrabold text-aegean-navy-muted sm:text-[13px]">
+          Πάτα τα ελληνικά γράμματα για να ακούσεις τον ήχο τους • Tap a letter to hear its sound
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          {round.tiles.map((tile, idx) => {
+            const isUsed = usedTileIds.has(tile.tileId);
+            return (
+              <button
+                key={tile.tileId}
+                ref={(el) => {
+                  onRegisterTileRef(tile.tileId, el);
+                }}
+                type="button"
+                disabled={isUsed || roundSolved}
+                onClick={() => onTileTap(tile, idx)}
+                aria-label={`Letter ${tile.letter}`}
+                className={`flex h-12 min-w-[48px] items-center justify-center rounded-2xl px-3 text-xl font-black sm:h-14 sm:min-w-[56px] sm:rounded-[16px] sm:px-3.5 sm:text-2xl ${
+                  isUsed || roundSolved
+                    ? 'myth-locked-flat opacity-35'
+                    : `myth-tactile ${getTileVariantClass(idx)}`
+                }`}
+              >
+                {tile.letter}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
