@@ -4,6 +4,8 @@ import {
   checkForAppUpdate,
   clearCachesAndRestart,
 } from '../../services/appVersionService';
+import { syncOfflinePackIfNeeded } from '../../services/offlinePackService';
+import { syncQueuedOfflineProgress } from '../../services/supabase/familyAndProgressService';
 
 const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -46,7 +48,15 @@ export function AppUpdateBanner() {
       });
     };
 
+    const runReconnectSync = () => {
+      runCheck();
+      void syncQueuedOfflineProgress();
+      void syncOfflinePackIfNeeded();
+    };
+
     runCheck();
+    void syncQueuedOfflineProgress();
+    void syncOfflinePackIfNeeded();
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -64,14 +74,14 @@ export function AppUpdateBanner() {
 
     const intervalId = window.setInterval(runCheck, VERSION_CHECK_INTERVAL_MS);
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('online', runCheck);
+    window.addEventListener('online', runReconnectSync);
     window.addEventListener('vite:preloadError', handlePreloadError);
 
     return () => {
       active = false;
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('online', runCheck);
+      window.removeEventListener('online', runReconnectSync);
       window.removeEventListener('vite:preloadError', handlePreloadError);
     };
   }, []);

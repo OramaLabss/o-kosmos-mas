@@ -9,6 +9,10 @@ import type {
   ReleaseStatus,
 } from '../../core/types';
 import { reportAppError } from '../errorReporter';
+import {
+  enqueueOfflineProgress,
+  flushOfflineProgressQueue,
+} from '../offlineProgressQueue';
 import { isUuid } from './shared';
 
 export async function updateCloudFamilySettings(
@@ -137,8 +141,16 @@ export async function persistCloudLevelCompletion(params: {
   score?: number;
   accuracy?: number;
   souvenir?: { type: string; labelEl?: string; labelEn?: string };
+  skipOfflineQueue?: boolean;
 }): Promise<boolean> {
   if (!supabase || !isUuid(params.childId)) return false;
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (!params.skipOfflineQueue) {
+      enqueueOfflineProgress({ kind: 'level_completion', payload: params });
+    }
+    return false;
+  }
 
   const nowIso = new Date().toISOString();
   const score = params.score ?? Math.round((params.starsEarned / 3) * 100);
@@ -198,16 +210,37 @@ export async function persistCloudLevelCompletion(params: {
     );
   }
 
-  await Promise.all(ops);
-  return true;
+  try {
+    const results = (await Promise.all(ops)) as Array<{ error?: unknown } | null>;
+    if (results.some((r) => Boolean(r?.error))) {
+      if (!params.skipOfflineQueue) {
+        enqueueOfflineProgress({ kind: 'level_completion', payload: params });
+      }
+      return false;
+    }
+    return true;
+  } catch {
+    if (!params.skipOfflineQueue) {
+      enqueueOfflineProgress({ kind: 'level_completion', payload: params });
+    }
+    return false;
+  }
 }
 
 export async function persistCloudMiniGameScore(params: {
   childId: string;
   result: MiniGameResult;
   newStarBalance: number;
+  skipOfflineQueue?: boolean;
 }): Promise<boolean> {
   if (!supabase || !isUuid(params.childId)) return false;
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (!params.skipOfflineQueue) {
+      enqueueOfflineProgress({ kind: 'mini_game_score', payload: params });
+    }
+    return false;
+  }
 
   const nowIso = new Date().toISOString();
   const { result } = params;
@@ -258,8 +291,33 @@ export async function persistCloudMiniGameScore(params: {
     );
   }
 
-  await Promise.all(ops);
-  return true;
+  try {
+    const results = (await Promise.all(ops)) as Array<{ error?: unknown } | null>;
+    if (results.some((r) => Boolean(r?.error))) {
+      if (!params.skipOfflineQueue) {
+        enqueueOfflineProgress({ kind: 'mini_game_score', payload: params });
+      }
+      return false;
+    }
+    return true;
+  } catch {
+    if (!params.skipOfflineQueue) {
+      enqueueOfflineProgress({ kind: 'mini_game_score', payload: params });
+    }
+    return false;
+  }
+}
+
+export async function syncQueuedOfflineProgress(): Promise<{
+  flushed: number;
+  remaining: number;
+}> {
+  return flushOfflineProgressQueue({
+    persistLevelCompletion: (payload) =>
+      persistCloudLevelCompletion({ ...payload, skipOfflineQueue: true }),
+    persistMiniGameScore: (payload) =>
+      persistCloudMiniGameScore({ ...payload, skipOfflineQueue: true }),
+  });
 }
 
 export async function recordCloudStorySession(params: {
