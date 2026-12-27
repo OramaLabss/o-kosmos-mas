@@ -1,4 +1,5 @@
 import { arcPoints, type GreekLetterCurriculum } from './types';
+import { voiceAudioPath } from '../audio/voices';
 
 export const LETTERS_IOTA_PI: GreekLetterCurriculum[] = [
   // 9. Ι ι — Ιώτα
@@ -10,7 +11,7 @@ export const LETTERS_IOTA_PI: GreekLetterCurriculum[] = [
     nameEl: 'Ιώτα',
     nameEn: 'Iota',
     phoneticHint: '"ee" as in ski',
-    audioPath: '/audio/el/letters/alpha-09.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-09.mp3'),
     guideStrokes: [
       [
         { x: 0.5, y: 0.16 },
@@ -43,7 +44,7 @@ export const LETTERS_IOTA_PI: GreekLetterCurriculum[] = [
     nameEl: 'Κάππα',
     nameEn: 'Kappa',
     phoneticHint: '"k" as in kite',
-    audioPath: '/audio/el/letters/alpha-10.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-10.mp3'),
     guideStrokes: [
       [
         { x: 0.26, y: 0.16 },
@@ -84,7 +85,7 @@ export const LETTERS_IOTA_PI: GreekLetterCurriculum[] = [
     nameEl: 'Λάμδα',
     nameEn: 'Lambda',
     phoneticHint: '"l" as in lion',
-    audioPath: '/audio/el/letters/alpha-11.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-11.mp3'),
     guideStrokes: [
       [
         { x: 0.5, y: 0.16 },
@@ -121,7 +122,7 @@ export const LETTERS_IOTA_PI: GreekLetterCurriculum[] = [
     nameEl: 'Μυ',
     nameEn: 'Mu',
     phoneticHint: '"m" as in moon',
-    audioPath: '/audio/el/letters/alpha-12.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-12.mp3'),
     guideStrokes: [
       [
         { x: 0.2, y: 0.16 },
@@ -166,7 +167,7 @@ export const LETTERS_IOTA_PI: GreekLetterCurriculum[] = [
     nameEl: 'Νυ',
     nameEn: 'Nu',
     phoneticHint: '"n" as in nest',
-    audioPath: '/audio/el/letters/alpha-13.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-13.mp3'),
     guideStrokes: [
       [
         { x: 0.24, y: 0.16 },
@@ -207,7 +208,7 @@ export const LETTERS_IOTA_PI: GreekLetterCurriculum[] = [
     nameEl: 'Ξι',
     nameEn: 'Xi',
     phoneticHint: '"ks" as in box',
-    audioPath: '/audio/el/letters/alpha-14.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-14.mp3'),
     guideStrokes: [
       [
         { x: 0.22, y: 0.16 },
@@ -248,7 +249,7 @@ export const LETTERS_IOTA_PI: GreekLetterCurriculum[] = [
     nameEl: 'Όμικρον',
     nameEn: 'Omicron',
     phoneticHint: '"oh" as in olive',
-    audioPath: '/audio/el/letters/alpha-15.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-15.mp3'),
     guideStrokes: [arcPoints(0.5, 0.5, 0.28, 0.34, -90, 270, 16)],
     targetWords: [
       { wordEl: 'Ομπρέλα', wordEn: 'Umbrella', emoji: '⛱️', audioId: 'word_omprela' },
@@ -276,7 +277,7 @@ export const LETTERS_IOTA_PI: GreekLetterCurriculum[] = [
     nameEl: 'Πι',
     nameEn: 'Pi',
     phoneticHint: '"p" as in apple',
-    audioPath: '/audio/el/letters/alpha-16.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-16.mp3'),
     guideStrokes: [
       [
         { x: 0.24, y: 0.16 },

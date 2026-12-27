@@ -1,0 +1,32 @@
+{
+  "eleni": {
+    "elevenLabsVoiceId": "aTP4J5SJLQl74WTSRXKW",
+    "model": "eleven_v4",
+    "outputFormat": "mp3_44100_192",
+    "voiceSettings": {
+      "stability": 0.15,
+      "similarity_boost": 0.25,
+      "clone_strength": 0
+    },
+    "storyTags": {
+      "default": "[warmly]",
+      "choice": "[curious]",
+      "moral": "[softly]"
+    }
+  },
+  "kostas": {
+    "elevenLabsVoiceId": "5VAzIvwrxOG533AJpdeD",
+    "model": "eleven_v4",
+    "outputFormat": "mp3_44100_192",
+    "voiceSettings": {
+      "stability": 0.15,
+      "similarity_boost": 0.25,
+      "clone_strength": 0
+    },
+    "storyTags": {
+      "default": "[warmly]",
+      "choice": "[curious]",
+      "moral": "[softly]"
+    }
+  }
+}

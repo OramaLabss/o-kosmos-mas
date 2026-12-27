@@ -4,7 +4,7 @@ vi.mock('../../../core/greekAudioCatalog', () => ({
   GREEK_AUDIO_CATALOG: {
     word_thalassa: {
       id: 'word_thalassa',
-      src: '/audio/el/word_thalassa.mp3',
+      src: '/audio/el/voices/eleni/word_thalassa.mp3',
       textEl: 'θάλασσα',
       textEn: 'sea',
       phonetic: 'THA-la-sa',
@@ -23,6 +23,10 @@ describe('supabase/shared helpers (isolated unit tests)', () => {
   });
 
   it('resolves known audio URLs and falls back safely for unknown ones', () => {
+    expect(
+      resolveAudioIdFromUrl('/audio/el/voices/eleni/word_thalassa.mp3', 'word_ilios'),
+    ).toBe('word_thalassa');
+    // A path stored before voices were introduced still finds its clip
     expect(resolveAudioIdFromUrl('/audio/el/word_thalassa.mp3', 'word_ilios')).toBe(
       'word_thalassa',
     );

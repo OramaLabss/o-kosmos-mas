@@ -7,8 +7,12 @@ export function isUuid(val: string | null | undefined): val is string {
   return typeof val === 'string' && UUID_RE.test(val);
 }
 
+// Database rows may still hold the paths used before recordings were grouped by voice.
 const AUDIO_URL_TO_ID = new Map<string, GreekAudioId>(
-  Object.values(GREEK_AUDIO_CATALOG).map((entry) => [entry.src, entry.id]),
+  Object.values(GREEK_AUDIO_CATALOG).flatMap((entry) => [
+    [entry.src, entry.id],
+    [entry.src.replace(/\/voices\/[^/]+\//, '/'), entry.id],
+  ]),
 );
 
 export function resolveAudioIdFromUrl(

@@ -1,10 +1,11 @@
 import type { GreekAudioEntry } from './types';
+import { voiceAudioPath } from './voices';
 
 export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   // UI & Navigation
   ui_mythiko_chorio: {
     id: 'ui_mythiko_chorio',
-    src: '/audio/el/ui/mythiko_chorio.mp3',
+    src: voiceAudioPath('ui/mythiko_chorio.mp3'),
     el: 'Μυθικό Χωριό',
     en: 'Mythiko Chorio',
     phonetic: 'Mee-thee-KO ho-ree-O',
@@ -13,7 +14,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_poios_paizei: {
     id: 'ui_poios_paizei',
-    src: '/audio/el/ui/poios_paizei.mp3',
+    src: voiceAudioPath('ui/poios_paizei.mp3'),
     el: 'Ποιος εξερευνά σήμερα;',
     en: "Who's Exploring Today?",
     category: 'ui',
@@ -21,7 +22,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_kalos_irthes: {
     id: 'ui_kalos_irthes',
-    src: '/audio/el/ui/kalos_irthes.mp3',
+    src: voiceAudioPath('ui/kalos_irthes.mp3'),
     el: 'Καλώς ήρθες στο Μυθικό Χωριό!',
     en: 'Welcome to Mythiko Chorio!',
     category: 'ui',
@@ -29,7 +30,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_chartis_odysseias: {
     id: 'ui_chartis_odysseias',
-    src: '/audio/el/ui/chartis_odysseias.mp3',
+    src: voiceAudioPath('ui/chartis_odysseias.mp3'),
     el: 'Χάρτης Οδύσσειας',
     en: 'Odyssey Map',
     category: 'ui',
@@ -37,7 +38,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_anoichtos_kosmos: {
     id: 'ui_anoichtos_kosmos',
-    src: '/audio/el/ui/anoichtos_kosmos.mp3',
+    src: voiceAudioPath('ui/anoichtos_kosmos.mp3'),
     el: 'Ανοιχτός Κόσμος',
     en: 'Open World • My Village',
     category: 'ui',
@@ -45,7 +46,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_ora_paramythiou: {
     id: 'ui_ora_paramythiou',
-    src: '/audio/el/ui/ora_paramythiou.mp3',
+    src: voiceAudioPath('ui/ora_paramythiou.mp3'),
     el: 'Ώρα Παραμυθιού',
     en: "Story Time • Aesop's Fables",
     category: 'ui',
@@ -53,7 +54,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_mikra_paichnidia: {
     id: 'ui_mikra_paichnidia',
-    src: '/audio/el/ui/mikra_paichnidia.mp3',
+    src: voiceAudioPath('ui/mikra_paichnidia.mp3'),
     el: 'Μικρά Παιχνίδια',
     en: 'Mini Games • Quick Quests',
     category: 'ui',
@@ -61,7 +62,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_pame: {
     id: 'ui_pame',
-    src: '/audio/el/ui/pame.mp3',
+    src: voiceAudioPath('ui/pame.mp3'),
     el: 'Πάμε!',
     en: "Let's Play!",
     phonetic: 'PAH-meh',
@@ -70,7 +71,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_bravo: {
     id: 'ui_bravo',
-    src: '/audio/el/ui/bravo.mp3',
+    src: voiceAudioPath('ui/bravo.mp3'),
     el: 'Μπράβο! Υπέροχα!',
     en: 'Bravo! Wonderful!',
     phonetic: 'BRAH-vo',
@@ -79,7 +80,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_prospathise_xana: {
     id: 'ui_prospathise_xana',
-    src: '/audio/el/ui/prospathise_xana.mp3',
+    src: voiceAudioPath('ui/prospathise_xana.mp3'),
     el: 'Καλή προσπάθεια! Δοκίμασε ξανά!',
     en: 'Good try! Try again!',
     category: 'ui',
@@ -87,7 +88,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_kleidomeno_daskala: {
     id: 'ui_kleidomeno_daskala',
-    src: '/audio/el/ui/kleidomeno_daskala.mp3',
+    src: voiceAudioPath('ui/kleidomeno_daskala.mp3'),
     el: 'Θα το ξεκλειδώσει η δασκάλα σου!',
     en: 'Your teacher will unlock this island soon!',
     category: 'ui',
@@ -95,7 +96,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_akouo_vrisko: {
     id: 'ui_akouo_vrisko',
-    src: '/audio/el/ui/akouo_vrisko.mp3',
+    src: voiceAudioPath('ui/akouo_vrisko.mp3'),
     el: 'Ακούω & Βρίσκω',
     en: 'Listen & Match',
     category: 'ui',
@@ -103,7 +104,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_ftiaxe_lexi: {
     id: 'ui_ftiaxe_lexi',
-    src: '/audio/el/ui/ftiaxe_lexi.mp3',
+    src: voiceAudioPath('ui/ftiaxe_lexi.mp3'),
     el: 'Φτιάξε τη Λέξη',
     en: 'Greek Letter Builder',
     category: 'ui',
@@ -111,7 +112,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_mnimi_agoras: {
     id: 'ui_mnimi_agoras',
-    src: '/audio/el/ui/mnimi_agoras.mp3',
+    src: voiceAudioPath('ui/mnimi_agoras.mp3'),
     el: 'Μνήμη της Αγοράς',
     en: 'Agora Memory Pairs',
     category: 'ui',
@@ -119,7 +120,7 @@ export const UI_NAVIGATION_AUDIO: Record<string, GreekAudioEntry> = {
   },
   ui_telos_paichnidiou: {
     id: 'ui_telos_paichnidiou',
-    src: '/audio/el/ui/telos_paichnidiou.mp3',
+    src: voiceAudioPath('ui/telos_paichnidiou.mp3'),
     el: 'Φανταστικά! Ολοκλήρωσες την αποστολή!',
     en: 'Fantastic! You finished the quest!',
     category: 'ui',
