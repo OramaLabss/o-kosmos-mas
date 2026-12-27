@@ -44,6 +44,7 @@ export function createDefaultSphericalState(): SphericalCameraState {
  * when two fingers cross the +/-PI branch cut.
  */
 export function normalizeAngleDelta(deltaRad: number): number {
+  if (!Number.isFinite(deltaRad)) return 0;
   let d = deltaRad;
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;

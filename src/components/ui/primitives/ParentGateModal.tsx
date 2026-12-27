@@ -88,6 +88,10 @@ export function ParentGateModal({
           setFirstPin(null);
           setPin('');
         }
+      } catch {
+        setError('Could not save Parent PIN. Please try again.');
+        setFirstPin(null);
+        setPin('');
       } finally {
         setBusy(false);
       }
@@ -113,6 +117,9 @@ export function ParentGateModal({
         );
         setPin('');
       }
+    } catch {
+      setError('Could not verify PIN. Please try again.');
+      setPin('');
     } finally {
       setBusy(false);
     }

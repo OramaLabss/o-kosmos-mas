@@ -175,11 +175,6 @@ export function useVoiceRoomControl() {
       return;
     }
 
-    if (isListening) {
-      stopListening();
-      return;
-    }
-
     try {
       const recognition = new SpeechCtor();
       recognition.lang = 'en-US';
