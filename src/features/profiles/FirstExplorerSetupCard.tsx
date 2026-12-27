@@ -85,6 +85,12 @@ export function FirstExplorerSetupCard() {
           tone: 'olive',
         });
       }
+    } catch {
+      showToast({
+        message: 'Could not add explorer',
+        subMessage: 'Something went wrong while creating the profile. Please try again.',
+        tone: 'danger',
+      });
     } finally {
       setCreatingFirstChild(false);
     }

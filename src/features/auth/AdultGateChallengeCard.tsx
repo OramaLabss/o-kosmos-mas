@@ -18,7 +18,7 @@ export function AdultGateChallengeCard({
   onAdultAnswerChange,
   onRefreshQuestion,
 }: AdultGateChallengeCardProps) {
-  const activeQuestion = ADULT_CHECK_QUESTIONS[adultQuestionIdx];
+  const activeQuestion = ADULT_CHECK_QUESTIONS[adultQuestionIdx] ?? ADULT_CHECK_QUESTIONS[0];
 
   return (
     <div className="rounded-2xl border-2 border-aegean-border bg-aegean-mist/60 p-3.5">

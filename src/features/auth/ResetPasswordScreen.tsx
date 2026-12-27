@@ -19,6 +19,14 @@ import { showToast } from '../../store/useToastStore';
 
 type RecoveryStatus = 'checking' | 'ready' | 'error';
 
+function safeDecodeErrorMessage(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export function ResetPasswordScreen() {
   const navigate = useNavigate();
   const setAuthSession = usePlatformStore((s) => s.setAuthSession);
@@ -61,6 +69,7 @@ export function ResetPasswordScreen() {
         failWithError('Cloud authentication is not configured in this environment.');
         return;
       }
+      const client = supabase;
 
       const url = new URL(window.location.href);
       const searchError =
@@ -70,7 +79,7 @@ export function ResetPasswordScreen() {
 
       if (searchError || hashError) {
         failWithError(
-          decodeURIComponent(
+          safeDecodeErrorMessage(
             searchError || hashError || 'Password reset link is invalid or has expired.',
           ),
         );
@@ -78,7 +87,7 @@ export function ResetPasswordScreen() {
       }
 
       // 1. Check if Supabase already established the recovery session from URL
-      const { data: existingData } = await supabase.auth.getSession();
+      const { data: existingData } = await client.auth.getSession();
       if (existingData.session?.user) {
         markReady(existingData.session);
         return;
@@ -88,12 +97,12 @@ export function ResetPasswordScreen() {
       const code = url.searchParams.get('code');
       if (code) {
         const { data: exchangeData, error: exchangeError } =
-          await supabase.auth.exchangeCodeForSession(code);
+          await client.auth.exchangeCodeForSession(code);
         if (exchangeData.session?.user) {
           markReady(exchangeData.session);
           return;
         }
-        const { data: retryData } = await supabase.auth.getSession();
+        const { data: retryData } = await client.auth.getSession();
         if (retryData.session?.user) {
           markReady(retryData.session);
           return;
@@ -107,7 +116,7 @@ export function ResetPasswordScreen() {
 
       // 3. Implicit/hash recovery detection via onAuthStateChange
       let resolved = false;
-      const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      const { data: listener } = client.auth.onAuthStateChange((event, session) => {
         if (
           resolved ||
           !session?.user ||
@@ -127,23 +136,35 @@ export function ResetPasswordScreen() {
         url.hash.includes('access_token');
 
       timeoutId = window.setTimeout(
-        async () => {
-          if (resolved || unmounted || !supabase) return;
-          const { data: lateCheck } = await supabase.auth.getSession();
-          if (lateCheck.session?.user) {
-            resolved = true;
-            markReady(lateCheck.session);
-            return;
-          }
-          failWithError(
-            'This password reset link is missing, invalid, or has expired. Please request a new link from Sign In.',
-          );
+        () => {
+          if (resolved || unmounted) return;
+          void (async () => {
+            try {
+              const { data: lateCheck } = await client.auth.getSession();
+              if (lateCheck.session?.user) {
+                resolved = true;
+                markReady(lateCheck.session);
+                return;
+              }
+              failWithError(
+                'This password reset link is missing, invalid, or has expired. Please request a new link from Sign In.',
+              );
+            } catch {
+              failWithError(
+                'We could not verify this reset link. Please check your connection and try again.',
+              );
+            }
+          })();
         },
         hasHashToken ? 4500 : 1200,
       );
     };
 
-    void run();
+    void run().catch(() => {
+      failWithError(
+        'We could not verify this reset link. Please check your connection and try again.',
+      );
+    });
 
     return () => {
       unmounted = true;
@@ -195,6 +216,8 @@ export function ResetPasswordScreen() {
       } else {
         navigate('/welcome', { replace: true });
       }
+    } catch {
+      setFormError('Could not update password. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
     }

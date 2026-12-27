@@ -23,10 +23,9 @@ export function isValidAdultBirthYear(
   currentYear = new Date().getFullYear(),
 ): boolean {
   const trimmed = rawBirthYear.trim();
+  if (!/^\d{4}$/.test(trimmed)) return false;
   const parsedBirthYear = Number.parseInt(trimmed, 10);
   return (
-    trimmed.length === 4 &&
-    !Number.isNaN(parsedBirthYear) &&
     parsedBirthYear >= 1900 &&
     parsedBirthYear <= currentYear &&
     currentYear - parsedBirthYear >= 18
@@ -34,12 +33,11 @@ export function isValidAdultBirthYear(
 }
 
 export function isValidAdultMathAnswer(rawAnswer: string, questionIndex: number): boolean {
+  if (!Number.isInteger(questionIndex)) return false;
   const activeQuestion = ADULT_CHECK_QUESTIONS[questionIndex];
+  if (!activeQuestion) return false;
   const trimmed = rawAnswer.trim();
+  if (!/^\d+$/.test(trimmed)) return false;
   const parsedAnswer = Number.parseInt(trimmed, 10);
-  return (
-    Boolean(trimmed) &&
-    !Number.isNaN(parsedAnswer) &&
-    parsedAnswer === activeQuestion.a * activeQuestion.b
-  );
+  return parsedAnswer === activeQuestion.a * activeQuestion.b;
 }

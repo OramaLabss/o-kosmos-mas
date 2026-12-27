@@ -109,6 +109,8 @@ export function AuthCard({
         return;
       }
       onResetSentEmailChange(cleanEmail);
+    } catch {
+      setFormError('Could not send reset link. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -188,6 +190,8 @@ export function AuthCard({
         await setAuthSession(res.user);
         onAuthSuccess(usePlatformStore.getState().accountRole ?? role);
       }
+    } catch {
+      setFormError('Could not create account. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -230,6 +234,8 @@ export function AuthCard({
       }
 
       onAuthSuccess(actualRole);
+    } catch {
+      setFormError('Sign-in failed. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -254,6 +260,12 @@ export function AuthCard({
           tone: 'danger',
         });
       }
+    } catch {
+      showToast({
+        message: 'Could not resend email',
+        subMessage: 'Please check your connection and try again.',
+        tone: 'danger',
+      });
     } finally {
       setResending(false);
     }

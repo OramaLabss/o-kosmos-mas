@@ -114,6 +114,36 @@ function IslandQuestSession({
     return () => window.clearTimeout(timer);
   }, [challengeLevel.id, stepIndex, challengeCompleted, soundMuted, currentStep]);
 
+  const handleAdvanceStep = () => {
+    if (stepIndex < activeQuest.steps.length - 1) {
+      setStepIndex((prev) => prev + 1);
+      setWrongIndices([]);
+      setStepHadMistake(false);
+      setShowHint(false);
+      setStepSolved(false);
+      return;
+    }
+
+    const earned: 1 | 2 | 3 = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+    setEarnedStarsOnComplete(earned);
+    setChallengeCompleted(true);
+    playGreekAudio('ui_telos_paichnidiou');
+    onCompleteLevel(activeChild.id, challengeLevel.id, earned);
+    showToast({
+      message: `Μπράβο! +${earned} ★`,
+      subMessage: challengeLevel.rewardGiftLabel
+        ? `${challengeLevel.title} • Gift Unlocked: ${challengeLevel.rewardGiftLabel}`
+        : `${challengeLevel.title} • ${challengeLevel.islandName}`,
+      tone: 'olive',
+    });
+  };
+
+  const autoAdvanceSeconds = useAutoAdvanceCountdown(
+    Boolean(currentStep) && stepSolved && !challengeCompleted,
+    handleAdvanceStep,
+    5,
+  );
+
   if (!currentStep) return null;
 
   const handleAnswerSelect = (optionIdx: number, option: IslandQuestOption) => {
@@ -142,36 +172,6 @@ function IslandQuestSession({
       playGreekAudio('ui_prospathise_xana');
     }
   };
-
-  const handleAdvanceStep = () => {
-    if (stepIndex < activeQuest.steps.length - 1) {
-      setStepIndex((prev) => prev + 1);
-      setWrongIndices([]);
-      setStepHadMistake(false);
-      setShowHint(false);
-      setStepSolved(false);
-      return;
-    }
-
-    const earned: 1 | 2 | 3 = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
-    setEarnedStarsOnComplete(earned);
-    setChallengeCompleted(true);
-    playGreekAudio('ui_telos_paichnidiou');
-    onCompleteLevel(activeChild.id, challengeLevel.id, earned);
-    showToast({
-      message: `Μπράβο! +${earned} ★`,
-      subMessage: challengeLevel.rewardGiftLabel
-        ? `${challengeLevel.title} • Gift Unlocked: ${challengeLevel.rewardGiftLabel}`
-        : `${challengeLevel.title} • ${challengeLevel.islandName}`,
-      tone: 'olive',
-    });
-  };
-
-  const autoAdvanceSeconds = useAutoAdvanceCountdown(
-    stepSolved && !challengeCompleted,
-    handleAdvanceStep,
-    5,
-  );
 
   if (challengeCompleted) {
     return (
