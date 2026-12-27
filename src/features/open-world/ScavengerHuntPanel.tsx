@@ -68,7 +68,9 @@ export function ScavengerHuntPanel({
               <div className="flex items-center justify-between gap-2">
                 <MythBadge tone="gold" className="px-2.5 py-0.5 text-[12px]">
                   <Sparkles className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-                  <span>4/4 • Ολοκληρώθηκε!</span>
+                  <span>
+                    {totalHuntItems}/{totalHuntItems} • Ολοκληρώθηκε!
+                  </span>
                 </MythBadge>
                 <button
                   type="button"
@@ -87,7 +89,7 @@ export function ScavengerHuntPanel({
                 role="status"
                 className="rounded-2xl border-2 border-olympus-gold-border bg-olympus-gold px-3 py-2 text-center text-[14px] font-black text-aegean-navy"
               >
-                Μπράβο, {childDisplayName ?? 'Εξερευνητή'}! +3 ★
+                Μπράβο, {childDisplayName?.trim() || 'Εξερευνητή'}! +3 ★
               </div>
 
               <MythButton

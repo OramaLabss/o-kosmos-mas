@@ -275,7 +275,9 @@ export function useStoryAudioEngine({
 
   const handleSeek = useCallback(
     (nextSeconds: number) => {
-      if (duration <= 0 || getActiveAudioId() !== activeAudioId) return;
+      if (!Number.isFinite(nextSeconds) || duration <= 0 || getActiveAudioId() !== activeAudioId) {
+        return;
+      }
       const clamped = Math.max(0, Math.min(duration, nextSeconds));
       setCurrentTime(clamped);
       setLiveAudioPos({ key: nodeInstanceKey, time: clamped });

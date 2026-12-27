@@ -32,7 +32,7 @@ export function useStoryPlayback(guestPreview: boolean) {
     const source = rawFables.length > 0 ? rawFables : AESOP_FABLES;
     if (!guestPreview) return source;
     const first = source.find((f) => f.id === 'tortoise-and-hare') ?? source[0];
-    return first ? [first] : [AESOP_FABLES[0]];
+    return [first];
   }, [guestPreview, rawFables]);
 
   const [selectedFableId, setSelectedFableId] = useState<string>(AESOP_FABLES[0].id);
@@ -64,7 +64,7 @@ export function useStoryPlayback(guestPreview: boolean) {
   }, [fables]);
 
   const activeFable = useMemo(
-    () => fables.find((f) => f.id === selectedFableId) ?? fables[0] ?? AESOP_FABLES[0],
+    () => fables.find((f) => f.id === selectedFableId) ?? fables[0],
     [fables, selectedFableId],
   );
 
@@ -91,25 +91,26 @@ export function useStoryPlayback(guestPreview: boolean) {
   } = useWordCallout(activeHotspots);
 
   const startNodeAudioRef = useRef<
-    (
-      fable: AesopFable,
-      node: StoryChapterNode,
-      lastChoiceId?: string | null,
-      seekWordIndex?: number,
-    ) => void
-  >(() => {});
-  const getSleepTimerMinutesRef = useRef<() => number | null>(() => null);
-  const setIsPlayingRef = useRef<(playing: boolean) => void>(() => {});
+    | ((
+        fable: AesopFable,
+        node: StoryChapterNode,
+        lastChoiceId?: string | null,
+        seekWordIndex?: number,
+      ) => void)
+    | null
+  >(null);
+  const getSleepTimerMinutesRef = useRef<(() => number | null) | null>(null);
+  const setIsPlayingRef = useRef<((playing: boolean) => void) | null>(null);
 
   const markStoryCompletedIfFirstTime = useCallback(
-    (fable: AesopFable, lastChoiceId?: string | null) => {
+    (fable: AesopFable, lastChoiceId: string | null) => {
       if (!guestPreview) {
         recordStoryCloudProgress({
           fable,
           nextNode: fable.nodes.moral ?? fable.nodes[fable.startNodeKey || 'intro'],
-          lastChoiceId: lastChoiceId ?? null,
+          lastChoiceId,
           completed: true,
-          sleepTimerMinutes: getSleepTimerMinutesRef.current(),
+          sleepTimerMinutes: getSleepTimerMinutesRef.current!(),
         });
 
         if (completedStoriesRef.current.has(fable.id)) return;
@@ -146,7 +147,7 @@ export function useStoryPlayback(guestPreview: boolean) {
           nextNode,
           lastChoiceId: choiceId,
           completed: false,
-          sleepTimerMinutes: getSleepTimerMinutesRef.current(),
+          sleepTimerMinutes: getSleepTimerMinutesRef.current!(),
         });
       }
     },
@@ -173,7 +174,7 @@ export function useStoryPlayback(guestPreview: boolean) {
           setCurrentNodeKey(nextNode.nodeKey);
           setVisitedChoices((prev) => [...prev, calmChoice.id]);
           persistNodeTransition(fable, nextNode, calmChoice.id);
-          startNodeAudioRef.current(fable, nextNode, calmChoice.id);
+          startNodeAudioRef.current?.(fable, nextNode, calmChoice.id);
         });
         return;
       }
@@ -185,18 +186,18 @@ export function useStoryPlayback(guestPreview: boolean) {
           setNodeHistory((prev) => [...prev, node.nodeKey]);
           setCurrentNodeKey(nextNode.nodeKey);
           persistNodeTransition(fable, nextNode, lastChoiceId);
-          startNodeAudioRef.current(fable, nextNode, lastChoiceId);
+          startNodeAudioRef.current?.(fable, nextNode, lastChoiceId);
         });
         return;
       }
 
       if (node.nodeType === 'moral' || node.nodeKey === 'moral') {
         if (guestPreview) {
-          setIsPlayingRef.current(false);
+          setIsPlayingRef.current?.(false);
           return;
         }
         scheduleAutoAdvance(() => {
-          const allFables = fablesRef.current.length > 0 ? fablesRef.current : AESOP_FABLES;
+          const allFables = fablesRef.current;
           const currentIdx = allFables.findIndex((f) => f.id === fable.id);
           const nextFable = allFables[(currentIdx + 1) % allFables.length];
           const introNode = resolveFableNode(nextFable, nextFable.startNodeKey || 'intro');
@@ -204,12 +205,12 @@ export function useStoryPlayback(guestPreview: boolean) {
           setCurrentNodeKey(introNode.nodeKey);
           setNodeHistory([]);
           setVisitedChoices([]);
-          startNodeAudioRef.current(nextFable, introNode, null);
+          startNodeAudioRef.current?.(nextFable, introNode, null);
         });
         return;
       }
 
-      setIsPlayingRef.current(false);
+      setIsPlayingRef.current?.(false);
     },
     [guestPreview, persistNodeTransition],
   );
@@ -308,9 +309,8 @@ export function useStoryPlayback(guestPreview: boolean) {
   };
 
   const handleNextFable = () => {
-    const list = fables.length > 0 ? fables : AESOP_FABLES;
-    const currentIdx = list.findIndex((f) => f.id === activeFable.id);
-    selectFable(list[(currentIdx + 1) % list.length], true);
+    const currentIdx = fables.findIndex((f) => f.id === activeFable.id);
+    selectFable(fables[(currentIdx + 1) % fables.length], true);
   };
 
   const handleHotspotClick = (hotspot: StoryImageHotspot) => {
