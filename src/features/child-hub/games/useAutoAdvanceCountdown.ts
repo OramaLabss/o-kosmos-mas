@@ -27,6 +27,7 @@ export function useAutoAdvanceCountdown(
 
     let ticks = 0;
     let fired = false;
+    let advanceTimeoutId: number | undefined;
 
     const intervalId = window.setInterval(() => {
       ticks += 1;
@@ -35,13 +36,16 @@ export function useAutoAdvanceCountdown(
         window.clearInterval(intervalId);
         if (!fired) {
           fired = true;
-          window.setTimeout(() => onAdvanceRef.current(), 0);
+          advanceTimeoutId = window.setTimeout(() => onAdvanceRef.current(), 0);
         }
       }
     }, 1000);
 
     return () => {
       window.clearInterval(intervalId);
+      if (advanceTimeoutId !== undefined) {
+        window.clearTimeout(advanceTimeoutId);
+      }
     };
   }, [active, durationSeconds]);
 
