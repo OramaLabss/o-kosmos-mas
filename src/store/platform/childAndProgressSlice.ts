@@ -168,16 +168,19 @@ export const createChildAndProgressSlice: PlatformSliceCreator<ChildAndProgressA
   },
 
   completeLevel: (childId, levelId, stars = 3) => {
+    const safeStars = Number.isFinite(stars) ? Math.max(0, Math.min(3, Math.round(stars))) : 3;
     const levels = get().cloudLevels.length > 0 ? get().cloudLevels : CURRICULUM_LEVELS;
     const level = levels.find((l) => l.id === levelId);
     let updatedBalance = 0;
+    let matchedChild = false;
 
     set((state) => ({
       children: state.children.map((c) => {
         if (c.id !== childId) return c;
+        matchedChild = true;
         const alreadyDone = c.completedLevelIds.includes(levelId);
         const prevStars = c.levelStars[levelId] ?? 0;
-        const nextStars = Math.max(prevStars, stars);
+        const nextStars = Math.max(prevStars, safeStars);
         const earnedDelta = Math.max(0, nextStars - prevStars);
         const nextGifts =
           level?.rewardGiftLabel && !c.unlockedGifts.includes(level.rewardGiftLabel)
@@ -195,12 +198,12 @@ export const createChildAndProgressSlice: PlatformSliceCreator<ChildAndProgressA
       }),
     }));
 
-    if (get().authUser && isUuid(childId)) {
+    if (matchedChild && get().authUser && isUuid(childId)) {
       void persistCloudLevelCompletion({
         childId,
         levelId,
         islandId: level?.islandName.toLowerCase().replace(/\s+/g, '_') ?? levelId,
-        starsEarned: stars,
+        starsEarned: safeStars,
         newStarBalance: updatedBalance,
         souvenir: level?.rewardGiftLabel
           ? {
@@ -215,11 +218,18 @@ export const createChildAndProgressSlice: PlatformSliceCreator<ChildAndProgressA
 
   recordMiniGameResult: (childId, result) => {
     let updatedBalance = 0;
-    const starsToAdd = Math.max(1, Math.min(3, Math.round(result.starsEarned)));
+    let matchedChild = false;
+    const starsToAdd = Number.isFinite(result.starsEarned)
+      ? Math.max(1, Math.min(3, Math.round(result.starsEarned)))
+      : 1;
+    const clampedScore = Number.isFinite(result.score)
+      ? Math.max(0, Math.min(100, Math.round(result.score)))
+      : 0;
 
     set((state) => ({
       children: state.children.map((c) => {
         if (c.id !== childId) return c;
+        matchedChild = true;
         updatedBalance = c.starBalance + starsToAdd;
         const nextGifts =
           result.souvenir && !c.unlockedGifts.includes(result.souvenir.labelEn)
@@ -227,7 +237,7 @@ export const createChildAndProgressSlice: PlatformSliceCreator<ChildAndProgressA
             : c.unlockedGifts;
         const prevStats = c.miniGameStats ?? { gamesPlayed: 0, totalScore: 0, averageScore: 0 };
         const gamesPlayed = prevStats.gamesPlayed + 1;
-        const totalScore = prevStats.totalScore + Math.max(0, Math.min(100, Math.round(result.score)));
+        const totalScore = prevStats.totalScore + clampedScore;
         const averageScore = Math.round(totalScore / gamesPlayed);
         return {
           ...c,
@@ -246,21 +256,25 @@ export const createChildAndProgressSlice: PlatformSliceCreator<ChildAndProgressA
       get().completeLevel(childId, result.levelId, starsToAdd);
     }
 
-    if (get().authUser && isUuid(childId)) {
+    if (matchedChild && get().authUser && isUuid(childId)) {
+      const latestBalance =
+        get().children.find((c) => c.id === childId)?.starBalance ?? updatedBalance;
       void persistCloudMiniGameScore({
         childId,
         result,
-        newStarBalance: updatedBalance,
+        newStarBalance: latestBalance,
       });
     }
   },
 
   awardStoryCompletion: (childId, storyId, stars = 2) => {
     let updatedBalance = 0;
-    const safeStars = Math.max(1, Math.min(3, Math.round(stars)));
+    let matchedChild = false;
+    const safeStars = Number.isFinite(stars) ? Math.max(1, Math.min(3, Math.round(stars))) : 2;
     set((state) => ({
       children: state.children.map((c) => {
         if (c.id !== childId) return c;
+        matchedChild = true;
         updatedBalance = c.starBalance + safeStars;
         return {
           ...c,
@@ -269,7 +283,7 @@ export const createChildAndProgressSlice: PlatformSliceCreator<ChildAndProgressA
       }),
     }));
 
-    if (get().authUser && isUuid(childId)) {
+    if (matchedChild && get().authUser && isUuid(childId)) {
       void persistCloudMiniGameScore({
         childId,
         result: {

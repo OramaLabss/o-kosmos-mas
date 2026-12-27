@@ -24,39 +24,45 @@ export async function fetchSharedCatalog(
 ): Promise<CloudCatalogBundle | null> {
   if (!supabase) return null;
 
-  const [levelsRes, storiesRes, nodesRes, wordsRes] = await Promise.all([
-    supabase
-      .from('curriculum_levels')
-      .select(
-        'id, level_index, term_number, island_id, title_el, title_en, skill_topic_el, skill_topic_en, island_name_el, island_name_en, reward_gift_label_el, reward_gift_label_en',
-      )
-      .eq('is_published', true)
-      .order('level_index', { ascending: true }),
-    supabase
-      .from('stories')
-      .select(
-        'id, title_el, title_en, cover_image_url, duration_seconds, moral_el, moral_en, featured_word_ids',
-      )
-      .eq('is_published', true)
-      .eq('audience_tier', audienceTier)
-      .order('created_at', { ascending: true }),
-    supabase
-      .from('story_nodes')
-      .select('story_id, node_key, node_type, sort_order, text_el, text_en, prompt_el, prompt_en, audio_url_el, choices')
-      .order('sort_order', { ascending: true }),
-    supabase
-      .from('vocabulary_words')
-      .select('id, word_el, word_en, phonetic, category, audio_url_el, image_url')
-      .eq('is_published', true)
-      .eq('audience_tier', audienceTier)
-      .order('id', { ascending: true }),
-  ]);
+  try {
+    const [levelsRes, storiesRes, nodesRes, wordsRes] = await Promise.all([
+      supabase
+        .from('curriculum_levels')
+        .select(
+          'id, level_index, term_number, island_id, title_el, title_en, skill_topic_el, skill_topic_en, island_name_el, island_name_en, reward_gift_label_el, reward_gift_label_en',
+        )
+        .eq('is_published', true)
+        .order('level_index', { ascending: true }),
+      supabase
+        .from('stories')
+        .select(
+          'id, title_el, title_en, cover_image_url, duration_seconds, moral_el, moral_en, featured_word_ids',
+        )
+        .eq('is_published', true)
+        .eq('audience_tier', audienceTier)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('story_nodes')
+        .select('story_id, node_key, node_type, sort_order, text_el, text_en, prompt_el, prompt_en, audio_url_el, choices')
+        .order('sort_order', { ascending: true }),
+      supabase
+        .from('vocabulary_words')
+        .select('id, word_el, word_en, phonetic, category, audio_url_el, image_url')
+        .eq('is_published', true)
+        .eq('audience_tier', audienceTier)
+        .order('id', { ascending: true }),
+    ]);
 
-  if (levelsRes.error || storiesRes.error || nodesRes.error) {
-    return null;
-  }
+    if (levelsRes.error || storiesRes.error || nodesRes.error) {
+      return null;
+    }
 
-  const levels: CurriculumLevel[] = (levelsRes.data ?? []).map((row) => ({
+    const levelRows = Array.isArray(levelsRes.data) ? levelsRes.data : [];
+    const storyRows = Array.isArray(storiesRes.data) ? storiesRes.data : [];
+    const nodeRows = Array.isArray(nodesRes.data) ? nodesRes.data : [];
+    const wordRows = Array.isArray(wordsRes.data) ? wordsRes.data : [];
+
+    const levels: CurriculumLevel[] = levelRows.map((row) => ({
     id: row.id as string,
     levelIndex: row.level_index as number,
     termNumber: row.term_number as 1 | 2 | 3,
@@ -71,8 +77,9 @@ export async function fetchSharedCatalog(
   }));
 
   const nodesByStory = new Map<string, Record<string, unknown>[]>();
-  for (const node of nodesRes.data ?? []) {
-    const sid = node.story_id as string;
+  for (const node of nodeRows) {
+    if (!node || typeof node.story_id !== 'string') continue;
+    const sid = node.story_id;
     const list = nodesByStory.get(sid) ?? [];
     list.push(node as Record<string, unknown>);
     nodesByStory.set(sid, list);
@@ -113,26 +120,29 @@ export async function fetchSharedCatalog(
     },
   };
 
-  const fables: AesopFable[] = (storiesRes.data ?? [])
+  const fables: AesopFable[] = storyRows
     .map((story) => {
       const sid = story.id as string;
       const storyNodesRows = nodesByStory.get(sid) ?? [];
       const intro = storyNodesRows.find((n) => n.node_key === 'intro');
       const localFallback = fallbackFableById.get(sid);
-      const rawChoices = (intro?.choices as FableChoice[] | undefined) ?? [];
+      const rawChoices = Array.isArray(intro?.choices) ? (intro.choices as FableChoice[]) : [];
       if (!intro && !localFallback) return null;
       const meta = introAudioMap[sid] ?? {
         intro: 'story_tortoise_intro' as GreekAudioId,
         moral: 'story_tortoise_moral' as GreekAudioId,
         accent: '#FBBF24',
       };
-      const secs = Number(story.duration_seconds ?? 270);
+      const rawSecs = Number(story.duration_seconds ?? 270);
+      const secs = Number.isFinite(rawSecs) && rawSecs > 0 ? rawSecs : 270;
 
       const assembledNodes: Record<string, StoryChapterNode> = {};
       for (const row of storyNodesRows) {
-        const key = row.node_key as string;
+        if (typeof row.node_key !== 'string' || !row.node_key.trim()) continue;
+        const key = row.node_key;
         const nType = (row.node_type as StoryChapterNode['nodeType']) ?? 'choice_outcome';
-        const sortOrder = Number(row.sort_order ?? 1);
+        const rawSort = Number(row.sort_order ?? 1);
+        const sortOrder = Number.isFinite(rawSort) ? rawSort : 1;
         const fallbackNode = localFallback?.nodes[key];
         const chapterNumber =
           fallbackNode?.chapterNumber ??
@@ -149,9 +159,10 @@ export async function fetchSharedCatalog(
                     : key === 'epilogue'
                       ? 6
                       : 7);
-        const parsedChoices = ((row.choices as StoryNodeChoice[] | undefined) ?? []).filter(
-          (c) => Boolean(c && c.nextNodeKey),
-        );
+        const rawRowChoices = Array.isArray(row.choices)
+          ? (row.choices as StoryNodeChoice[])
+          : [];
+        const parsedChoices = rawRowChoices.filter((c) => Boolean(c && c.nextNodeKey));
 
         assembledNodes[key] = {
           nodeKey: key,
@@ -208,20 +219,22 @@ export async function fetchSharedCatalog(
         promptQuestionEl: (intro?.prompt_el as string) ?? localFallback?.promptQuestionEl ?? '',
         introAudioId: meta.intro,
         moralAudioId: meta.moral,
-        featuredWordIds: ((story.featured_word_ids as string[] | null) ?? []) as GreekAudioId[],
+        featuredWordIds: (Array.isArray(story.featured_word_ids)
+          ? story.featured_word_ids
+          : []) as GreekAudioId[],
         hotspots: localFallback?.hotspots ?? [],
         choices:
           rawChoices.length >= 2
             ? ([rawChoices[0], rawChoices[1]] as [FableChoice, FableChoice])
-            : (localFallback?.choices as [FableChoice, FableChoice]),
+            : ((localFallback?.choices ?? []) as unknown as [FableChoice, FableChoice]),
         startNodeKey: 'intro',
         nodes,
       };
     })
     .filter((f): f is AesopFable => f !== null);
 
-  const vocabularyWords: VocabularyWord[] = (wordsRes.data ?? [])
-    .filter((w) => typeof w.id === 'string' && w.id in GREEK_AUDIO_CATALOG)
+  const vocabularyWords: VocabularyWord[] = wordRows
+    .filter((w) => Boolean(w) && typeof w.id === 'string' && w.id in GREEK_AUDIO_CATALOG)
     .map((w) => {
       const id = w.id as GreekAudioId;
       return {
@@ -235,10 +248,13 @@ export async function fetchSharedCatalog(
       };
     });
 
-  return {
-    levels,
-    fables,
-    vocabularyWords,
-    wordCount: vocabularyWords.length,
-  };
+    return {
+      levels,
+      fables,
+      vocabularyWords,
+      wordCount: vocabularyWords.length,
+    };
+  } catch {
+    return null;
+  }
 }

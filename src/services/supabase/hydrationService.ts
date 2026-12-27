@@ -45,7 +45,8 @@ export async function hydrateCloudAccountState(
 ): Promise<HydratedCloudState | null> {
   if (!supabase || !isUuid(userId)) return null;
 
-  // 1. Resolve strict role from app_memberships (or auto-bootstrap once from verified auth metadata)
+  try {
+    // 1. Resolve strict role from app_memberships (or auto-bootstrap once from verified auth metadata)
   const [{ data: memberships }, { data: authUserRes }, adminCheck] = await Promise.all([
     supabase.from('app_memberships').select('role, display_name').eq('user_id', userId),
     supabase.auth.getUser(),
@@ -318,8 +319,10 @@ export async function hydrateCloudAccountState(
       if (islandId === 'story_time' || islandId === 'open_world_village') continue;
       const cid = row.child_id as string;
       const bucket = statsByChild.get(cid) ?? { gamesPlayed: 0, totalScore: 0 };
+      const rawScore = Number(row.score ?? 0);
+      const clampedScore = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
       bucket.gamesPlayed += 1;
-      bucket.totalScore += Math.max(0, Math.min(100, Math.round((row.score as number) ?? 0)));
+      bucket.totalScore += clampedScore;
       statsByChild.set(cid, bucket);
     }
 
@@ -452,7 +455,7 @@ export async function hydrateCloudAccountState(
     familyId: (fam?.id as string | undefined) ?? null,
     familyPatch: fam
       ? {
-          parentName: (fam.parent_name as string) ?? displayName ?? 'Parent',
+          parentName: (fam.parent_name as string) || displayName || 'Parent',
           dailyLimitMinutes: (fam.daily_limit_minutes as number) ?? 45,
           dailyLimitEnabled: Boolean(fam.daily_limit_enabled ?? true),
           bedtimeStoryTime: (fam.bedtime_story_time as string) ?? '19:30',
@@ -468,4 +471,12 @@ export async function hydrateCloudAccountState(
     laurelEvents,
     classStoryPosts,
   };
+  } catch (error) {
+    reportAppError({
+      action: 'hydrate_cloud_account_state',
+      error,
+      severity: 'warning',
+    });
+    return null;
+  }
 }

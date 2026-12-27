@@ -40,11 +40,13 @@ export async function createCloudChildProfile(input: {
   companion: MythicCompanion;
 }): Promise<string | null> {
   if (!supabase || !isUuid(input.familyId)) return null;
+  const cleanName = (typeof input.displayName === 'string' ? input.displayName : '').trim();
+  if (!cleanName) return null;
   const { data, error } = await supabase
     .from('child_profiles')
     .insert({
       family_id: input.familyId,
-      display_name: input.displayName.trim(),
+      display_name: cleanName,
       age: input.age,
       greek_wearable: input.wearable,
       mythic_companion: input.companion,
@@ -80,9 +82,11 @@ export async function linkCloudChildByClassCode(
   error?: string;
 }> {
   if (!supabase || !isUuid(childId)) return { ok: false, error: 'Local demo profile' };
+  const cleanCode = (typeof classCode === 'string' ? classCode : '').trim().toUpperCase();
+  if (!cleanCode) return { ok: false, error: 'Please enter a valid class code.' };
   const { data, error } = await supabase.rpc('link_child_by_class_code', {
     p_child_id: childId,
-    p_class_code: classCode.trim().toUpperCase(),
+    p_class_code: cleanCode,
     p_policy_version: 'v1.0',
   });
   if (error) {
@@ -91,7 +95,7 @@ export async function linkCloudChildByClassCode(
       error,
       severity: 'error',
       userRole: 'parent',
-      context: { codePrefix: classCode.trim().toUpperCase().slice(0, 4) },
+      context: { codePrefix: cleanCode.slice(0, 4) },
     });
     return { ok: false, error: error.message };
   }
@@ -247,17 +251,19 @@ export async function persistCloudMiniGameScore(params: {
   const islandId = result.islandId ?? 'agora_games';
   const levelId = result.levelId ?? `mini_${result.gameType}`;
 
+  const safeFinite = (val: number, fallback: number): number =>
+    Number.isFinite(val) ? val : fallback;
   const ops: PromiseLike<unknown>[] = [
     supabase.from('game_scores').insert({
       child_id: params.childId,
       game_type: result.gameType,
       island_id: islandId,
       level_id: levelId,
-      score: Math.max(0, Math.min(100, Math.round(result.score))),
-      accuracy: Math.max(0, Math.min(1, result.accuracy)),
-      time_spent_secs: Math.max(0, Math.round(result.timeSpentSecs)),
-      hints_used: Math.max(0, Math.round(result.hintsUsed)),
-      attempts: Math.max(1, Math.round(result.attempts)),
+      score: Math.max(0, Math.min(100, Math.round(safeFinite(result.score, 0)))),
+      accuracy: Math.max(0, Math.min(1, safeFinite(result.accuracy, 0))),
+      time_spent_secs: Math.max(0, Math.round(safeFinite(result.timeSpentSecs, 0))),
+      hints_used: Math.max(0, Math.round(safeFinite(result.hintsUsed, 0))),
+      attempts: Math.max(1, Math.round(safeFinite(result.attempts, 1))),
       device_type:
         typeof window !== 'undefined' && window.innerWidth < 768
           ? 'phone'
@@ -415,10 +421,12 @@ export async function postCloudClassStory(
   message: string,
 ): Promise<boolean> {
   if (!supabase || !isUuid(classroomId)) return false;
+  const cleanMessage = (typeof message === 'string' ? message : '').trim();
+  if (!cleanMessage) return false;
   const { error } = await supabase.from('class_story_posts').insert({
     classroom_id: classroomId,
     author_name: authorName,
-    message: message.trim(),
+    message: cleanMessage,
   });
   return !error;
 }

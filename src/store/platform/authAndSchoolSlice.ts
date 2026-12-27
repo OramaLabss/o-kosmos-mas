@@ -47,17 +47,21 @@ export const createAuthAndSchoolSlice: PlatformSliceCreator<AuthAndSchoolActions
   get,
 ) => ({
   hydratePublicCatalog: async () => {
-    const bundle = await fetchSharedCatalog('ages_4_7');
-    if (!bundle) return;
-    set({
-      cloudCatalogReady: true,
-      cloudLevels: bundle.levels.length > 0 ? bundle.levels : CURRICULUM_LEVELS,
-      cloudFables: bundle.fables.length > 0 ? bundle.fables : AESOP_FABLES,
-      cloudVocabularyWords:
-        bundle.vocabularyWords.length > 0 ? bundle.vocabularyWords : DEFAULT_VOCABULARY_WORDS,
-      cloudWordCount:
-        bundle.wordCount > 0 ? bundle.wordCount : DEFAULT_VOCABULARY_WORDS.length,
-    });
+    try {
+      const bundle = await fetchSharedCatalog('ages_4_7');
+      if (!bundle) return;
+      set({
+        cloudCatalogReady: true,
+        cloudLevels: bundle.levels.length > 0 ? bundle.levels : CURRICULUM_LEVELS,
+        cloudFables: bundle.fables.length > 0 ? bundle.fables : AESOP_FABLES,
+        cloudVocabularyWords:
+          bundle.vocabularyWords.length > 0 ? bundle.vocabularyWords : DEFAULT_VOCABULARY_WORDS,
+        cloudWordCount:
+          bundle.wordCount > 0 ? bundle.wordCount : DEFAULT_VOCABULARY_WORDS.length,
+      });
+    } catch {
+      // Keep bundled offline fallback catalog when public catalog fetch fails
+    }
   },
 
   setAuthInitialized: (ready) => set({ authInitialized: ready }),
@@ -134,16 +138,21 @@ export const createAuthAndSchoolSlice: PlatformSliceCreator<AuthAndSchoolActions
   },
 
   signOutAndReset: async () => {
-    await signOutAccount();
-    savePendingInvite(null);
-    clearLocalChildLearningEvents();
-    set({
-      ...EMPTY_ACCOUNT_STATE,
-      authUser: null,
-      pendingInviteCode: null,
-      authInitialized: true,
-      cloudSyncing: false,
-    });
+    try {
+      await signOutAccount();
+    } catch {
+      // Always clear local session state even if remote sign-out fails offline
+    } finally {
+      savePendingInvite(null);
+      clearLocalChildLearningEvents();
+      set({
+        ...EMPTY_ACCOUNT_STATE,
+        authUser: null,
+        pendingInviteCode: null,
+        authInitialized: true,
+        cloudSyncing: false,
+      });
+    }
   },
 
   createSchool: async ({ schoolName, countryCode, logoFile }) => {

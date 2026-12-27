@@ -16,9 +16,13 @@ function loadStoredConsent(): { choice: CookieConsentChoice; updatedAt: string |
   try {
     const raw = window.localStorage.getItem(CONSENT_STORAGE_KEY);
     if (!raw) return { choice: 'unset', updatedAt: null };
-    const parsed = JSON.parse(raw) as Partial<StoredCookieConsent>;
-    if (parsed.choice === 'essential' || parsed.choice === 'all') {
-      return { choice: parsed.choice, updatedAt: parsed.updatedAt ?? null };
+    const parsed = JSON.parse(raw) as Partial<StoredCookieConsent> | null;
+    if (parsed && typeof parsed === 'object' && (parsed.choice === 'essential' || parsed.choice === 'all')) {
+      const updatedAt =
+        typeof parsed.updatedAt === 'string' && parsed.updatedAt.trim().length > 0
+          ? parsed.updatedAt
+          : null;
+      return { choice: parsed.choice, updatedAt };
     }
     return { choice: 'unset', updatedAt: null };
   } catch {
@@ -67,6 +71,7 @@ export const useCookieConsentStore = create<CookieConsentState>((set) => ({
   },
 
   setConsentChoice: (choice) => {
+    if (choice !== 'essential' && choice !== 'all') return;
     const updatedAt = persistConsent(choice);
     set({ choice, updatedAt });
   },

@@ -155,6 +155,7 @@ export const useRoomStore = create<RoomStore>((set, get) => {
 
     applyTheme: (theme) => {
       const preset = THEME_PRESETS[theme];
+      if (!preset) return;
       playMagicSparkleSound(get().soundMuted);
       set((state) => {
         const history = pushUndoSnapshot(state.currentState, state.undoStack);
@@ -197,10 +198,17 @@ export const useRoomStore = create<RoomStore>((set, get) => {
       }),
 
     submitVoiceCommand: async (rawTranscript) => {
+      if (typeof rawTranscript !== 'string') return false;
       const text = rawTranscript.trim();
       if (!text) return false;
 
-      if (text.toLowerCase().includes('undo') || text.toLowerCase().includes('go back')) {
+      const lower = text.toLowerCase();
+      if (
+        lower.includes('undo') ||
+        lower.includes('go back') ||
+        lower.includes('αναίρεση') ||
+        lower.includes('πίσω')
+      ) {
         get().undo();
         return true;
       }
@@ -208,7 +216,13 @@ export const useRoomStore = create<RoomStore>((set, get) => {
       set({ isCustomizingRoom: true });
 
       const snapshotBeforeRequest = get().currentState;
-      const result = await customizeRoomViaWorker(text, snapshotBeforeRequest);
+      let result: Awaited<ReturnType<typeof customizeRoomViaWorker>>;
+      try {
+        result = await customizeRoomViaWorker(text, snapshotBeforeRequest);
+      } catch {
+        set({ isCustomizingRoom: false });
+        return get().applyVoiceCommand(text);
+      }
 
       if (result.ok) {
         playMagicSparkleSound(get().soundMuted);
@@ -239,18 +253,22 @@ export const useRoomStore = create<RoomStore>((set, get) => {
 
     hydrateFromCloud: async (userId, email) => {
       set({ authUserId: userId, authEmail: email, syncStatus: 'syncing' });
-      const cloudState = await loadCloudRoomState(userId, INITIAL_ROOM_STATE);
-      if (cloudState) {
-        saveLocalRoomState(cloudState, userId);
-        set({
-          currentState: cloudState,
-          previousState: null,
-          undoStack: [],
-          syncStatus: 'synced',
-        });
-      } else {
-        const saved = await saveCloudRoomState(userId, get().currentState);
-        set({ syncStatus: saved ? 'synced' : 'local' });
+      try {
+        const cloudState = await loadCloudRoomState(userId, INITIAL_ROOM_STATE);
+        if (cloudState) {
+          saveLocalRoomState(cloudState, userId);
+          set({
+            currentState: cloudState,
+            previousState: null,
+            undoStack: [],
+            syncStatus: 'synced',
+          });
+        } else {
+          const saved = await saveCloudRoomState(userId, get().currentState);
+          set({ syncStatus: saved ? 'synced' : 'local' });
+        }
+      } catch {
+        set({ syncStatus: 'error' });
       }
     },
 
@@ -265,13 +283,17 @@ export const useRoomStore = create<RoomStore>((set, get) => {
         syncStatus: authEmail ? 'syncing' : 'local',
       });
       if (!authEmail) return;
-      const cloudState = await loadCloudRoomState(childId, localChildRoom);
-      if (cloudState) {
-        saveLocalRoomState(cloudState, childId);
-        set({ currentState: cloudState, syncStatus: 'synced' });
-      } else {
-        const saved = await saveCloudRoomState(childId, localChildRoom);
-        set({ syncStatus: saved ? 'synced' : 'local' });
+      try {
+        const cloudState = await loadCloudRoomState(childId, localChildRoom);
+        if (cloudState) {
+          saveLocalRoomState(cloudState, childId);
+          set({ currentState: cloudState, syncStatus: 'synced' });
+        } else {
+          const saved = await saveCloudRoomState(childId, localChildRoom);
+          set({ syncStatus: saved ? 'synced' : 'local' });
+        }
+      } catch {
+        set({ syncStatus: 'error' });
       }
     },
 

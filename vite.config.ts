@@ -341,6 +341,11 @@ export default defineConfig(({ mode }) => {
               test: /node_modules\/(react|react-dom|react-router|react-router-dom|zustand)\//,
               priority: 10,
             },
+            {
+              name: 'fables-catalog',
+              test: /src\/core\/data\/fables\//,
+              priority: 5,
+            },
           ],
         },
       },
