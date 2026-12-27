@@ -98,6 +98,36 @@ describe('offlinePackService', () => {
     expect(mockCaches._stores.get(`${OFFLINE_CACHE_PREFIX}v1-abc`)?.size).toBe(4);
   });
 
+  it('refuses a web page served in place of a file, but keeps the app page itself', async () => {
+    const mockCaches = createMockCacheStorage();
+    const html = (): Response =>
+      new Response('<!doctype html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
+    let clipIsReady = false;
+    const fakeFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/offline-manifest.json')) {
+        return new Response(JSON.stringify(MANIFEST_V1), { status: 200 });
+      }
+      if (url === '/') return html();
+      if (url.endsWith('gata.mp3') && !clipIsReady) return html();
+      return new Response('ok', { status: 200 });
+    });
+
+    await expect(downloadOfflinePack(undefined, fakeFetch)).rejects.toThrow(
+      'Got a web page instead of /audio/el/words/gata.mp3',
+    );
+    expect(mockCaches._stores.has(`${OFFLINE_CACHE_PREFIX}v1-abc`)).toBe(false);
+    expect(fakeFetch).toHaveBeenCalledWith('/audio/el/words/gata.mp3', { cache: 'reload' });
+
+    clipIsReady = true;
+    await expect(downloadOfflinePack(undefined, fakeFetch)).resolves.toMatchObject({
+      enabled: true,
+    });
+  });
+
   it('retries a transient single-asset failure and cleans up partial cache on persistent error', async () => {
     const mockCaches = createMockCacheStorage();
     let gataAttempts = 0;

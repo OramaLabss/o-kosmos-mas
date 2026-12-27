@@ -134,6 +134,15 @@ export async function deleteOfflineCaches(keepCacheName?: string): Promise<numbe
   return toDelete.length;
 }
 
+/**
+ * The host answers an unknown path with the app's HTML and status 200 (also seen briefly while
+ * a release is still spreading), so `res.ok` alone would cache a web page as a clip or image.
+ */
+function isHtmlInPlaceOfFile(assetPath: string, res: Response): boolean {
+  if (assetPath === '/') return false;
+  return res.headers.get('content-type')?.toLowerCase().includes('text/html') ?? false;
+}
+
 async function fetchAndCacheAsset(
   cache: Cache,
   assetPath: string,
@@ -142,11 +151,15 @@ async function fetchAndCacheAsset(
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
+      // A retry skips the browser cache so it cannot be handed the same bad response again.
       const res = await fetchImpl(assetPath, {
-        cache: assetPath === '/' ? 'no-store' : 'default',
+        cache: assetPath === '/' ? 'no-store' : attempt > 0 ? 'reload' : 'default',
       });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status} for ${assetPath}`);
+      }
+      if (isHtmlInPlaceOfFile(assetPath, res)) {
+        throw new Error(`Got a web page instead of ${assetPath}`);
       }
       await cache.put(assetPath, res.clone());
       return;
