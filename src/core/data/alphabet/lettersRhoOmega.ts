@@ -1,4 +1,5 @@
 import { arcPoints, type GreekLetterCurriculum } from './types';
+import { voiceAudioPath } from '../audio/voices';
 
 export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
   // 17. Ρ ρ — Ρω
@@ -10,7 +11,7 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
     nameEl: 'Ρω',
     nameEn: 'Rho',
     phoneticHint: 'rolled "r" as in rain',
-    audioPath: '/audio/el/letters/alpha-17.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-17.mp3'),
     guideStrokes: [
       [
         { x: 0.28, y: 0.16 },
@@ -48,7 +49,7 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
     nameEl: 'Σίγμα',
     nameEn: 'Sigma',
     phoneticHint: '"s" as in sun',
-    audioPath: '/audio/el/letters/alpha-18.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-18.mp3'),
     guideStrokes: [
       [
         { x: 0.76, y: 0.16 },
@@ -84,7 +85,7 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
     nameEl: 'Ταυ',
     nameEn: 'Tau',
     phoneticHint: '"t" as in star',
-    audioPath: '/audio/el/letters/alpha-19.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-19.mp3'),
     guideStrokes: [
       [
         { x: 0.2, y: 0.16 },
@@ -121,7 +122,7 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
     nameEl: 'Ύψιλον',
     nameEn: 'Upsilon',
     phoneticHint: '"ee" as in tree',
-    audioPath: '/audio/el/letters/alpha-20.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-20.mp3'),
     guideStrokes: [
       [
         { x: 0.22, y: 0.16 },
@@ -162,7 +163,7 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
     nameEl: 'Φι',
     nameEn: 'Phi',
     phoneticHint: '"f" as in fish',
-    audioPath: '/audio/el/letters/alpha-21.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-21.mp3'),
     guideStrokes: [
       [
         { x: 0.5, y: 0.14 },
@@ -196,7 +197,7 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
     nameEl: 'Χι',
     nameEn: 'Chi',
     phoneticHint: '"h" as in hello',
-    audioPath: '/audio/el/letters/alpha-22.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-22.mp3'),
     guideStrokes: [
       [
         { x: 0.22, y: 0.16 },
@@ -233,7 +234,7 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
     nameEl: 'Ψι',
     nameEn: 'Psi',
     phoneticHint: '"ps" as in lips',
-    audioPath: '/audio/el/letters/alpha-23.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-23.mp3'),
     guideStrokes: [
       [
         { x: 0.5, y: 0.16 },
@@ -271,7 +272,7 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
     nameEl: 'Ωμέγα',
     nameEn: 'Omega',
     phoneticHint: '"oh" as in ocean',
-    audioPath: '/audio/el/letters/alpha-24.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-24.mp3'),
     guideStrokes: [
       [
         { x: 0.18, y: 0.84 },

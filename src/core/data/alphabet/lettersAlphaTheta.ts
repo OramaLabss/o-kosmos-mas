@@ -1,4 +1,5 @@
 import { arcPoints, type GreekLetterCurriculum } from './types';
+import { voiceAudioPath } from '../audio/voices';
 
 export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
   // 1. Α α — Άλφα
@@ -10,7 +11,7 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
     nameEl: 'Άλφα',
     nameEn: 'Alpha',
     phoneticHint: '"ah" as in father',
-    audioPath: '/audio/el/letters/alpha-01.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-01.mp3'),
     guideStrokes: [
       [
         { x: 0.5, y: 0.16 },
@@ -51,7 +52,7 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
     nameEl: 'Βήτα',
     nameEn: 'Beta',
     phoneticHint: '"v" as in vase',
-    audioPath: '/audio/el/letters/alpha-02.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-02.mp3'),
     guideStrokes: [
       [
         { x: 0.26, y: 0.16 },
@@ -94,7 +95,7 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
     nameEl: 'Γάμμα',
     nameEn: 'Gamma',
     phoneticHint: 'soft "gh" or "y" as in yes',
-    audioPath: '/audio/el/letters/alpha-03.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-03.mp3'),
     guideStrokes: [
       [
         { x: 0.28, y: 0.16 },
@@ -131,7 +132,7 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
     nameEl: 'Δέλτα',
     nameEn: 'Delta',
     phoneticHint: '"th" as in this',
-    audioPath: '/audio/el/letters/alpha-04.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-04.mp3'),
     guideStrokes: [
       [
         { x: 0.5, y: 0.16 },
@@ -172,7 +173,7 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
     nameEl: 'Έψιλον',
     nameEn: 'Epsilon',
     phoneticHint: '"eh" as in pet',
-    audioPath: '/audio/el/letters/alpha-05.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-05.mp3'),
     guideStrokes: [
       [
         { x: 0.26, y: 0.16 },
@@ -217,7 +218,7 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
     nameEl: 'Ζήτα',
     nameEn: 'Zeta',
     phoneticHint: '"z" as in zoo',
-    audioPath: '/audio/el/letters/alpha-06.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-06.mp3'),
     guideStrokes: [
       [
         { x: 0.22, y: 0.16 },
@@ -252,7 +253,7 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
     nameEl: 'Ήτα',
     nameEn: 'Eta',
     phoneticHint: '"ee" as in see',
-    audioPath: '/audio/el/letters/alpha-07.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-07.mp3'),
     guideStrokes: [
       [
         { x: 0.24, y: 0.16 },
@@ -293,7 +294,7 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
     nameEl: 'Θήτα',
     nameEn: 'Theta',
     phoneticHint: '"th" as in think',
-    audioPath: '/audio/el/letters/alpha-08.mp3',
+    audioPath: voiceAudioPath('letter-sounds/alpha-08.mp3'),
     guideStrokes: [
       arcPoints(0.5, 0.5, 0.28, 0.34, -90, 270, 16),
       [

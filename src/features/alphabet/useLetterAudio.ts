@@ -11,7 +11,7 @@ export interface LetterAudioControls {
 }
 
 export function useLetterAudio(): LetterAudioControls {
-  // Audio playback ref for `/audio/el/letters/alpha-XX.mp3` (strictly zero speechSynthesis)
+  // Audio playback ref for `/audio/el/voices/<voice>/letter-sounds/alpha-XX.mp3` (strictly zero speechSynthesis)
   const letterAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const stopLetterAudio = useCallback(() => {

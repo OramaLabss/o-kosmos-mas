@@ -4,6 +4,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { getReferencedAudioPaths } from './src/core/referencedAudio';
 
 interface MinimalNodeReq {
   method?: string;
@@ -123,6 +124,7 @@ function collectPublicAssets(
   rootDir: string,
   subDir: string,
   allowedExts: readonly string[],
+  include: (publicPath: string) => boolean = () => true,
 ): { paths: string[]; totalBytes: number } {
   const paths: string[] = [];
   let totalBytes = 0;
@@ -139,6 +141,7 @@ function collectPublicAssets(
       if (entry.isDirectory()) {
         walk(nextAbs, nextRel);
       } else if (entry.isFile() && allowedExts.some((ext) => entry.name.endsWith(ext))) {
+        if (!include(nextRel)) continue;
         paths.push(nextRel);
         try {
           totalBytes += statSync(nextAbs).size;
@@ -150,6 +153,11 @@ function collectPublicAssets(
   };
   walk(join(rootDir, subDir), `/${subDir}`);
   return { paths, totalBytes };
+}
+
+function collectReferencedAudio(): { paths: string[]; totalBytes: number } {
+  const referenced = getReferencedAudioPaths();
+  return collectPublicAssets('public', 'audio', ['.mp3'], (path) => referenced.has(path));
 }
 
 function appVersionManifestPlugin(appVersion: string, builtAt: string): Plugin {
@@ -166,7 +174,7 @@ function appVersionManifestPlugin(appVersion: string, builtAt: string): Plugin {
       });
       server.middlewares.use('/offline-manifest.json', (_rawReq, rawRes) => {
         const res = rawRes as unknown as MinimalNodeRes;
-        const audio = collectPublicAssets('public', 'audio', ['.mp3']);
+        const audio = collectReferencedAudio();
         const images = collectPublicAssets('public', 'images', ['.webp', '.png', '.jpg', '.svg']);
         const devPayload = JSON.stringify({
           version: appVersion,
@@ -203,7 +211,7 @@ function appVersionManifestPlugin(appVersion: string, builtAt: string): Plugin {
         }
       }
 
-      const audio = collectPublicAssets('public', 'audio', ['.mp3']);
+      const audio = collectReferencedAudio();
       const images = collectPublicAssets('public', 'images', ['.webp', '.png', '.jpg', '.svg']);
       const offlinePayload = JSON.stringify({
         version: appVersion,

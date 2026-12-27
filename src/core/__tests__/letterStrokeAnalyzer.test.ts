@@ -62,7 +62,7 @@ describe('GREEK_ALPHABET_CURRICULUM', () => {
       expect(letter.id).toBe(expectedId);
       expect(letter.index).toBe(num);
       expect(letter.upper).toBe(expectedUppers[idx]);
-      expect(letter.audioPath).toBe(`/audio/el/letters/${expectedId}.mp3`);
+      expect(letter.audioPath).toBe(`/audio/el/voices/eleni/letter-sounds/${expectedId}.mp3`);
       expect(getGreekLetterById(expectedId)).toBe(letter);
 
       // Valid guideStrokes
