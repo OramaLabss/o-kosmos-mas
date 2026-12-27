@@ -186,7 +186,11 @@ export function VocabTrainerModule({
         </div>
       </div>
 
-      {studyMode === 'quiz' && currentQ ? (
+      {filteredItems.length === 0 ? (
+        <div className="rounded-2xl border border-slate-700/80 bg-[#10203D] p-6 text-center text-sm font-semibold text-slate-300">
+          No vocabulary items found for this filter.
+        </div>
+      ) : studyMode === 'quiz' && currentQ ? (
         <div className="rounded-2xl border border-slate-700/80 bg-[#10203D] p-5 shadow-xl">
           {/* Progress row */}
           <div className="mb-4 flex items-center justify-between gap-3">

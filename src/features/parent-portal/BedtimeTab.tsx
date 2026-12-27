@@ -87,6 +87,15 @@ export function BedtimeTab({
         subMessage: 'Your 4-digit Parent Hub lock is active and stored securely.',
         tone: 'olive',
       });
+    } catch (err) {
+      showToast({
+        message: 'Could not update Parent Gate PIN',
+        subMessage:
+          err instanceof Error && err.message
+            ? err.message
+            : 'Please check your connection and try again.',
+        tone: 'danger',
+      });
     } finally {
       setSavingPin(false);
     }

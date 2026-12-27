@@ -60,6 +60,8 @@ export function MiddleSchoolGameRunner({
   const [isComplete, setIsComplete] = useState(false);
   const [earnedStars, setEarnedStars] = useState(3);
   const completionRecordedRef = useRef(false);
+  const correctFirstTryRef = useRef(0);
+  const scoredCurrentRef = useRef(false);
 
   const totalQuestions =
     activeGameKind === 'articles'
@@ -82,6 +84,8 @@ export function MiddleSchoolGameRunner({
     setIsComplete(false);
     setEarnedStars(3);
     completionRecordedRef.current = false;
+    correctFirstTryRef.current = 0;
+    scoredCurrentRef.current = false;
   }, []);
 
   const finishModule = useCallback(
@@ -117,8 +121,12 @@ export function MiddleSchoolGameRunner({
   );
 
   const handleCorrectAnswer = useCallback(() => {
-    if (!hadWrongOnCurrent) {
-      setCorrectFirstTry((c) => c + 1);
+    if (!hadWrongOnCurrent && !scoredCurrentRef.current) {
+      scoredCurrentRef.current = true;
+      correctFirstTryRef.current += 1;
+      setCorrectFirstTry(correctFirstTryRef.current);
+    } else {
+      scoredCurrentRef.current = true;
     }
   }, [hadWrongOnCurrent]);
 
@@ -128,12 +136,33 @@ export function MiddleSchoolGameRunner({
 
   const handleAdvance = useCallback(() => {
     if (questionIdx + 1 >= totalQuestions) {
-      finishModule(correctFirstTry);
+      finishModule(correctFirstTryRef.current);
     } else {
+      scoredCurrentRef.current = false;
       setQuestionIdx((i) => i + 1);
       setHadWrongOnCurrent(false);
     }
-  }, [questionIdx, totalQuestions, finishModule, correctFirstTry]);
+  }, [questionIdx, totalQuestions, finishModule]);
+
+  if (!activeGameKind || totalQuestions === 0) {
+    return (
+      <section className="myth-panel-static mx-auto mt-6 flex w-full max-w-md flex-col items-center gap-3 rounded-[24px] bg-white p-6 text-center">
+        <p className="text-[15px] font-black text-aegean-navy">
+          Δεν βρέθηκαν δραστηριότητες για αυτή την ενότητα.
+        </p>
+        <p className="text-[13px] font-semibold text-aegean-navy-muted">
+          No activities are available for this module yet.
+        </p>
+        <button
+          type="button"
+          onClick={() => onNavigate('/kid/middle-school')}
+          className="text-[13px] font-extrabold text-aegean-cobalt underline-offset-4 hover:underline"
+        >
+          Back to Middle School Hub
+        </button>
+      </section>
+    );
+  }
 
   if (isComplete) {
     return (

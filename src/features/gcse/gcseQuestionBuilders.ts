@@ -12,18 +12,28 @@ export function buildVocabQuestions(
   items: GcseVocabItem[],
   themeSeed: number,
 ): VocabQuestion[] {
-  const ordered = deterministicShuffle(items, themeSeed + items.length * 13);
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const safeSeed = Number.isFinite(themeSeed) ? Math.trunc(themeSeed) : 0;
+  const ordered = deterministicShuffle(items, safeSeed + items.length * 13);
   return ordered.map((item, idx) => {
     const direction: 'el-to-en' | 'en-to-el' = idx % 2 === 0 ? 'el-to-en' : 'en-to-el';
+    const correctAnswer = direction === 'el-to-en' ? item.english : item.greek;
     const pool = GCSE_VOCABULARY.filter(
       (candidate) => candidate.id !== item.id && candidate.themeId === item.themeId,
     );
-    const distractors = deterministicShuffle(pool, themeSeed + idx * 31 + 7)
-      .slice(0, 3)
-      .map((d) => (direction === 'el-to-en' ? d.english : d.greek));
+    const distractorValues: string[] = [];
+    for (const candidate of deterministicShuffle(pool, safeSeed + idx * 31 + 7)) {
+      const value = direction === 'el-to-en' ? candidate.english : candidate.greek;
+      if (value !== correctAnswer && !distractorValues.includes(value)) {
+        distractorValues.push(value);
+      }
+      if (distractorValues.length >= 3) break;
+    }
 
-    const correctAnswer = direction === 'el-to-en' ? item.english : item.greek;
-    const options = deterministicShuffle([correctAnswer, ...distractors], themeSeed + idx * 53 + 11);
+    const options = deterministicShuffle(
+      [correctAnswer, ...distractorValues],
+      safeSeed + idx * 53 + 11,
+    );
 
     return {
       item,
@@ -39,9 +49,14 @@ export function buildVerbDrillQuestions(
   tenseMeta: GcseVerbTenseMeta,
   seed: number,
 ): VerbDrillQuestion[] {
-  const verbs = deterministicShuffle(GCSE_VERBS, seed + 19);
+  if (GCSE_VERBS.length === 0 || GCSE_PRONOUNS.length === 0) return [];
+  const safeSeed = Number.isFinite(seed) ? Math.trunc(seed) : 0;
+  const verbs = deterministicShuffle(GCSE_VERBS, safeSeed + 19);
   return verbs.map((verb, idx) => {
-    const pronoun = GCSE_PRONOUNS[(idx * 5 + seed) % GCSE_PRONOUNS.length];
+    const pronounIdx =
+      (((idx * 5 + safeSeed) % GCSE_PRONOUNS.length) + GCSE_PRONOUNS.length) %
+      GCSE_PRONOUNS.length;
+    const pronoun = GCSE_PRONOUNS[pronounIdx];
     const correctForm = verb.conjugations[tenseMeta.tense][pronoun.key];
 
     const distractorSet = new Set<string>();
@@ -57,11 +72,11 @@ export function buildVerbDrillQuestions(
       }
     }
 
-    const distractors = deterministicShuffle(Array.from(distractorSet), seed + idx * 41).slice(
+    const distractors = deterministicShuffle(Array.from(distractorSet), safeSeed + idx * 41).slice(
       0,
       3,
     );
-    const options = deterministicShuffle([correctForm, ...distractors], seed + idx * 67 + 3);
+    const options = deterministicShuffle([correctForm, ...distractors], safeSeed + idx * 67 + 3);
 
     return { verb, pronoun, correctForm, options };
   });

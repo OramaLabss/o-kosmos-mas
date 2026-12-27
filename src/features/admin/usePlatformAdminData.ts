@@ -62,6 +62,12 @@ export function usePlatformAdminData(isPlatformAdmin: boolean) {
         if (ok && showFeedback) {
           showToast({ message: 'Admin dashboard refreshed', tone: 'olive' });
         }
+      } catch (err) {
+        setError(
+          err instanceof Error && err.message
+            ? err.message
+            : 'Could not load Platform Admin dashboard.',
+        );
       } finally {
         setLoading(false);
       }
@@ -82,6 +88,14 @@ export function usePlatformAdminData(isPlatformAdmin: boolean) {
         ]);
         if (cancelled) return;
         applyFetchedPayload(res, errRes, actRes);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error && err.message
+              ? err.message
+              : 'Could not load Platform Admin dashboard.',
+          );
+        }
       } finally {
         if (!cancelled) {
           setLoading(false);

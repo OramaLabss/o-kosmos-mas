@@ -71,6 +71,15 @@ export function SchoolSyncTab({
           tone: 'danger',
         });
       }
+    } catch (err) {
+      showToast({
+        message: 'Could not match class or invite code',
+        subMessage:
+          err instanceof Error && err.message
+            ? err.message
+            : 'Check your connection and try again.',
+        tone: 'danger',
+      });
     } finally {
       setLinkingChildId(null);
     }

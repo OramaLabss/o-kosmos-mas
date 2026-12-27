@@ -136,6 +136,12 @@ export function ParentHomeScreen() {
     try {
       await signOutAndReset();
       navigate('/welcome', { replace: true });
+    } catch (err) {
+      showToast({
+        message: 'Could not sign out',
+        subMessage: err instanceof Error && err.message ? err.message : 'Please try again.',
+        tone: 'danger',
+      });
     } finally {
       setSigningOut(false);
     }
@@ -194,6 +200,12 @@ export function ParentHomeScreen() {
         });
       }
       setTab('children');
+    } catch (err) {
+      showToast({
+        message: 'Could not add child',
+        subMessage: err instanceof Error && err.message ? err.message : 'Please try again.',
+        tone: 'danger',
+      });
     } finally {
       setAddingChild(false);
     }

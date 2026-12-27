@@ -178,7 +178,7 @@ export function MiddleSchoolOverviewGrid({
                   <button
                     key={lvl.id}
                     type="button"
-                    disabled={isLocked}
+                    aria-disabled={isLocked}
                     onClick={() => {
                       if (isLocked) {
                         playTactileSfx('lock');

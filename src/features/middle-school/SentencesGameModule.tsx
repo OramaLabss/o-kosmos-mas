@@ -5,6 +5,7 @@ import type { MsSentenceItem } from '../../core/middleSchoolCurriculum';
 import { playTactileSfx } from '../../services/mythAudio';
 import {
   buildShuffledSentenceTiles,
+  normalizeGreekText,
   type GameAnswerStatus,
 } from './middleSchoolHelpers';
 
@@ -65,7 +66,9 @@ export function SentencesGameModule({
     const builtTokens = placedTileIds.map((id) => tileMap.get(id) ?? '');
     const isExact =
       builtTokens.length === item.tokensEl.length &&
-      builtTokens.every((tok, idx) => tok === item.tokensEl[idx]);
+      builtTokens.every(
+        (tok, idx) => normalizeGreekText(tok) === normalizeGreekText(item.tokensEl[idx]),
+      );
 
     if (isExact) {
       playTactileSfx('sparkle');

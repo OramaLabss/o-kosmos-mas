@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, CheckCircle2 } from 'lucide-react';
 import { MythBadge, MythButton, MythCard } from '../../components/ui/MythPrimitives';
 import { adminUpdateErrorStatus, type AdminAppErrorLog } from '../../services/platformAdmin';
+import { showToast } from '../../store/useToastStore';
 
 interface ErrorMonitorTabProps {
   appErrors: readonly AdminAppErrorLog[];
@@ -20,6 +21,30 @@ export function ErrorMonitorTab({
   const visibleErrors = appErrors.filter(
     (e) => errorStatusFilter === 'all' || e.status === errorStatusFilter,
   );
+
+  const handleUpdateStatus = async (errorId: string, nextStatus: 'open' | 'resolved') => {
+    setUpdatingErrorId(errorId);
+    try {
+      const res = await adminUpdateErrorStatus(errorId, nextStatus);
+      if (!res.ok) {
+        showToast({
+          message: nextStatus === 'resolved' ? 'Could not resolve error' : 'Could not reopen error',
+          subMessage: res.error,
+          tone: 'danger',
+        });
+        return;
+      }
+      await onRefresh();
+    } catch (err) {
+      showToast({
+        message: nextStatus === 'resolved' ? 'Could not resolve error' : 'Could not reopen error',
+        subMessage: err instanceof Error ? err.message : undefined,
+        tone: 'danger',
+      });
+    } finally {
+      setUpdatingErrorId(null);
+    }
+  };
 
   return (
     <section className="flex flex-col gap-4">
@@ -127,12 +152,7 @@ export function ErrorMonitorTab({
                     size="sm"
                     disabled={updatingErrorId === errItem.id}
                     icon={<Check className="h-3.5 w-3.5" />}
-                    onClick={() => {
-                      setUpdatingErrorId(errItem.id);
-                      void adminUpdateErrorStatus(errItem.id, 'resolved')
-                        .then(() => onRefresh())
-                        .finally(() => setUpdatingErrorId(null));
-                    }}
+                    onClick={() => void handleUpdateStatus(errItem.id, 'resolved')}
                   >
                     Resolve
                   </MythButton>
@@ -141,12 +161,7 @@ export function ErrorMonitorTab({
                     variant="white"
                     size="sm"
                     disabled={updatingErrorId === errItem.id}
-                    onClick={() => {
-                      setUpdatingErrorId(errItem.id);
-                      void adminUpdateErrorStatus(errItem.id, 'open')
-                        .then(() => onRefresh())
-                        .finally(() => setUpdatingErrorId(null));
-                    }}
+                    onClick={() => void handleUpdateStatus(errItem.id, 'open')}
                   >
                     Reopen
                   </MythButton>
