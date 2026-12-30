@@ -27,6 +27,11 @@
       }
     }
   ],
+  // Here, not in the dashboard: a deploy removes plain-text settings that are not in this file.
+  // The address is public. The key is the secret SUPABASE_SECRET_KEY.
+  "vars": {
+    "SUPABASE_URL": "https://fygvirgwprbizozmuvie.supabase.co"
+  },
   "triggers": {
     "crons": ["0 6 * * SAT"]
   },
