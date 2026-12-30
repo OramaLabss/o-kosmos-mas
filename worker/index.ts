@@ -17,6 +17,8 @@ import {
   type RateLimiterBinding,
 } from './security';
 
+export { WallStatus } from './wallStatus';
+
 export interface WorkerEnv extends AlertDispatchEnv {
   ASSETS: {
     fetch(request: Request): Promise<Response>;

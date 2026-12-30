@@ -194,6 +194,13 @@ BEGIN
     RAISE EXCEPTION 'ANON ROLE HAS EXECUTE ON worker_get_weekly_digest';
   END IF;
   RAISE NOTICE 'OK: worker_get_weekly_digest is strictly restricted to service_role.';
+
+  -- The same goes for worker_get_wall_status
+  IF has_function_privilege('authenticated', 'public.worker_get_wall_status()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.worker_get_wall_status()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'A PUBLIC ROLE HAS EXECUTE ON worker_get_wall_status';
+  END IF;
+  RAISE NOTICE 'OK: worker_get_wall_status is strictly restricted to service_role.';
 END $$;
 
 ROLLBACK;
