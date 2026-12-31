@@ -29,11 +29,14 @@ export function LetterSpotAndMatchStep({ letter, onComplete }: LetterSpotAndMatc
     };
   }, []);
 
+  const normalizeForSpot = (ch: string) =>
+    stripGreekAccents(ch).replace(/ς/g, 'σ').toUpperCase();
+
   const handleTapSpotTile = (char: string, tileIndex: number) => {
     if (!currentSpotWord || inLowercaseStep) return;
     if (tappedSpotIndices.includes(tileIndex)) return;
 
-    const normalized = stripGreekAccents(char).toUpperCase();
+    const normalized = normalizeForSpot(char);
     if (normalized === letter.upper) {
       playTactileSfx('sparkle');
       setSpotHint(null);
@@ -43,7 +46,7 @@ export function LetterSpotAndMatchStep({ letter, onComplete }: LetterSpotAndMatc
       // Check if every matching letter in this word has been tapped
       const chars = Array.from(currentSpotWord.wordEl);
       const allMatchingIndices = chars
-        .map((c, i) => (stripGreekAccents(c).toUpperCase() === letter.upper ? i : -1))
+        .map((c, i) => (normalizeForSpot(c) === letter.upper ? i : -1))
         .filter((i) => i >= 0);
 
       const allFound = allMatchingIndices.every((i) => nextTapped.includes(i));
@@ -98,12 +101,14 @@ export function LetterSpotAndMatchStep({ letter, onComplete }: LetterSpotAndMatc
             <h2 className="text-[18px] font-black text-aegean-navy">
               Πάτα όλα τα{' '}
               <span className="inline-block rounded-lg bg-olympus-gold px-2 py-0.5">
-                {letter.upper}
+                {letter.lower}
+                {letter.finalLower ? ` / ${letter.finalLower}` : ''}
               </span>{' '}
               στη λέξη!
             </h2>
             <p className="text-[12.5px] font-bold text-aegean-navy-muted">
-              Tap every {letter.upper} hiding inside this word
+              Tap every {letter.lower}
+              {letter.finalLower ? ` or ${letter.finalLower}` : ''} hiding inside this word
             </p>
           </div>
 

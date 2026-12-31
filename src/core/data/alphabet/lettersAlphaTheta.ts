@@ -37,9 +37,9 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
       { wordEl: 'Σπίτι', wordEn: 'House', emoji: '🏠', audioId: 'word_spiti' },
     ],
     spotInWords: [
-      { wordEl: 'ΓΑΤΑ', wordEn: 'Cat', emoji: '🐱' },
-      { wordEl: 'ΘΑΛΑΣΣΑ', wordEn: 'Sea', emoji: '🌊' },
-      { wordEl: 'ΜΑΜΑ', wordEn: 'Mum', emoji: '👩' },
+      { wordEl: 'γατα', wordEn: 'Cat', emoji: '🐱' },
+      { wordEl: 'θαλασσα', wordEn: 'Sea', emoji: '🌊' },
+      { wordEl: 'μαμα', wordEn: 'Mum', emoji: '👩' },
     ],
   },
 
@@ -80,9 +80,9 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
       { wordEl: 'Ψάρι', wordEn: 'Fish', emoji: '🐟', audioId: 'word_psari' },
     ],
     spotInWords: [
-      { wordEl: 'ΒΙΒΛΙΟ', wordEn: 'Book', emoji: '📖' },
-      { wordEl: 'ΚΑΡΑΒΙ', wordEn: 'Ship', emoji: '⛵' },
-      { wordEl: 'ΚΡΕΒΑΤΙ', wordEn: 'Bed', emoji: '🛏️' },
+      { wordEl: 'βιβλιο', wordEn: 'Book', emoji: '📖' },
+      { wordEl: 'καραβι', wordEn: 'Ship', emoji: '⛵' },
+      { wordEl: 'κρεβατι', wordEn: 'Bed', emoji: '🛏️' },
     ],
   },
 
@@ -117,9 +117,9 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
       { wordEl: 'Τυρί', wordEn: 'Cheese', emoji: '🧀', audioId: 'word_tyri' },
     ],
     spotInWords: [
-      { wordEl: 'ΓΑΤΑ', wordEn: 'Cat', emoji: '🐱' },
-      { wordEl: 'ΑΛΟΓΟ', wordEn: 'Horse', emoji: '🐴' },
-      { wordEl: 'ΛΑΓΟΣ', wordEn: 'Hare', emoji: '🐇' },
+      { wordEl: 'γατα', wordEn: 'Cat', emoji: '🐱' },
+      { wordEl: 'αλογο', wordEn: 'Horse', emoji: '🐴' },
+      { wordEl: 'λαγος', wordEn: 'Hare', emoji: '🐇' },
     ],
   },
 
@@ -158,9 +158,9 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
       { wordEl: 'Καράβι', wordEn: 'Ship', emoji: '⛵', audioId: 'word_karavi' },
     ],
     spotInWords: [
-      { wordEl: 'ΔΕΛΦΙΝΙ', wordEn: 'Dolphin', emoji: '🐬' },
-      { wordEl: 'ΔΕΝΤΡΟ', wordEn: 'Tree', emoji: '🌳' },
-      { wordEl: 'ΛΟΥΛΟΥΔΙ', wordEn: 'Flower', emoji: '🌸' },
+      { wordEl: 'δελφινι', wordEn: 'Dolphin', emoji: '🐬' },
+      { wordEl: 'δεντρο', wordEn: 'Tree', emoji: '🌳' },
+      { wordEl: 'λουλουδι', wordEn: 'Flower', emoji: '🌸' },
     ],
   },
 
@@ -203,9 +203,9 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
       { wordEl: 'Σκύλος', wordEn: 'Dog', emoji: '🐶', audioId: 'word_skilos' },
     ],
     spotInWords: [
-      { wordEl: 'ΕΛΙΑ', wordEn: 'Olive Tree', emoji: '🫒' },
-      { wordEl: 'ΝΕΡΟ', wordEn: 'Water', emoji: '💧' },
-      { wordEl: 'ΜΕΛΙ', wordEn: 'Honey', emoji: '🍯' },
+      { wordEl: 'ελια', wordEn: 'Olive Tree', emoji: '🫒' },
+      { wordEl: 'νερο', wordEn: 'Water', emoji: '💧' },
+      { wordEl: 'μελι', wordEn: 'Honey', emoji: '🍯' },
     ],
   },
 
@@ -238,9 +238,9 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
       { wordEl: 'Χελώνα', wordEn: 'Tortoise', emoji: '🐢', audioId: 'word_chelona' },
     ],
     spotInWords: [
-      { wordEl: 'ΤΡΑΠΕΖΙ', wordEn: 'Table', emoji: '🍽️' },
-      { wordEl: 'ΚΑΡΠΟΥΖΙ', wordEn: 'Watermelon', emoji: '🍉' },
-      { wordEl: 'ΚΟΥΖΙΝΑ', wordEn: 'Kitchen', emoji: '🍳' },
+      { wordEl: 'τραπεζι', wordEn: 'Table', emoji: '🍽️' },
+      { wordEl: 'καρπουζι', wordEn: 'Watermelon', emoji: '🍉' },
+      { wordEl: 'κουζινα', wordEn: 'Kitchen', emoji: '🍳' },
     ],
   },
 
@@ -279,9 +279,9 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
       { wordEl: 'Σύννεφο', wordEn: 'Cloud', emoji: '☁️', audioId: 'word_synnefo' },
     ],
     spotInWords: [
-      { wordEl: 'ΗΛΙΟΣ', wordEn: 'Sun', emoji: '☀️' },
-      { wordEl: 'ΜΗΛΟ', wordEn: 'Apple', emoji: '🍎' },
-      { wordEl: 'ΚΗΠΟΣ', wordEn: 'Garden', emoji: '🌻' },
+      { wordEl: 'ηλιος', wordEn: 'Sun', emoji: '☀️' },
+      { wordEl: 'μηλο', wordEn: 'Apple', emoji: '🍎' },
+      { wordEl: 'κηπος', wordEn: 'Garden', emoji: '🌻' },
     ],
   },
 
@@ -313,9 +313,9 @@ export const LETTERS_ALPHA_THETA: GreekLetterCurriculum[] = [
       { wordEl: 'Κάστρο', wordEn: 'Sandcastle', emoji: '🏰', audioId: 'word_kastro' },
     ],
     spotInWords: [
-      { wordEl: 'ΘΑΛΑΣΣΑ', wordEn: 'Sea', emoji: '🌊' },
-      { wordEl: 'ΠΑΡΑΘΥΡΟ', wordEn: 'Window', emoji: '🪟' },
-      { wordEl: 'ΘΗΣΑΥΡΟΣ', wordEn: 'Treasure', emoji: '💎' },
+      { wordEl: 'θαλασσα', wordEn: 'Sea', emoji: '🌊' },
+      { wordEl: 'παραθυρο', wordEn: 'Window', emoji: '🪟' },
+      { wordEl: 'θησαυρος', wordEn: 'Treasure', emoji: '💎' },
     ],
   },
 ];

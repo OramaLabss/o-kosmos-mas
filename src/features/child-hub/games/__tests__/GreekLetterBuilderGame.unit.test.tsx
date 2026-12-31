@@ -53,6 +53,7 @@ vi.mock('../../../../core/miniGamesEngine', () => ({
     mockBuildRounds(...args),
   calculateMiniGameStars: (...args: [number, number]) => mockCalcStars(...args),
   formatGreekWordWithArticle: (_id: string, wordEl: string) => wordEl,
+  getTonosTargetIndex: (wordEl: string) => (wordEl === 'ένα' ? 0 : null),
   MINI_GAME_LEVEL_META: {
     1: { level: 1, labelEl: 'Εύκολο', labelEn: 'Easy', shortEl: 'Εύκολο', shortEn: 'Easy', memoryPairs: 4 },
     2: { level: 2, labelEl: 'Μέτριο', labelEn: 'Medium', shortEl: 'Μέτριο', shortEn: 'Medium', memoryPairs: 6 },
@@ -98,10 +99,44 @@ vi.mock('../useLetterDragAndDrop', () => ({
 
 vi.mock('../LetterBuilderBoard', () => ({
   getTileVariantClass: () => 'myth-btn-cobalt',
+  LetterBuilderStatusBanner: ({
+    roundSolved,
+    awaitingTonos,
+    roundMismatch,
+    isLastRound,
+    autoAdvanceSeconds,
+    onNextOrFinish,
+  }: {
+    roundSolved: boolean;
+    awaitingTonos: boolean;
+    roundMismatch: boolean;
+    isLastRound: boolean;
+    autoAdvanceSeconds: number | null;
+    onNextOrFinish: () => void;
+  }) => (
+    <div data-testid="status-banner">
+      {roundSolved ? (
+        <button type="button" onClick={onNextOrFinish}>
+          {isLastRound ? 'Δες Αστέρια • Finish' : 'Επόμενη Λέξη • Next Word'}
+          {autoAdvanceSeconds !== null && autoAdvanceSeconds > 0
+            ? ` (${autoAdvanceSeconds}s)`
+            : ''}
+        </button>
+      ) : awaitingTonos ? (
+        <span>Tap the stressed vowel</span>
+      ) : roundMismatch ? (
+        <span>Owl Hint</span>
+      ) : (
+        <span>Drag letters</span>
+      )}
+    </div>
+  ),
   LetterBuilderBoard: ({
     round,
     slots,
     roundMismatch,
+    awaitingTonos,
+    onTonosTap,
     onClear,
     onHint,
     onRegisterSlotBoxRef,
@@ -111,13 +146,15 @@ vi.mock('../LetterBuilderBoard', () => ({
     round: LetterBuilderRound;
     slots: readonly (LetterTile | null)[];
     roundMismatch: boolean;
+    awaitingTonos?: boolean;
+    onTonosTap?: (idx: number) => void;
     onClear: () => void;
     onHint: () => void;
     onRegisterSlotBoxRef: (el: HTMLDivElement | null) => void;
     onRegisterSlotRef: (idx: number, el: HTMLButtonElement | null) => void;
     onRegisterTileRef: (id: string, el: HTMLButtonElement | null) => void;
   }) => (
-    <div ref={onRegisterSlotBoxRef} data-testid="board" data-mismatch={String(roundMismatch)}>
+    <div ref={onRegisterSlotBoxRef} data-testid="board" data-mismatch={String(roundMismatch)} data-tonos={String(Boolean(awaitingTonos))}>
       <div data-testid="slots-view">{slots.map((s) => s?.letter ?? '_').join('')}</div>
       {round.tiles.map((t) => (
         <button
@@ -130,7 +167,7 @@ vi.mock('../LetterBuilderBoard', () => ({
         </button>
       ))}
       {slots.map((_, i) => (
-        <button key={i} ref={(el) => onRegisterSlotRef(i, el)} type="button">
+        <button key={i} ref={(el) => onRegisterSlotRef(i, el)} type="button" onClick={() => onTonosTap?.(i)}>
           slot-{i}
         </button>
       ))}
@@ -366,5 +403,33 @@ describe('GreekLetterBuilderGame', () => {
     mockBuildRounds.mockReturnValue([]);
     fireEvent.click(screen.getByRole('button', { name: 'level-3' }));
     expect(screen.queryByTestId('board')).toBeNull();
+  });
+
+  it('requires tonos placement when requireTonos is enabled for second-band learners', () => {
+    render(
+      <GreekLetterBuilderGame
+        words={[]}
+        requireTonos
+        onComplete={vi.fn<(r: MiniGameResult) => void>()}
+      />,
+    );
+
+    act(() => {
+      lastDragParams?.onDropTileToSlot({ tileId: '0-t0', letter: 'α' }, 0);
+      lastDragParams?.onDropTileToSlot({ tileId: '0-t1', letter: 'β' }, 1);
+    });
+
+    // Enters awaitingTonos instead of solving immediately
+    expect(screen.getByTestId('board').getAttribute('data-tonos')).toBe('true');
+    expect(screen.getByText('Tap the stressed vowel')).toBeTruthy();
+
+    // Wrong vowel tap plays retry audio
+    fireEvent.click(screen.getByRole('button', { name: 'slot-1' }));
+    expect(mockPlayGreekAudio).toHaveBeenCalledWith('ui_prospathise_xana');
+
+    // Correct vowel tap solves the round
+    fireEvent.click(screen.getByRole('button', { name: 'slot-0' }));
+    expect(mockPlayGreekAudio).toHaveBeenCalledWith('ui_bravo');
+    expect(screen.getByRole('button', { name: /Next Word/ })).toBeTruthy();
   });
 });

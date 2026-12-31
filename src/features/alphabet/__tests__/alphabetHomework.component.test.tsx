@@ -251,7 +251,7 @@ describe('Alphabet Homework end-to-end user journey', () => {
     expect(screen.getByLabelText('Stage 5 of 5')).toBeTruthy();
     for (const word of ['Cat', 'Sea', 'Mum']) {
       expect(screen.getByText(word)).toBeTruthy();
-      const targetButtons = screen.getAllByRole('button', { name: 'Α' });
+      const targetButtons = screen.getAllByRole('button', { name: 'α' });
       for (const btn of targetButtons) {
         fireEvent.click(btn);
       }
@@ -278,9 +278,9 @@ describe('Alphabet Homework end-to-end user journey', () => {
       }),
     );
 
-    // Play Next navigates to Β β
-    fireEvent.click(screen.getByRole('button', { name: /Επόμενο: Β β/ }));
+    // Play Next navigates to Π π (next in Greek phonetic teaching order)
+    fireEvent.click(screen.getByRole('button', { name: /Επόμενο: Π π/ }));
     expect(screen.getByLabelText('Stage 1 of 5')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Βήτα/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Πι/ })).toBeTruthy();
   });
 });

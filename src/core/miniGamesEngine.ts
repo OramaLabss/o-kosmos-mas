@@ -1,4 +1,9 @@
 import {
+  applyGreekTonos,
+  getTonosTargetIndex,
+  isGreekVowel,
+} from './greekTonosHelper';
+import {
   formatGreekWordWithArticle,
   getArticleBadgeClasses,
   getGreekWordArticle,
@@ -33,6 +38,7 @@ import type { VocabularyWord } from './types';
  */
 
 export {
+  applyGreekTonos,
   buildAgoraMemoryDeck,
   COLOR_WORD_DIFFICULTY_ORDER,
   DEFAULT_VOCABULARY_WORDS,
@@ -40,8 +46,10 @@ export {
   getArticleBadgeClasses,
   getGreekWordArticle,
   getLetterBuilderDifficultyScore,
+  getTonosTargetIndex,
   getWordDifficultyScore,
   isColorWordId,
+  isGreekVowel,
   isShapeWordId,
   MINI_GAME_LEVEL_META,
   normalizeGreekLetters,

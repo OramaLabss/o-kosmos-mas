@@ -1,8 +1,8 @@
 import { Calendar, Check, Lock, Play, Sparkles } from 'lucide-react';
 import { MythBadge, MythButton } from '../../components/ui/MythPrimitives';
 import {
-  GREEK_ALPHABET_CURRICULUM,
   getGreekLetterById,
+  getOrderedAlphabetCurriculum,
   type GreekLetterCurriculum,
 } from '../../core/greekAlphabetCurriculum';
 import { isReleaseCurrentlyActive, type DueAssignment } from '../../core/levelRelease';
@@ -29,6 +29,7 @@ export function AlphabetOverviewGrid({
   dueMap,
   onSelectLetter,
 }: AlphabetOverviewGridProps) {
+  const orderedLetters = getOrderedAlphabetCurriculum({ isSchoolLinked, releases });
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3.5 pb-6">
       {/* Pinned "Εργασία Εβδομάδας • Due Next" card */}
@@ -154,15 +155,17 @@ export function AlphabetOverviewGrid({
       <section>
         <div className="mb-2 flex items-center justify-between px-0.5">
           <h2 className="text-[14px] font-black text-aegean-navy">
-            Όλα τα 24 Γράμματα • All 24 Letters
+            {isSchoolLinked
+              ? 'Τα Γράμματα της Τάξης • Class Letter Order'
+              : 'Όλα τα 24 Γράμματα • Phonics Teaching Order'}
           </h2>
           <span className="text-[12px] font-extrabold text-aegean-navy-muted">
-            {GREEK_ALPHABET_CURRICULUM.filter((l) => completedLevelIds.has(l.id)).length}/24 ✓
+            {orderedLetters.filter((l) => completedLevelIds.has(l.id)).length}/24 ✓
           </span>
         </div>
 
         <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
-          {GREEK_ALPHABET_CURRICULUM.map((letter, idx) => {
+          {orderedLetters.map((letter, idx) => {
             const isCompleted = completedLevelIds.has(letter.id);
             const release = releases?.[letter.id];
             const dueInfo = dueMap.get(letter.id);
@@ -179,7 +182,7 @@ export function AlphabetOverviewGrid({
               }
             } else {
               const prevDone =
-                idx === 0 || completedLevelIds.has(GREEK_ALPHABET_CURRICULUM[idx - 1].id);
+                idx === 0 || completedLevelIds.has(orderedLetters[idx - 1].id);
               isUnlocked = isCompleted || prevDone;
               isLatestDue = !isCompleted && prevDone;
             }
@@ -225,8 +228,9 @@ export function AlphabetOverviewGrid({
                   </span>
                 ) : null}
 
-                <span className="text-[24px] font-black leading-none tracking-tight">
+                <span className="text-[22px] font-black leading-none tracking-tight sm:text-[24px]">
                   {letter.upper} {letter.lower}
+                  {letter.finalLower ? ` ${letter.finalLower}` : ''}
                 </span>
                 <span className="mt-1 truncate text-[11px] font-extrabold opacity-80">
                   {letter.nameEl}

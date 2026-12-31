@@ -1,9 +1,12 @@
-import { Eraser, Eye, EyeOff, HelpCircle, Volume2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eraser, Eye, EyeOff, HelpCircle, Volume2 } from 'lucide-react';
 import { MythButton } from '../../../components/ui/MythPrimitives';
 import type { VocabThemeKey } from '../../../core/islandQuests';
 import {
+  applyGreekTonos,
+  formatGreekWordWithArticle,
   getArticleBadgeClasses,
   getGreekWordArticle,
+  isGreekVowel,
   type LetterBuilderRound,
   type LetterTile,
 } from '../../../core/miniGamesEngine';
@@ -34,6 +37,8 @@ export interface LetterBuilderBoardProps {
   inFlightSlotIndices: ReadonlySet<number>;
   hasActiveFlights: boolean;
   activeDrag: ActiveLetterDrag | null;
+  awaitingTonos?: boolean;
+  tonosPlacedIdx?: number | null;
   roundSolved: boolean;
   roundMismatch: boolean;
   onTilePointerDown: (
@@ -47,6 +52,7 @@ export interface LetterBuilderBoardProps {
     tile: LetterTile,
     slotIdx: number,
   ) => void;
+  onTonosTap?: (slotIdx: number) => void;
   onClear: () => void;
   onHint: () => void;
   onRegisterSlotBoxRef: (el: HTMLDivElement | null) => void;
@@ -63,10 +69,13 @@ export function LetterBuilderBoard({
   inFlightSlotIndices,
   hasActiveFlights,
   activeDrag,
+  awaitingTonos = false,
+  tonosPlacedIdx = null,
   roundSolved,
   roundMismatch,
   onTilePointerDown,
   onSlotPointerDown,
+  onTonosTap,
   onClear,
   onHint,
   onRegisterSlotBoxRef,
@@ -175,6 +184,9 @@ export function LetterBuilderBoard({
               Boolean(activeDrag?.isDragging) &&
               activeDrag?.source === 'slot' &&
               activeDrag.slotIdx === idx;
+            const isTonosCandidate = awaitingTonos && isFilled && isGreekVowel(placed.letter);
+            const displayLetter =
+              placed && tonosPlacedIdx === idx ? applyGreekTonos(placed.letter) : placed?.letter;
 
             return (
               <button
@@ -183,36 +195,51 @@ export function LetterBuilderBoard({
                   onRegisterSlotRef(idx, el);
                 }}
                 type="button"
-                disabled={!isFilled || roundSolved || isIncoming}
+                disabled={
+                  awaitingTonos
+                    ? !isTonosCandidate
+                    : !isFilled || roundSolved || isIncoming
+                }
+                onClick={() => {
+                  if (isTonosCandidate) {
+                    onTonosTap?.(idx);
+                  }
+                }}
                 onPointerDown={(e) => {
-                  if (placed && !roundSolved && !isIncoming) {
+                  if (!awaitingTonos && placed && !roundSolved && !isIncoming) {
                     onSlotPointerDown(e, placed, idx);
                   }
                 }}
                 aria-label={
-                  isFilled
-                    ? `Slot ${idx + 1}: ${placed.letter}. Tap to hear, drag out to remove`
-                    : `Slot ${idx + 1}: empty`
+                  isTonosCandidate
+                    ? `Place tonos on slot ${idx + 1}: ${placed.letter}`
+                    : isFilled
+                      ? `Slot ${idx + 1}: ${displayLetter}. Tap to hear, drag out to remove`
+                      : `Slot ${idx + 1}: empty`
                 }
                 className={`flex shrink-0 select-none items-center justify-center border-[2.5px] font-black transition-colors ${
-                  isFilled && !roundSolved ? 'touch-none cursor-grab active:cursor-grabbing' : ''
+                  !awaitingTonos && isFilled && !roundSolved
+                    ? 'touch-none cursor-grab active:cursor-grabbing'
+                    : ''
                 } ${slotSizeClasses} ${
                   roundSolved
                     ? 'border-olympus-gold-border bg-olympus-gold text-aegean-navy shadow-none'
-                    : isBeingDragged
-                      ? 'border-dashed border-aegean-cobalt/60 bg-aegean-mist/60 text-aegean-navy-muted opacity-40 shadow-none'
-                      : isFilled
-                        ? roundMismatch
-                          ? 'myth-tactile border-terracotta bg-olympus-cream text-aegean-navy shadow-[0_4px_0_#B45309]'
-                          : 'myth-tactile myth-btn-white'
-                        : isDropTarget
-                          ? 'scale-105 border-aegean-cobalt bg-aegean-sky-soft text-aegean-cobalt ring-2 ring-aegean-cobalt/40 shadow-none'
-                          : isIncoming
-                            ? 'border-dashed border-aegean-cobalt bg-aegean-sky-soft text-aegean-cobalt shadow-none'
-                            : 'border-dashed border-aegean-cobalt/50 bg-aegean-mist text-aegean-navy-muted shadow-none'
+                    : isTonosCandidate
+                      ? 'myth-tactile border-olympus-gold-border bg-olympus-cream text-aegean-navy ring-2 ring-olympus-gold/70 shadow-[0_4px_0_#D97706]'
+                      : isBeingDragged
+                        ? 'border-dashed border-aegean-cobalt/60 bg-aegean-mist/60 text-aegean-navy-muted opacity-40 shadow-none'
+                        : isFilled
+                          ? roundMismatch
+                            ? 'myth-tactile border-terracotta bg-olympus-cream text-aegean-navy shadow-[0_4px_0_#B45309]'
+                            : 'myth-tactile myth-btn-white'
+                          : isDropTarget
+                            ? 'scale-105 border-aegean-cobalt bg-aegean-sky-soft text-aegean-cobalt ring-2 ring-aegean-cobalt/40 shadow-none'
+                            : isIncoming
+                              ? 'border-dashed border-aegean-cobalt bg-aegean-sky-soft text-aegean-cobalt shadow-none'
+                              : 'border-dashed border-aegean-cobalt/50 bg-aegean-mist text-aegean-navy-muted shadow-none'
                 }`}
               >
-                {placed ? placed.letter : '_'}
+                {displayLetter ?? '_'}
               </button>
             );
           })}
@@ -222,7 +249,9 @@ export function LetterBuilderBoard({
           <MythButton
             variant="white"
             size="sm"
-            disabled={roundSolved || (slots.every((s) => s === null) && !hasActiveFlights)}
+            disabled={
+              roundSolved || awaitingTonos || (slots.every((s) => s === null) && !hasActiveFlights)
+            }
             className="min-h-[44px]"
             icon={<Eraser className="h-4 w-4 stroke-[2.5]" />}
             onClick={onClear}
@@ -232,7 +261,7 @@ export function LetterBuilderBoard({
           <MythButton
             variant="gold"
             size="sm"
-            disabled={roundSolved}
+            disabled={roundSolved || awaitingTonos}
             className="min-h-[44px]"
             icon={<HelpCircle className="h-4 w-4 stroke-[2.5]" />}
             onClick={onHint}
@@ -305,6 +334,89 @@ export function LetterBuilderBoard({
           {activeDrag.tile.letter}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+export interface LetterBuilderStatusBannerProps {
+  round: LetterBuilderRound;
+  roundSolved: boolean;
+  awaitingTonos: boolean;
+  roundMismatch: boolean;
+  isLastRound: boolean;
+  autoAdvanceSeconds: number | null;
+  onNextOrFinish: () => void;
+}
+
+export function LetterBuilderStatusBanner({
+  round,
+  roundSolved,
+  awaitingTonos,
+  roundMismatch,
+  isLastRound,
+  autoAdvanceSeconds,
+  onNextOrFinish,
+}: LetterBuilderStatusBannerProps) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`mt-3 flex min-h-[50px] flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-3.5 py-1.5 transition-colors sm:flex-nowrap sm:px-4 [@media(max-height:500px)]:mt-2.5 [@media(max-height:500px)]:min-h-[44px] ${
+        roundSolved
+          ? 'border-olive-green bg-olive-tint'
+          : awaitingTonos || roundMismatch
+            ? 'border-olympus-gold-border bg-olympus-cream'
+            : 'border-aegean-border/70 bg-aegean-mist/70'
+      }`}
+    >
+      {roundSolved ? (
+        <>
+          <div className="flex min-w-0 flex-1 items-center gap-2 text-[13.5px] font-black text-aegean-navy sm:text-[14.5px]">
+            <CheckCircle2
+              className="h-5 w-5 shrink-0 stroke-[2.6] text-olive-green"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              Μπράβο! «{formatGreekWordWithArticle(round.word.id, round.word.wordEl)}» ={' '}
+              {round.word.wordEn}
+            </span>
+          </div>
+          <MythButton
+            variant="olive"
+            size="sm"
+            className="min-h-[44px] shrink-0 tabular-nums"
+            icon={<ArrowRight className="h-4 w-4 stroke-[2.6]" />}
+            onClick={onNextOrFinish}
+          >
+            {isLastRound ? 'Δες Αστέρια • Finish' : 'Επόμενη Λέξη • Next Word'}
+            {autoAdvanceSeconds !== null && autoAdvanceSeconds > 0
+              ? ` (${autoAdvanceSeconds}s)`
+              : ''}
+          </MythButton>
+        </>
+      ) : awaitingTonos ? (
+        <div className="flex min-w-0 items-center gap-2 text-[13.5px] font-black text-aegean-navy sm:text-[14px]">
+          <Volume2 className="h-4 w-4 shrink-0 text-aegean-cobalt" aria-hidden="true" />
+          <span>Βάλε τον τόνο! Πάτα το φωνήεν που τονίζεται • Tap the stressed vowel!</span>
+        </div>
+      ) : roundMismatch ? (
+        <div className="flex min-w-0 items-center gap-2.5 text-[13.5px] font-extrabold text-aegean-navy sm:text-[14px]">
+          <img
+            src="/images/mythiko/owl.png"
+            alt="Athena Owl"
+            className="h-7 w-7 shrink-0 rounded-full border-2 border-olympus-gold-border object-cover"
+            draggable={false}
+          />
+          <span>
+            Αθηνά • Owl Hint: Σχεδόν έτοιμο! Σύρε ένα γράμμα έξω για αλλαγή ή πάτα Καθάρισε.
+          </span>
+        </div>
+      ) : (
+        <div className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-aegean-navy-muted sm:text-[13.5px]">
+          <Volume2 className="h-4 w-4 shrink-0 text-aegean-cobalt" aria-hidden="true" />
+          <span>Σύρε τα γράμματα στις θέσεις τους • Drag letters into the word slots!</span>
+        </div>
+      )}
     </div>
   );
 }

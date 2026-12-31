@@ -80,6 +80,7 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../../../core/greekAlphabetCurriculum', () => ({
   GREEK_ALPHABET_CURRICULUM: mockCurriculum,
   getGreekLetterById: mockGetGreekLetterById,
+  getOrderedAlphabetCurriculum: () => mockCurriculum,
 }));
 
 vi.mock('../../../core/levelRelease', () => ({

@@ -23,9 +23,14 @@ export interface GreekLetterCurriculum {
   index: number;
   upper: string;
   lower: string;
+  /** Final lowercase form where applicable (e.g. 'ς' for Sigma). */
+  finalLower?: string;
   nameEl: string;
   nameEn: string;
   phoneticHint: string;
+  /** Optional pedagogical callout shown on the letter's phonics card (e.g. Sigma's 3 outfits). */
+  teachingNoteEl?: string;
+  teachingNoteEn?: string;
   audioPath: string;
   guideStrokes: StrokePoint[][];
   targetWords: AlphabetWordCard[];

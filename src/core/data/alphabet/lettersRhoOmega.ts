@@ -34,9 +34,9 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
       { wordEl: 'Κύκλος', wordEn: 'Circle', emoji: '⭕', audioId: 'word_kyklos' },
     ],
     spotInWords: [
-      { wordEl: 'ΝΕΡΟ', wordEn: 'Water', emoji: '💧' },
-      { wordEl: 'ΨΑΡΙ', wordEn: 'Fish', emoji: '🐟' },
-      { wordEl: 'ΑΣΤΕΡΙ', wordEn: 'Star', emoji: '⭐' },
+      { wordEl: 'νερο', wordEn: 'Water', emoji: '💧' },
+      { wordEl: 'ψαρι', wordEn: 'Fish', emoji: '🐟' },
+      { wordEl: 'αστερι', wordEn: 'Star', emoji: '⭐' },
     ],
   },
 
@@ -46,9 +46,14 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
     index: 18,
     upper: 'Σ',
     lower: 'σ',
+    finalLower: 'ς',
     nameEl: 'Σίγμα',
     nameEn: 'Sigma',
     phoneticHint: '"s" as in sun',
+    teachingNoteEl:
+      'Το σίγμα με τα τρία ρουχαλάκια: Σ κεφαλαίο, σ στην αρχή ή στη μέση, και τελικό ς πάντα στο τέλος της λέξης!',
+    teachingNoteEn:
+      'Sigma has 3 outfits: capital Σ, medial σ (start/middle), and final ς (always at the end of a word)!',
     audioPath: voiceAudioPath('letter-sounds/alpha-18.mp3'),
     guideStrokes: [
       [
@@ -70,9 +75,9 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
       { wordEl: 'Φεγγάρι', wordEn: 'Moon', emoji: '🌙', audioId: 'word_feggari' },
     ],
     spotInWords: [
-      { wordEl: 'ΣΠΙΤΙ', wordEn: 'House', emoji: '🏠' },
-      { wordEl: 'ΗΛΙΟΣ', wordEn: 'Sun', emoji: '☀️' },
-      { wordEl: 'ΑΣΤΕΡΙ', wordEn: 'Star', emoji: '⭐' },
+      { wordEl: 'σπιτι', wordEn: 'House', emoji: '🏠' },
+      { wordEl: 'ηλιος', wordEn: 'Sun', emoji: '☀️' },
+      { wordEl: 'αστερι', wordEn: 'Star', emoji: '⭐' },
     ],
   },
 
@@ -107,9 +112,9 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
       { wordEl: 'Λουλούδι', wordEn: 'Flower', emoji: '🌸', audioId: 'word_louloudi' },
     ],
     spotInWords: [
-      { wordEl: 'ΤΥΡΙ', wordEn: 'Cheese', emoji: '🧀' },
-      { wordEl: 'ΓΑΤΑ', wordEn: 'Cat', emoji: '🐱' },
-      { wordEl: 'ΠΕΤΡΑ', wordEn: 'Stone', emoji: '🪨' },
+      { wordEl: 'τυρι', wordEn: 'Cheese', emoji: '🧀' },
+      { wordEl: 'γατα', wordEn: 'Cat', emoji: '🐱' },
+      { wordEl: 'πετρα', wordEn: 'Stone', emoji: '🪨' },
     ],
   },
 
@@ -148,9 +153,9 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
       { wordEl: 'Κατσίκα', wordEn: 'Goat', emoji: '🐐', audioId: 'word_katsika' },
     ],
     spotInWords: [
-      { wordEl: 'ΤΥΡΙ', wordEn: 'Cheese', emoji: '🧀' },
-      { wordEl: 'ΣΚΥΛΟΣ', wordEn: 'Dog', emoji: '🐶' },
-      { wordEl: 'ΛΥΚΟΣ', wordEn: 'Wolf', emoji: '🐺' },
+      { wordEl: 'τυρι', wordEn: 'Cheese', emoji: '🧀' },
+      { wordEl: 'σκυλος', wordEn: 'Dog', emoji: '🐶' },
+      { wordEl: 'λυκος', wordEn: 'Wolf', emoji: '🐺' },
     ],
   },
 
@@ -182,9 +187,9 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
       { wordEl: 'Δέντρο', wordEn: 'Tree', emoji: '🌳', audioId: 'word_dentro' },
     ],
     spotInWords: [
-      { wordEl: 'ΦΕΓΓΑΡΙ', wordEn: 'Moon', emoji: '🌙' },
-      { wordEl: 'ΔΕΛΦΙΝΙ', wordEn: 'Dolphin', emoji: '🐬' },
-      { wordEl: 'ΣΥΝΝΕΦΟ', wordEn: 'Cloud', emoji: '☁️' },
+      { wordEl: 'φεγγαρι', wordEn: 'Moon', emoji: '🌙' },
+      { wordEl: 'δελφινι', wordEn: 'Dolphin', emoji: '🐬' },
+      { wordEl: 'συννεφο', wordEn: 'Cloud', emoji: '☁️' },
     ],
   },
 
@@ -219,9 +224,9 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
       { wordEl: 'Αμφορέας', wordEn: 'Amphora', emoji: '🏺', audioId: 'word_amforeas' },
     ],
     spotInWords: [
-      { wordEl: 'ΧΕΛΩΝΑ', wordEn: 'Tortoise', emoji: '🐢' },
-      { wordEl: 'ΧΙΟΝΙ', wordEn: 'Snow', emoji: '❄️' },
-      { wordEl: 'ΒΡΟΧΗ', wordEn: 'Rain', emoji: '🌧️' },
+      { wordEl: 'χελωνα', wordEn: 'Tortoise', emoji: '🐢' },
+      { wordEl: 'χιονι', wordEn: 'Snow', emoji: '❄️' },
+      { wordEl: 'βροχη', wordEn: 'Rain', emoji: '🌧️' },
     ],
   },
 
@@ -257,9 +262,9 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
       { wordEl: 'Μυρμήγκι', wordEn: 'Ant', emoji: '🐜', audioId: 'word_myrmigki' },
     ],
     spotInWords: [
-      { wordEl: 'ΨΑΡΙ', wordEn: 'Fish', emoji: '🐟' },
-      { wordEl: 'ΨΩΜΙ', wordEn: 'Bread', emoji: '🍞' },
-      { wordEl: 'ΨΑΛΙΔΙ', wordEn: 'Scissors', emoji: '✂️' },
+      { wordEl: 'ψαρι', wordEn: 'Fish', emoji: '🐟' },
+      { wordEl: 'ψωμι', wordEn: 'Bread', emoji: '🍞' },
+      { wordEl: 'ψαλιδι', wordEn: 'Scissors', emoji: '✂️' },
     ],
   },
 
@@ -293,9 +298,9 @@ export const LETTERS_RHO_OMEGA: GreekLetterCurriculum[] = [
       { wordEl: 'Καμπάνα', wordEn: 'Bell', emoji: '🔔', audioId: 'word_kambana' },
     ],
     spotInWords: [
-      { wordEl: 'ΧΕΛΩΝΑ', wordEn: 'Tortoise', emoji: '🐢' },
-      { wordEl: 'ΨΩΜΙ', wordEn: 'Bread', emoji: '🍞' },
-      { wordEl: 'ΧΩΡΙΟ', wordEn: 'Village', emoji: '🏘️' },
+      { wordEl: 'χελωνα', wordEn: 'Tortoise', emoji: '🐢' },
+      { wordEl: 'ψωμι', wordEn: 'Bread', emoji: '🍞' },
+      { wordEl: 'χωριο', wordEn: 'Village', emoji: '🏘️' },
     ],
   },
 ];

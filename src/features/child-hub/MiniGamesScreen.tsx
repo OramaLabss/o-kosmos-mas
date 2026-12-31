@@ -8,7 +8,12 @@ import {
   type VocabThemeKey,
 } from '../../core/islandQuests';
 import { DEFAULT_VOCABULARY_WORDS } from '../../core/miniGamesEngine';
-import type { MiniGameResult, MiniGameType, VocabularyWord } from '../../core/types';
+import {
+  resolveChildSchoolTier,
+  type MiniGameResult,
+  type MiniGameType,
+  type VocabularyWord,
+} from '../../core/types';
 import { playGreekAudio, playTactileSfx, stopGreekAudio } from '../../services/mythAudio';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
@@ -37,12 +42,14 @@ export function MiniGamesScreen() {
 
   const children = usePlatformStore((s) => s.children);
   const activeChildId = usePlatformStore((s) => s.activeChildId);
+  const classroom = usePlatformStore((s) => s.classroom);
   const cloudVocabularyWords = usePlatformStore((s) => s.cloudVocabularyWords);
   const recordMiniGameResult = usePlatformStore((s) => s.recordMiniGameResult);
   const soundMuted = usePlatformStore((s) => s.soundMuted);
   const toggleSoundMuted = usePlatformStore((s) => s.toggleSoundMuted);
 
   const activeChild = children.find((c) => c.id === activeChildId) ?? children[0];
+  const requireTonos = resolveChildSchoolTier(activeChild, classroom) !== 'lower_school';
 
   const selectedGame = parseGameParam(searchParams.get('game'));
   const selectedTheme = parseThemeParam(searchParams.get('theme'));
@@ -154,6 +161,7 @@ export function MiniGamesScreen() {
         activeGameDef={activeGameDef}
         activeThemeDef={activeThemeDef}
         themedWords={themedWords}
+        requireTonos={requireTonos}
         levelParam={levelParam}
         starBalance={activeChild?.starBalance}
         sessionEarnedStars={sessionEarnedStars}

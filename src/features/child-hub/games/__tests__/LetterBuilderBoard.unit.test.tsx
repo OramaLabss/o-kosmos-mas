@@ -27,8 +27,11 @@ vi.mock('../../../../components/ui/MythPrimitives', () => ({
 }));
 
 vi.mock('../../../../core/miniGamesEngine', () => ({
+  applyGreekTonos: (l: string) => (l === 'α' ? 'ά' : l),
+  formatGreekWordWithArticle: (_id: string, wordEl: string) => wordEl,
   getGreekWordArticle: (id: string) => (id === 'word_gata' ? 'η' : null),
   getArticleBadgeClasses: () => 'border-terracotta/40 bg-rose-50 text-terracotta',
+  isGreekVowel: (l: string) => 'αεηιουω'.includes(l),
 }));
 
 vi.mock('../../../../store/useLearningPrefsStore', () => ({
@@ -54,6 +57,7 @@ import {
   getSlotSizeClasses,
   getTileVariantClass,
   LetterBuilderBoard,
+  LetterBuilderStatusBanner,
 } from '../LetterBuilderBoard';
 
 const baseTiles: LetterTile[] = [
@@ -342,5 +346,48 @@ describe('LetterBuilderBoard', () => {
     );
 
     expect((screen.getByRole('button', { name: 'Καθάρισε • Clear' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('supports awaitingTonos vowel tapping and renders LetterBuilderStatusBanner states', () => {
+    const onTonosTap = vi.fn<(idx: number) => void>();
+    render(
+      <>
+        <LetterBuilderBoard
+          round={baseRound}
+          levelLabelEn="Easy"
+          slots={[...baseTiles]}
+          usedTileIds={new Set(['t0', 't1', 't2', 't3'])}
+          inFlightSlotIndices={new Set()}
+          hasActiveFlights={false}
+          activeDrag={null}
+          awaitingTonos
+          tonosPlacedIdx={1}
+          roundSolved={false}
+          roundMismatch={false}
+          onTilePointerDown={vi.fn<() => void>()}
+          onSlotPointerDown={vi.fn<() => void>()}
+          onTonosTap={onTonosTap}
+          onClear={vi.fn<() => void>()}
+          onHint={vi.fn<() => void>()}
+          onRegisterSlotBoxRef={vi.fn<() => void>()}
+          onRegisterSlotRef={vi.fn<() => void>()}
+          onRegisterTileRef={vi.fn<() => void>()}
+        />
+        <LetterBuilderStatusBanner
+          round={baseRound}
+          roundSolved={false}
+          awaitingTonos
+          roundMismatch={false}
+          isLastRound={false}
+          autoAdvanceSeconds={null}
+          onNextOrFinish={vi.fn<() => void>()}
+        />
+      </>,
+    );
+
+    expect(screen.getByText(/Tap the stressed vowel/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Place tonos on slot 2: α' }));
+    expect(onTonosTap).toHaveBeenCalledWith(1);
+    expect(screen.getByText('ά')).toBeTruthy();
   });
 });
