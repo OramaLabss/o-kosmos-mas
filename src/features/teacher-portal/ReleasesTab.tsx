@@ -135,6 +135,7 @@ export function ReleasesTab({
     if (!confirmRelockLevelId) return;
     const lvl = ALL_RELEASEABLE_LEVELS.find((l) => l.id === confirmRelockLevelId);
     removeLevelRelease(confirmRelockLevelId);
+    clearDraftForLevel(confirmRelockLevelId);
     setConfirmRelockLevelId(null);
     showToast({
       message: `${lvl?.titleEl ?? 'Level'} locked`,
