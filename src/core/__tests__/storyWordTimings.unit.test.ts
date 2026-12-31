@@ -8,7 +8,7 @@ describe('storyWordTimings', () => {
     expect(entries.length).toBeGreaterThanOrEqual(54);
 
     expect(STORY_WORD_TIMINGS.story_tortoise_intro).toBeDefined();
-    expect(STORY_WORD_TIMINGS.story_tortoise_intro![0]).toEqual([0.1, 0.492, 'Καθώς']);
+    expect(STORY_WORD_TIMINGS.story_tortoise_intro![0]).toEqual([0.08, 0.4, 'Καθώς']);
   });
 
   it('returns undefined for missing, empty, or unknown audio keys', () => {

@@ -47,6 +47,10 @@ vi.mock('../security', () => ({
   verifySupabaseJwt: mocks.verifySupabaseJwt,
 }));
 
+vi.mock('../wallStatus', () => ({
+  WallStatus: class {},
+}));
+
 import worker, { handleReportErrorRequest, type WorkerEnv } from '../index';
 
 function makeEnv(overrides: Partial<WorkerEnv> = {}): WorkerEnv {

@@ -330,12 +330,12 @@ describe('mythAudio', () => {
   describe('playGreekLetterAudio', () => {
     it('normalizes lowercase, accented, and final sigma Greek letters', () => {
       const alpha = playGreekLetterAudio('ά') as unknown as MockAudio;
-      expect(alpha.src).toBe('/audio/el/letters/alpha-01.mp3');
+      expect(alpha.src).toBe('/audio/el/voices/eleni/letter-sounds/alpha-01.mp3');
       expect(getActiveAudioId()).toBeNull();
 
       const sigma = playGreekLetterAudio(' ς ') as unknown as MockAudio;
       expect(alpha.pause).toHaveBeenCalledTimes(1);
-      expect(sigma.src).toBe('/audio/el/letters/alpha-18.mp3');
+      expect(sigma.src).toBe('/audio/el/voices/eleni/letter-sounds/alpha-18.mp3');
 
       // Stale ended event on replaced letter does not throw
       alpha.emit('ended');
@@ -343,7 +343,7 @@ describe('mythAudio', () => {
       expect(getActiveAudioId()).toBeNull();
 
       const omega = playGreekLetterAudio('Ω') as unknown as MockAudio;
-      expect(omega.src).toBe('/audio/el/letters/alpha-24.mp3');
+      expect(omega.src).toBe('/audio/el/voices/eleni/letter-sounds/alpha-24.mp3');
     });
 
     it('returns null for unknown, Latin, or empty inputs', () => {

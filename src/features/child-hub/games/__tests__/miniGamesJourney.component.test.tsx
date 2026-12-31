@@ -322,6 +322,11 @@ describe('Mini-Games full user journeys', () => {
   });
 
   it('completes AgoraMemoryGame across colours (paint splatters), shapes, and mixed modes', () => {
+    // Deterministic seed so card shuffle never accidentally pairs every adjacent card
+    let rngStep = 0;
+    const rngValues = [0.42, 0.57, 0.89];
+    vi.spyOn(Math, 'random').mockImplementation(() => rngValues[rngStep++ % rngValues.length]!);
+
     const colorWords = filterWordsByTheme(DEFAULT_VOCABULARY_WORDS, 'colors');
     const shapeWords = filterWordsByTheme(DEFAULT_VOCABULARY_WORDS, 'shapes');
     const mixedWords = filterWordsByTheme(DEFAULT_VOCABULARY_WORDS, 'colors_shapes');
