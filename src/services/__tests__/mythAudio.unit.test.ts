@@ -55,6 +55,7 @@ import {
   isAudioMuted,
   pauseGreekAudio,
   playGreekAudio,
+  playGreekAudioSequence,
   playGreekLetterAudio,
   playTactileSfx,
   resumeGreekAudio,
@@ -369,6 +370,96 @@ describe('mythAudio', () => {
         throw new Error('Audio unavailable');
       });
       expect(playGreekLetterAudio('Γ')).toBeNull();
+    });
+  });
+
+  describe('playGreekAudioSequence', () => {
+    it('plays valid clips back-to-back with initialDelayMs and gapMs and invokes onComplete', () => {
+      vi.useFakeTimers();
+      try {
+        const onComplete = vi.fn<() => void>();
+        playGreekAudioSequence(
+          ['word_sparkle' as GreekAudioId, 'word_thalassa' as GreekAudioId],
+          { initialDelayMs: 300, gapMs: 100, volume: 0.8, onComplete },
+        );
+
+        expect(createdAudios).toHaveLength(0);
+        vi.advanceTimersByTime(300);
+        expect(createdAudios).toHaveLength(1);
+        expect(createdAudios[0].src).toBe('/audio/el/word_sparkle.mp3');
+        expect(createdAudios[0].volume).toBe(0.8);
+        expect(getActiveAudioId()).toBe('word_sparkle');
+
+        createdAudios[0].emit('ended');
+        expect(createdAudios).toHaveLength(1);
+        vi.advanceTimersByTime(100);
+        expect(createdAudios).toHaveLength(2);
+        expect(createdAudios[1].src).toBe('/audio/el/word_thalassa.mp3');
+        expect(getActiveAudioId()).toBe('word_thalassa');
+
+        createdAudios[1].emit('ended');
+        expect(onComplete).toHaveBeenCalledTimes(1);
+        expect(getActiveAudioId()).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('invokes onComplete immediately when empty, unknown, or muted', () => {
+      const onComplete = vi.fn<() => void>();
+      playGreekAudioSequence([], { onComplete });
+      playGreekAudioSequence(['unknown_id' as GreekAudioId], { onComplete });
+      expect(onComplete).toHaveBeenCalledTimes(2);
+
+      setAudioMuted(true);
+      playGreekAudioSequence(['word_pop' as GreekAudioId], { onComplete });
+      expect(onComplete).toHaveBeenCalledTimes(3);
+      expect(createdAudios).toHaveLength(0);
+    });
+
+    it('cancels cleanly when stopGreekAudio or returned cancel function is called', () => {
+      vi.useFakeTimers();
+      try {
+        const onComplete = vi.fn<() => void>();
+        const cancel = playGreekAudioSequence(
+          ['word_pop' as GreekAudioId, 'word_owl' as GreekAudioId],
+          { gapMs: 0, onComplete },
+        );
+        expect(createdAudios).toHaveLength(1);
+        cancel();
+        expect(createdAudios[0].pause).toHaveBeenCalledTimes(1);
+        createdAudios[0].emit('ended');
+        expect(createdAudios).toHaveLength(1);
+        expect(onComplete).not.toHaveBeenCalled();
+
+        // Also advances immediately when gapMs is 0 and completes on error/rejected play
+        const onComplete2 = vi.fn<() => void>();
+        playGreekAudioSequence(
+          ['word_pop' as GreekAudioId, 'word_owl' as GreekAudioId],
+          { gapMs: 0, withSfx: false, onComplete: onComplete2 },
+        );
+        expect(createdAudios).toHaveLength(2);
+        createdAudios[1].emit('error');
+        expect(createdAudios).toHaveLength(3);
+        createdAudios[2].emit('ended');
+        expect(onComplete2).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('advances sequence cleanly when play() rejects due to autoplay policy', async () => {
+      const rejectedPlay = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('blocked'));
+      vi.stubGlobal(
+        'Audio',
+        class extends MockAudio {
+          override play = rejectedPlay;
+        },
+      );
+      const onComplete = vi.fn<() => void>();
+      playGreekAudioSequence(['word_pop' as GreekAudioId], { gapMs: 0, onComplete });
+      await Promise.resolve();
+      expect(onComplete).toHaveBeenCalledTimes(1);
     });
   });
 });
