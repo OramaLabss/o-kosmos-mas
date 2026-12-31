@@ -40,8 +40,15 @@ export function LetterPhonicsStep({
             tilePulse ? 'scale-105 ring-4 ring-olympus-gold' : ''
           }`}
         >
-          <span className="text-[58px] font-black leading-none tracking-tight text-aegean-navy sm:text-[68px]">
+          <span
+            className={`font-black leading-none tracking-tight text-aegean-navy ${
+              letter.finalLower
+                ? 'text-[44px] sm:text-[52px]'
+                : 'text-[58px] sm:text-[68px]'
+            }`}
+          >
             {letter.upper} {letter.lower}
+            {letter.finalLower ? ` ${letter.finalLower}` : ''}
           </span>
           <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-aegean-cobalt px-2.5 py-0.5 text-[11px] font-extrabold text-white">
             <Volume2 className="h-3.5 w-3.5" />
@@ -56,6 +63,16 @@ export function LetterPhonicsStep({
           <p className="text-[13px] font-bold text-aegean-navy-muted">
             Sound: {letter.phoneticHint}
           </p>
+          {letter.teachingNoteEl ? (
+            <div className="mt-2 rounded-2xl border-2 border-olympus-gold-border bg-olympus-cream px-3 py-2 text-left text-[12px] font-bold text-aegean-navy">
+              <p className="font-extrabold">{letter.teachingNoteEl}</p>
+              {letter.teachingNoteEn ? (
+                <p className="mt-0.5 text-[11.5px] text-aegean-navy-muted">
+                  {letter.teachingNoteEn}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
 

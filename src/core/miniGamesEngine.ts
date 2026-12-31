@@ -1,7 +1,20 @@
 import {
+  applyGreekTonos,
+  getTonosTargetIndex,
+  isGreekVowel,
+} from './greekTonosHelper';
+import {
+  formatGreekWordWithArticle,
+  getArticleBadgeClasses,
+  getGreekWordArticle,
+  WORD_ARTICLE_MAP,
+  type GreekDefiniteArticle,
+} from './greekWordArticles';
+import {
   buildAgoraMemoryDeck,
   COLOR_WORD_DIFFICULTY_ORDER,
   DEFAULT_VOCABULARY_WORDS,
+  getLetterBuilderDifficultyScore,
   getWordDifficultyScore,
   isColorWordId,
   isShapeWordId,
@@ -25,24 +38,33 @@ import type { VocabularyWord } from './types';
  */
 
 export {
+  applyGreekTonos,
   buildAgoraMemoryDeck,
   COLOR_WORD_DIFFICULTY_ORDER,
   DEFAULT_VOCABULARY_WORDS,
+  formatGreekWordWithArticle,
+  getArticleBadgeClasses,
+  getGreekWordArticle,
+  getLetterBuilderDifficultyScore,
+  getTonosTargetIndex,
   getWordDifficultyScore,
   isColorWordId,
+  isGreekVowel,
   isShapeWordId,
   MINI_GAME_LEVEL_META,
   normalizeGreekLetters,
   SHAPE_WORD_DIFFICULTY_ORDER,
+  WORD_ARTICLE_MAP,
   WORD_IMAGE_MAP,
   type AgoraMemoryCard,
+  type GreekDefiniteArticle,
   type MiniGameLevel,
   type MiniGameLevelMeta,
 };
 
-const GREEK_ALPHABET_UPPER = [
-  'Α', 'Β', 'Γ', 'Δ', 'Ε', 'Ζ', 'Η', 'Θ', 'Ι', 'Κ', 'Λ', 'Μ',
-  'Ν', 'Ξ', 'Ο', 'Π', 'Ρ', 'Σ', 'Τ', 'Υ', 'Φ', 'Χ', 'Ψ', 'Ω',
+const GREEK_ALPHABET_LOWER = [
+  'α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η', 'θ', 'ι', 'κ', 'λ', 'μ',
+  'ν', 'ξ', 'ο', 'π', 'ρ', 'σ', 'τ', 'υ', 'φ', 'χ', 'ψ', 'ω',
 ] as const;
 
 export interface ListenMatchRound {
@@ -145,7 +167,7 @@ export function buildLetterBuilderRounds(
   if (level !== undefined) {
     const sortedByDifficulty = [...pool].sort(
       (a, b) =>
-        getWordDifficultyScore(a) - getWordDifficultyScore(b) ||
+        getLetterBuilderDifficultyScore(a) - getLetterBuilderDifficultyScore(b) ||
         normalizeGreekLetters(a.wordEl).length - normalizeGreekLetters(b.wordEl).length,
     );
     selected = selectProgressiveSlice(
@@ -174,7 +196,9 @@ export function buildLetterBuilderRounds(
             : targetLetters.length <= 5
               ? 3
               : 2;
-    const distractorPool = GREEK_ALPHABET_UPPER.filter((l) => !targetLetters.includes(l));
+    const distractorPool = GREEK_ALPHABET_LOWER.filter(
+      (l) => !targetLetters.includes(l) && !(l === 'σ' && targetLetters.includes('ς')),
+    );
     const distractors = seededShuffle(
       distractorPool,
       seed !== undefined ? seed + idx * 41 + 19 : undefined,

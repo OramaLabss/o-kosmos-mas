@@ -12,6 +12,7 @@ export interface MiniGameStageProps {
   activeGameDef: GameTypeDef;
   activeThemeDef: VocabThemeDef;
   themedWords: readonly VocabularyWord[];
+  requireTonos?: boolean;
   levelParam?: string;
   starBalance?: number;
   sessionEarnedStars: number;
@@ -28,6 +29,7 @@ export function MiniGameStage({
   activeGameDef,
   activeThemeDef,
   themedWords,
+  requireTonos,
   levelParam,
   starBalance,
   sessionEarnedStars,
@@ -83,6 +85,7 @@ export function MiniGameStage({
           words={themedWords}
           themeKey={selectedTheme}
           levelId={levelParam}
+          requireTonos={requireTonos}
           onComplete={onComplete}
           onExit={onExit}
           exitLabel={exitLabel}

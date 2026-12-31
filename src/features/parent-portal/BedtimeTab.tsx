@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Clock, KeyRound, Lock, Moon } from 'lucide-react';
+import { BookOpen, Clock, KeyRound, Lock, Moon } from 'lucide-react';
 import { CloudAccountGdprPanel } from '../../components/ui/CloudAccountGdprPanel';
 import { OfflineModeCard } from './OfflineModeCard';
 import {
@@ -9,6 +9,7 @@ import {
   MythToggle,
 } from '../../components/ui/MythPrimitives';
 import type { FamilySettings } from '../../core/types';
+import { useLearningPrefsStore } from '../../store/useLearningPrefsStore';
 import { showToast } from '../../store/useToastStore';
 import {
   BEDTIME_PRESETS,
@@ -36,6 +37,8 @@ export function BedtimeTab({
   const [newPinInput, setNewPinInput] = useState('');
   const [confirmPinInput, setConfirmPinInput] = useState('');
   const [savingPin, setSavingPin] = useState(false);
+  const showPhoneticHints = useLearningPrefsStore((s) => s.showPhoneticHints);
+  const setShowPhoneticHints = useLearningPrefsStore((s) => s.setShowPhoneticHints);
 
   const handleSaveParentPinSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -296,6 +299,24 @@ export function BedtimeTab({
             </MythButton>
           </div>
         </form>
+      </MythCard>
+
+      <MythCard interactive={false} className="lg:col-span-2 flex items-start justify-between gap-4 p-5 sm:p-6">
+        <div>
+          <h2 className="flex items-center gap-2 text-[20px] font-black text-aegean-navy">
+            <BookOpen className="h-5 w-5 text-aegean-cobalt" />
+            Parent Phonetic Hints (English Transliteration)
+          </h2>
+          <p className="mt-1 text-sm font-bold text-aegean-navy-muted">
+            Show English pronunciation guides (e.g. <em>GAH-ta</em>) in mini-games when helping
+            your child at home. Off by default so children read the Greek letters directly.
+          </p>
+        </div>
+        <MythToggle
+          checked={showPhoneticHints}
+          onChange={setShowPhoneticHints}
+          label="Show Parent Phonetic Hints"
+        />
       </MythCard>
 
       <div className="lg:col-span-2">

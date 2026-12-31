@@ -51,6 +51,7 @@ vi.mock('../../../../core/miniGamesEngine', () => ({
   buildAgoraMemoryDeck: (...args: [readonly VocabularyWord[], number, number, MiniGameLevel]) =>
     mockBuildDeck(...args),
   calculateMiniGameStars: (...args: [number, number]) => mockCalcStars(...args),
+  formatGreekWordWithArticle: (_id: string, wordEl: string) => wordEl,
   MINI_GAME_LEVEL_META: {
     1: { level: 1, labelEl: 'Εύκολο', labelEn: 'Easy', shortEl: 'Εύκολο', shortEn: 'Easy', memoryPairs: 4 },
     2: { level: 2, labelEl: 'Μέτριο', labelEn: 'Medium', shortEl: 'Μέτριο', shortEn: 'Medium', memoryPairs: 6 },

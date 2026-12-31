@@ -1,14 +1,16 @@
+import { useState } from 'react';
 import { Calendar, Check, Lock, Play, Sparkles } from 'lucide-react';
 import { MythBadge, MythButton } from '../../components/ui/MythPrimitives';
 import {
-  GREEK_ALPHABET_CURRICULUM,
   getGreekLetterById,
+  getOrderedAlphabetCurriculum,
   type GreekLetterCurriculum,
 } from '../../core/greekAlphabetCurriculum';
 import { isReleaseCurrentlyActive, type DueAssignment } from '../../core/levelRelease';
 import { playTactileSfx } from '../../services/mythAudio';
 import type { ClassLevelRelease } from '../../core/types';
 import { formatShortDateEl, formatShortDateEn } from '../../utils/dateFormatting';
+import { DigraphsExplorerPanel } from './DigraphsExplorerPanel';
 
 interface AlphabetOverviewGridProps {
   isSchoolLinked: boolean;
@@ -29,6 +31,8 @@ export function AlphabetOverviewGrid({
   dueMap,
   onSelectLetter,
 }: AlphabetOverviewGridProps) {
+  const [activeTab, setActiveTab] = useState<'letters' | 'digraphs'>('letters');
+  const orderedLetters = getOrderedAlphabetCurriculum({ isSchoolLinked, releases });
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3.5 pb-6">
       {/* Pinned "Εργασία Εβδομάδας • Due Next" card */}
@@ -150,19 +154,60 @@ export function AlphabetOverviewGrid({
         </section>
       )}
 
-      {/* 24 Greek Letters Responsive Grid */}
+      {/* Section switcher: 24 Letters vs Δίψηφα (Letter Teams) */}
+      <div className="flex items-center gap-2" role="tablist" aria-label="Alphabet sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'letters'}
+          onClick={() => {
+            playTactileSfx('pop');
+            setActiveTab('letters');
+          }}
+          className={`myth-tactile flex-1 rounded-2xl border-2 px-3 py-2 text-[13px] font-black transition-colors sm:text-[14px] ${
+            activeTab === 'letters'
+              ? 'border-aegean-cobalt bg-aegean-cobalt text-white shadow-[0_3px_0_#1E40AF]'
+              : 'border-aegean-border bg-cycladic-white text-aegean-navy shadow-[0_3px_0_#9BC1EE]'
+          }`}
+        >
+          Αλφάβητο • 24 Letters
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'digraphs'}
+          onClick={() => {
+            playTactileSfx('pop');
+            setActiveTab('digraphs');
+          }}
+          className={`myth-tactile flex-1 rounded-2xl border-2 px-3 py-2 text-[13px] font-black transition-colors sm:text-[14px] ${
+            activeTab === 'digraphs'
+              ? 'border-olympus-gold-border bg-olympus-gold text-aegean-navy shadow-[0_3px_0_#B45309]'
+              : 'border-aegean-border bg-cycladic-white text-aegean-navy shadow-[0_3px_0_#9BC1EE]'
+          }`}
+        >
+          Δίψηφα • Letter Teams
+        </button>
+      </div>
+
+      {activeTab === 'digraphs' ? (
+        <DigraphsExplorerPanel />
+      ) : (
+      /* 24 Greek Letters Responsive Grid */
       <section>
         <div className="mb-2 flex items-center justify-between px-0.5">
           <h2 className="text-[14px] font-black text-aegean-navy">
-            Όλα τα 24 Γράμματα • All 24 Letters
+            {isSchoolLinked
+              ? 'Τα Γράμματα της Τάξης • Class Letter Order'
+              : 'Όλα τα 24 Γράμματα • Phonics Teaching Order'}
           </h2>
           <span className="text-[12px] font-extrabold text-aegean-navy-muted">
-            {GREEK_ALPHABET_CURRICULUM.filter((l) => completedLevelIds.has(l.id)).length}/24 ✓
+            {orderedLetters.filter((l) => completedLevelIds.has(l.id)).length}/24 ✓
           </span>
         </div>
 
         <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
-          {GREEK_ALPHABET_CURRICULUM.map((letter, idx) => {
+          {orderedLetters.map((letter, idx) => {
             const isCompleted = completedLevelIds.has(letter.id);
             const release = releases?.[letter.id];
             const dueInfo = dueMap.get(letter.id);
@@ -179,7 +224,7 @@ export function AlphabetOverviewGrid({
               }
             } else {
               const prevDone =
-                idx === 0 || completedLevelIds.has(GREEK_ALPHABET_CURRICULUM[idx - 1].id);
+                idx === 0 || completedLevelIds.has(orderedLetters[idx - 1].id);
               isUnlocked = isCompleted || prevDone;
               isLatestDue = !isCompleted && prevDone;
             }
@@ -225,8 +270,9 @@ export function AlphabetOverviewGrid({
                   </span>
                 ) : null}
 
-                <span className="text-[24px] font-black leading-none tracking-tight">
+                <span className="text-[22px] font-black leading-none tracking-tight sm:text-[24px]">
                   {letter.upper} {letter.lower}
+                  {letter.finalLower ? ` ${letter.finalLower}` : ''}
                 </span>
                 <span className="mt-1 truncate text-[11px] font-extrabold opacity-80">
                   {letter.nameEl}
@@ -242,6 +288,7 @@ export function AlphabetOverviewGrid({
           })}
         </div>
       </section>
+      )}
     </div>
   );
 }

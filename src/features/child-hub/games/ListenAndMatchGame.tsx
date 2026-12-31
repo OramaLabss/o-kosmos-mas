@@ -2,9 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Flame, HelpCircle, Sparkles, Volume2 } from 'lucide-react';
 import { MythBadge, MythButton, MythCard } from '../../../components/ui/MythPrimitives';
 import { WORD_EMOJI_MAP } from '../../../core/islandQuests';
-import { buildListenMatchRounds, calculateMiniGameStars } from '../../../core/miniGamesEngine';
+import {
+  buildListenMatchRounds,
+  calculateMiniGameStars,
+  formatGreekWordWithArticle,
+} from '../../../core/miniGamesEngine';
 import type { MiniGameResult, VocabularyWord } from '../../../core/types';
 import { playGreekAudio } from '../../../services/mythAudio';
+import { useLearningPrefsStore } from '../../../store/useLearningPrefsStore';
 import { showToast } from '../../../store/useToastStore';
 import { AudioPlayCircleButton } from './AudioPlayCircleButton';
 import { MiniGameCompleteCard } from './MiniGameCompleteCard';
@@ -25,6 +30,7 @@ export function ListenAndMatchGame({
   onExit,
   exitLabel,
 }: ListenAndMatchGameProps) {
+  const showPhoneticHints = useLearningPrefsStore((s) => s.showPhoneticHints);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000) + 1);
   const rounds = useMemo(() => buildListenMatchRounds(words, 5, seed), [words, seed]);
 
@@ -89,10 +95,11 @@ export function ListenAndMatchGame({
         setFirstTryCorrect((prev) => prev + 1);
         setStreak((prev) => prev + 1);
       }
+      const displayGreek = formatGreekWordWithArticle(round.target.id, round.target.wordEl);
       showToast({
         message: 'Μπράβο! +1 ★',
-        subMessage: `«${round.target.wordEl}» (${round.target.wordEn}${
-          round.target.phonetic ? ` • ${round.target.phonetic}` : ''
+        subMessage: `«${displayGreek}» (${round.target.wordEn}${
+          showPhoneticHints && round.target.phonetic ? ` • ${round.target.phonetic}` : ''
         })`,
         tone: 'olive',
       });
@@ -281,11 +288,13 @@ export function ListenAndMatchGame({
                   {roundSolved ? (
                     <>
                       <span className="w-full truncate text-[16px] font-black leading-tight text-aegean-navy sm:text-[17px]">
-                        {choice.wordEl}
+                        {formatGreekWordWithArticle(choice.id, choice.wordEl)}
                       </span>
                       <span className="line-clamp-2 w-full text-[12px] font-extrabold leading-tight text-aegean-navy-muted sm:text-[12.5px]">
                         {choice.wordEn}
-                        {isTarget && choice.phonetic ? ` • ${choice.phonetic}` : ''}
+                        {showPhoneticHints && isTarget && choice.phonetic
+                          ? ` • ${choice.phonetic}`
+                          : ''}
                       </span>
                     </>
                   ) : isTriedWrong ? (

@@ -74,12 +74,32 @@ function solveCurrentBuilderRound(words: readonly VocabularyWord[]): void {
   expect(matchedWord).toBeDefined();
   const letters = [...normalizeGreekLetters(matchedWord!.wordEl)];
 
+  // Give the generous drop zone measurable geometry in jsdom so pointer drag lands in order
+  const dropZone = screen.getByTestId('letter-builder-drop-zone');
+  dropZone.getBoundingClientRect = () => ({
+    left: 100,
+    top: 100,
+    width: 300,
+    height: 100,
+    right: 400,
+    bottom: 200,
+    x: 100,
+    y: 100,
+    toJSON: () => ({}),
+  });
+
+  let pointerId = 1;
   for (const letter of letters) {
     const enabledTile = screen
       .getAllByRole('button', { name: `Letter ${letter}` })
       .find((btn) => !(btn as HTMLButtonElement).disabled);
     expect(enabledTile).toBeDefined();
-    fireEvent.click(enabledTile!);
+    fireEvent.pointerDown(enabledTile!, { pointerId, clientX: 150, clientY: 320, button: 0 });
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId, clientX: 160, clientY: 140 }));
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId, clientX: 160, clientY: 140 }));
+    });
+    pointerId += 1;
   }
 }
 
@@ -282,7 +302,7 @@ describe('Mini-Games full user journeys', () => {
     expect(screen.getByText(/4\/5 First Try/)).toBeTruthy();
   });
 
-  it('completes GreekLetterBuilderGame with letter phonics, 1s flying letter animation, 5s countdown, and level progression', () => {
+  it('completes GreekLetterBuilderGame with tap-to-hear, drag-to-slot placement, 5s countdown, and level progression', () => {
     const onComplete = vi.fn<(result: MiniGameResult) => void>();
     render(<GreekLetterBuilderGame words={SHORT_BUILDER_WORDS} levelId="journey-lb" onComplete={onComplete} />);
 
@@ -290,20 +310,8 @@ describe('Mini-Games full user journeys', () => {
       mockPlayGreekLetterAudio.mockClear();
       solveCurrentBuilderRound(SHORT_BUILDER_WORDS);
 
-      // Every tapped letter played its phonics sound and launched a flying tile
+      // Every dragged letter played its phonics sound and immediately solved the word
       expect(mockPlayGreekLetterAudio).toHaveBeenCalled();
-      expect(screen.getAllByTestId('flying-letter-tile').length).toBeGreaterThan(0);
-
-      // Still mid-flight before 1000ms elapses
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-      expect(screen.queryByRole('button', { name: /\(5s\)/ })).toBeNull();
-
-      // Completing the 1s flight lands the letters and solves the word
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
       expect(screen.getByRole('button', { name: /\(5s\)/ })).toBeTruthy();
 
       // Auto-advance after 5s countdown

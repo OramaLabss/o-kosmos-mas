@@ -20,7 +20,7 @@ describe('contentAuditCatalog', () => {
     expect(chelona).toBeDefined();
     expect(chelona?.sharedImageWithIds).toContain('word_lagos');
     expect(chelona?.flags.some((f) => f.code === 'shared_image')).toBe(true);
-    expect(chelona?.normalizedTiles).toEqual(['Χ', 'Ε', 'Λ', 'Ω', 'Ν', 'Α']);
+    expect(chelona?.normalizedTiles).toEqual(['χ', 'ε', 'λ', 'ω', 'ν', 'α']);
   });
 
   it('flags DB vs code drift when cloud vocabulary overrides differ from fallback', () => {

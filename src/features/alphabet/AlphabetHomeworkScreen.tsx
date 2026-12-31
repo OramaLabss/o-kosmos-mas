@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  GREEK_ALPHABET_CURRICULUM,
   getGreekLetterById,
+  getOrderedAlphabetCurriculum,
   type GreekLetterCurriculum,
 } from '../../core/greekAlphabetCurriculum';
 import { getDueNextAssignments, type DueAssignment } from '../../core/levelRelease';
@@ -36,6 +36,15 @@ export function AlphabetHomeworkScreen() {
   );
 
   const isSchoolLinked = Boolean(activeChild?.classroomId && classroom);
+
+  const orderedCurriculum = useMemo(
+    () =>
+      getOrderedAlphabetCurriculum({
+        isSchoolLinked,
+        releases: classroom?.releases,
+      }),
+    [isSchoolLinked, classroom?.releases],
+  );
 
   const dueAssignments = useMemo<DueAssignment[]>(() => {
     if (!isSchoolLinked || !classroom) return [];
@@ -71,9 +80,9 @@ export function AlphabetHomeworkScreen() {
   }, [isSchoolLinked, dueAssignments]);
 
   const nextFamilyLetter = useMemo(() => {
-    const firstUncompleted = GREEK_ALPHABET_CURRICULUM.find((l) => !completedLevelIds.has(l.id));
-    return firstUncompleted ?? GREEK_ALPHABET_CURRICULUM[0];
-  }, [completedLevelIds]);
+    const firstUncompleted = orderedCurriculum.find((l) => !completedLevelIds.has(l.id));
+    return firstUncompleted ?? orderedCurriculum[0];
+  }, [orderedCurriculum, completedLevelIds]);
 
   const nextDueLetterAfterCurrent = useMemo<GreekLetterCurriculum | null>(() => {
     if (!activeLetter) return null;
@@ -83,11 +92,12 @@ export function AlphabetHomeworkScreen() {
       );
       return nextDue ? getGreekLetterById(nextDue.level.id) ?? null : null;
     }
-    const nextSeq = GREEK_ALPHABET_CURRICULUM.find(
-      (l) => l.index > activeLetter.index && !completedLevelIds.has(l.id),
+    const currentIdx = orderedCurriculum.findIndex((l) => l.id === activeLetter.id);
+    const nextSeq = orderedCurriculum.find(
+      (l, idx) => idx > currentIdx && !completedLevelIds.has(l.id),
     );
     return nextSeq ?? null;
-  }, [activeLetter, isSchoolLinked, dueAssignments, completedLevelIds]);
+  }, [activeLetter, isSchoolLinked, dueAssignments, orderedCurriculum, completedLevelIds]);
 
   const handleToggleSound = () => {
     toggleSoundMuted();

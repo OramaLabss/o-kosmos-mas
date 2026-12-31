@@ -35,6 +35,15 @@ vi.mock('../../../components/ui/MythPrimitives', () => ({
   ),
 }));
 
+vi.mock('../../../core/greekAlphabetCurriculum', () => ({
+  getTracingSpecForRep: (letter: GreekLetterCurriculum, repIndex: number) => ({
+    glyph: repIndex === 0 ? letter.upper : letter.lower,
+    labelEl: repIndex === 0 ? `Κεφαλαίο ${letter.upper}` : `Μικρό ${letter.lower}`,
+    labelEn: repIndex === 0 ? `Capital ${letter.upper}` : `Lowercase ${letter.lower}`,
+    strokes: letter.guideStrokes,
+  }),
+}));
+
 vi.mock('../../../core/letterStrokeAnalyzer', () => ({
   evaluateGuidedTrace: mockEvaluateGuidedTrace,
   evaluateFreehandLetter: mockEvaluateFreehandLetter,
@@ -289,7 +298,7 @@ describe('LetterDrawingCanvas', () => {
       />,
     );
 
-    const canvas = screen.getByLabelText('Draw Greek letter Α (guided)');
+    const canvas = screen.getByLabelText('Draw Greek letter α (guided)');
     act(() => {
       sendPointer(canvas, 'pointerdown', { clientX: 100, clientY: 32, pointerId: 1 });
       sendPointer(canvas, 'pointermove', { clientX: 40, clientY: 168, pointerId: 1 });
@@ -362,7 +371,7 @@ describe('LetterDrawingCanvas', () => {
     expect(screen.queryByRole('button', { name: /Clear/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Check/ })).toBeNull();
 
-    const canvas = screen.getByLabelText('Draw Greek letter Α (freehand)');
+    const canvas = screen.getByLabelText('Draw Greek letter α (freehand)');
     fakeCtx.arc.mockClear();
     act(() => {
       sendPointer(canvas, 'pointerdown', { clientX: 50, clientY: 50, pointerId: 1 });

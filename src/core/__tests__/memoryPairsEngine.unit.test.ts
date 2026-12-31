@@ -76,6 +76,7 @@ import {
   MINI_GAME_LEVEL_META,
   SHAPE_WORD_DIFFICULTY_ORDER,
   buildAgoraMemoryDeck,
+  getLetterBuilderDifficultyScore,
   getWordDifficultyScore,
   isColorWordId,
   isShapeWordId,
@@ -101,10 +102,13 @@ describe('memoryPairsEngine', () => {
     expect(MINI_GAME_LEVEL_META[3].memoryPairs).toBe(8);
   });
 
-  it('normalizes Greek accents, dialytika, final sigma, and strips non-Greek chars', () => {
-    expect(normalizeGreekLetters('Δελφίνι')).toBe('ΔΕΛΦΙΝΙ');
-    expect(normalizeGreekLetters('Λαγός')).toBe('ΛΑΓΟΣ');
-    expect(normalizeGreekLetters('Μαΐου!')).toBe('ΜΑΙΟΥ');
+  it('normalizes Greek accents, dialytika, lowercase, final sigma, and strips non-Greek chars', () => {
+    expect(normalizeGreekLetters('Δελφίνι')).toBe('δελφινι');
+    expect(normalizeGreekLetters('Λαγός')).toBe('λαγος');
+    expect(normalizeGreekLetters('ΗΛΙΟΣ')).toBe('ηλιος');
+    expect(normalizeGreekLetters('Σκύλος')).toBe('σκυλος');
+    expect(normalizeGreekLetters('Σ')).toBe('σ');
+    expect(normalizeGreekLetters('Μαΐου!')).toBe('μαιου');
     expect(normalizeGreekLetters('  123 abc ')).toBe('');
   });
 
@@ -144,6 +148,14 @@ describe('memoryPairsEngine', () => {
       imageUrl: null,
     };
     expect(getWordDifficultyScore(custom)).toBe(7);
+
+    // Letter Builder difficulty: transparent < η/υ/ω homophone < digraph
+    const transparent: VocabularyWord = { ...custom, wordEl: 'Γάτα' };
+    const homophone: VocabularyWord = { ...custom, wordEl: 'Ήλιος' };
+    const digraph: VocabularyWord = { ...custom, wordEl: 'Μπλε' };
+    expect(getLetterBuilderDifficultyScore(transparent)).toBe(4);
+    expect(getLetterBuilderDifficultyScore(homophone)).toBe(105);
+    expect(getLetterBuilderDifficultyScore(digraph)).toBe(204);
   });
 
   it('selectProgressiveSlice covers total <= count, levels 1..3, and fallback pool filling', () => {

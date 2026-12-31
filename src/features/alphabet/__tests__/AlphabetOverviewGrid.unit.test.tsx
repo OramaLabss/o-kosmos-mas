@@ -80,6 +80,7 @@ vi.mock('../../../components/ui/MythPrimitives', () => ({
 vi.mock('../../../core/greekAlphabetCurriculum', () => ({
   GREEK_ALPHABET_CURRICULUM: mockCurriculum,
   getGreekLetterById: mockGetGreekLetterById,
+  getOrderedAlphabetCurriculum: () => mockCurriculum,
 }));
 
 vi.mock('../../../core/levelRelease', () => ({
@@ -93,6 +94,10 @@ vi.mock('../../../services/mythAudio', () => ({
 vi.mock('../../../utils/dateFormatting', () => ({
   formatShortDateEl: mockFormatShortDateEl,
   formatShortDateEn: mockFormatShortDateEn,
+}));
+
+vi.mock('../DigraphsExplorerPanel', () => ({
+  DigraphsExplorerPanel: () => <div data-testid="digraphs-explorer" />,
 }));
 
 import { AlphabetOverviewGrid } from '../AlphabetOverviewGrid';

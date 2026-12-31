@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CheckCircle2, Flame, Volume2 } from 'lucide-react';
-import { MythBadge, MythButton, MythCard } from '../../../components/ui/MythPrimitives';
+import { Flame } from 'lucide-react';
+import { MythBadge, MythCard } from '../../../components/ui/MythPrimitives';
 import type { VocabThemeKey } from '../../../core/islandQuests';
 import {
   buildLetterBuilderRounds,
   calculateMiniGameStars,
+  formatGreekWordWithArticle,
+  getTonosTargetIndex,
   MINI_GAME_LEVEL_META,
   type LetterTile,
   type MiniGameLevel,
@@ -17,15 +19,21 @@ import {
 } from '../../../services/mythAudio';
 import { showToast } from '../../../store/useToastStore';
 import { FlyingLetterOverlay, useFlyingLetters } from './FlyingLetterOverlay';
-import { getTileVariantClass, LetterBuilderBoard } from './LetterBuilderBoard';
+import {
+  getTileVariantClass,
+  LetterBuilderBoard,
+  LetterBuilderStatusBanner,
+} from './LetterBuilderBoard';
 import { MiniGameCompleteCard } from './MiniGameCompleteCard';
 import { MiniGameLevelSelector } from './MiniGameLevelSelector';
 import { useAutoAdvanceCountdown } from './useAutoAdvanceCountdown';
+import { useLetterDragAndDrop } from './useLetterDragAndDrop';
 
 interface GreekLetterBuilderGameProps {
   words: readonly VocabularyWord[];
   themeKey?: VocabThemeKey;
   levelId?: string;
+  requireTonos?: boolean;
   onComplete: (result: MiniGameResult) => void;
   onExit?: () => void;
   exitLabel?: string;
@@ -35,6 +43,7 @@ export function GreekLetterBuilderGame({
   words,
   themeKey,
   levelId,
+  requireTonos = false,
   onComplete,
   onExit,
   exitLabel,
@@ -51,6 +60,8 @@ export function GreekLetterBuilderGame({
     rounds[0] ? Array(rounds[0].targetLetters.length).fill(null) : [],
   );
   const [roundSolved, setRoundSolved] = useState(false);
+  const [awaitingTonos, setAwaitingTonos] = useState(false);
+  const [tonosPlacedIdx, setTonosPlacedIdx] = useState<number | null>(null);
   const [roundMismatch, setRoundMismatch] = useState(false);
   const [roundHadMistake, setRoundHadMistake] = useState(false);
   const [attempts, setAttempts] = useState(0);
@@ -63,6 +74,7 @@ export function GreekLetterBuilderGame({
   const slotsRef = useRef<(LetterTile | null)[]>(slots);
   const tileRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
   const slotRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const slotBoxRef = useRef<HTMLDivElement | null>(null);
 
   const {
     flyingLetters,
@@ -92,6 +104,24 @@ export function GreekLetterBuilderGame({
     return ids;
   }, [slots, inFlightTileIds]);
 
+  const markRoundSolved = () => {
+    if (!round) return;
+    playGreekAudio('ui_bravo');
+    setAwaitingTonos(false);
+    setRoundSolved(true);
+    setRoundMismatch(false);
+    if (!roundHadMistake) {
+      setFirstTryCorrect((prev) => prev + 1);
+      setStreak((prev) => prev + 1);
+    }
+    const displayGreek = formatGreekWordWithArticle(round.word.id, round.word.wordEl);
+    showToast({
+      message: 'Μπράβο! +1 ★',
+      subMessage: `«${displayGreek}» (${round.word.wordEn})`,
+      tone: 'olive',
+    });
+  };
+
   const evaluateCompletedSlots = (nextSlots: (LetterTile | null)[]) => {
     if (!round || nextSlots.some((s) => s === null)) return;
     setAttempts((prev) => prev + 1);
@@ -99,23 +129,34 @@ export function GreekLetterBuilderGame({
     const target = round.targetLetters.join('');
 
     if (built === target) {
-      playGreekAudio('ui_bravo');
-      setRoundSolved(true);
-      setRoundMismatch(false);
-      if (!roundHadMistake) {
-        setFirstTryCorrect((prev) => prev + 1);
-        setStreak((prev) => prev + 1);
+      const tonosIdx = requireTonos ? getTonosTargetIndex(round.word.wordEl) : null;
+      if (tonosIdx !== null) {
+        setAwaitingTonos(true);
+        setRoundMismatch(false);
+        playTactileSfx('sparkle');
+        playGreekAudio(round.word.id);
+      } else {
+        markRoundSolved();
       }
-      showToast({
-        message: 'Μπράβο! +1 ★',
-        subMessage: `«${round.word.wordEl}» (${round.word.wordEn})`,
-        tone: 'olive',
-      });
     } else {
       playGreekAudio('ui_prospathise_xana');
       setRoundMismatch(true);
       setRoundHadMistake(true);
       setStreak(0);
+    }
+  };
+
+  const handleTonosTap = (slotIdx: number) => {
+    if (!round || !awaitingTonos) return;
+    const tonosIdx = getTonosTargetIndex(round.word.wordEl);
+    if (slotIdx === tonosIdx) {
+      setTonosPlacedIdx(slotIdx);
+      markRoundSolved();
+    } else {
+      setAttempts((prev) => prev + 1);
+      setRoundHadMistake(true);
+      setStreak(0);
+      playGreekAudio('ui_prospathise_xana');
     }
   };
 
@@ -152,25 +193,65 @@ export function GreekLetterBuilderGame({
     });
   };
 
-  const handleTileTap = (tile: LetterTile, tileIdx: number) => {
+  const handleDropTileToSlot = (tile: LetterTile, targetSlotIdx: number) => {
     if (!round || roundSolved || usedTileIds.has(tile.tileId)) return;
-    const emptyIdx = slots.findIndex((s, idx) => s === null && !inFlightSlotIndices.has(idx));
-    if (emptyIdx === -1) return;
-    launchLetterToSlot(tile, emptyIdx, getTileVariantClass(tileIdx), false);
+    if (slotsRef.current[targetSlotIdx] !== null || inFlightSlotIndices.has(targetSlotIdx)) return;
+
+    playGreekLetterAudio(tile.letter);
+    playTactileSfx('pop');
+    const nextSlots = [...slotsRef.current];
+    nextSlots[targetSlotIdx] = tile;
+    slotsRef.current = nextSlots;
+    setSlots(nextSlots);
+    setRoundMismatch(false);
+    evaluateCompletedSlots(nextSlots);
   };
 
-  const handleSlotTap = (slotIdx: number) => {
-    if (roundSolved || !slots[slotIdx] || inFlightSlotIndices.has(slotIdx)) return;
+  const handleMoveSlotToSlot = (fromSlotIdx: number, toSlotIdx: number) => {
+    if (!round || roundSolved) return;
+    const movingTile = slotsRef.current[fromSlotIdx];
+    if (!movingTile || slotsRef.current[toSlotIdx] !== null || inFlightSlotIndices.has(toSlotIdx)) {
+      return;
+    }
+
     playTactileSfx('pop');
-    const nextSlots = [...slots];
+    const nextSlots = [...slotsRef.current];
+    nextSlots[fromSlotIdx] = null;
+    nextSlots[toSlotIdx] = movingTile;
+    slotsRef.current = nextSlots;
+    setSlots(nextSlots);
+    setRoundMismatch(false);
+    evaluateCompletedSlots(nextSlots);
+  };
+
+  const handleRemoveFromSlot = (slotIdx: number) => {
+    if (roundSolved || !slotsRef.current[slotIdx] || inFlightSlotIndices.has(slotIdx)) return;
+    playTactileSfx('pop');
+    const nextSlots = [...slotsRef.current];
     nextSlots[slotIdx] = null;
     slotsRef.current = nextSlots;
     setSlots(nextSlots);
     setRoundMismatch(false);
   };
 
+  const { activeDrag, startTilePointerDown, startSlotPointerDown, cancelDrag } =
+    useLetterDragAndDrop({
+      disabled: roundSolved || awaitingTonos,
+      slots,
+      inFlightSlotIndices,
+      slotBoxRef,
+      slotRefs,
+      onTapLetter: (letter) => {
+        playGreekLetterAudio(letter);
+      },
+      onDropTileToSlot: handleDropTileToSlot,
+      onMoveSlotToSlot: handleMoveSlotToSlot,
+      onRemoveFromSlot: handleRemoveFromSlot,
+    });
+
   const handleClear = () => {
     if (!round || roundSolved) return;
+    cancelDrag();
     clearInFlightAnimations();
     playTactileSfx('pop');
     const cleared = Array(round.targetLetters.length).fill(null);
@@ -230,6 +311,8 @@ export function GreekLetterBuilderGame({
     slotsRef.current = initialSlots;
     setSlots(initialSlots);
     setRoundSolved(false);
+    setAwaitingTonos(false);
+    setTonosPlacedIdx(null);
     setRoundMismatch(false);
     setRoundHadMistake(false);
     setAttempts(0);
@@ -356,12 +439,19 @@ export function GreekLetterBuilderGame({
         usedTileIds={usedTileIds}
         inFlightSlotIndices={inFlightSlotIndices}
         hasActiveFlights={flyingLetters.length > 0}
+        activeDrag={activeDrag}
+        awaitingTonos={awaitingTonos}
+        tonosPlacedIdx={tonosPlacedIdx}
         roundSolved={roundSolved}
         roundMismatch={roundMismatch}
-        onTileTap={handleTileTap}
-        onSlotTap={handleSlotTap}
+        onTilePointerDown={startTilePointerDown}
+        onSlotPointerDown={startSlotPointerDown}
+        onTonosTap={handleTonosTap}
         onClear={handleClear}
         onHint={handleHint}
+        onRegisterSlotBoxRef={(el) => {
+          slotBoxRef.current = el;
+        }}
         onRegisterSlotRef={(idx, el) => {
           slotRefs.current[idx] = el;
         }}
@@ -372,60 +462,15 @@ export function GreekLetterBuilderGame({
 
       <FlyingLetterOverlay flyingLetters={flyingLetters} />
 
-      <div
-        role="status"
-        aria-live="polite"
-        className={`mt-3 flex min-h-[50px] flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-3.5 py-1.5 transition-colors sm:flex-nowrap sm:px-4 [@media(max-height:500px)]:mt-2.5 [@media(max-height:500px)]:min-h-[44px] ${
-          roundSolved
-            ? 'border-olive-green bg-olive-tint'
-            : roundMismatch
-              ? 'border-olympus-gold-border bg-olympus-cream'
-              : 'border-aegean-border/70 bg-aegean-mist/70'
-        }`}
-      >
-        {roundSolved ? (
-          <>
-            <div className="flex min-w-0 flex-1 items-center gap-2 text-[13.5px] font-black text-aegean-navy sm:text-[14.5px]">
-              <CheckCircle2
-                className="h-5 w-5 shrink-0 stroke-[2.6] text-olive-green"
-                aria-hidden="true"
-              />
-              <span className="truncate">
-                Μπράβο! «{round.word.wordEl}» = {round.word.wordEn}
-              </span>
-            </div>
-            <MythButton
-              variant="olive"
-              size="sm"
-              className="min-h-[44px] shrink-0 tabular-nums"
-              icon={<ArrowRight className="h-4 w-4 stroke-[2.6]" />}
-              onClick={handleNextOrFinish}
-            >
-              {isLastRound ? 'Δες Αστέρια • Finish' : 'Επόμενη Λέξη • Next Word'}
-              {autoAdvanceSeconds !== null && autoAdvanceSeconds > 0
-                ? ` (${autoAdvanceSeconds}s)`
-                : ''}
-            </MythButton>
-          </>
-        ) : roundMismatch ? (
-          <div className="flex min-w-0 items-center gap-2.5 text-[13.5px] font-extrabold text-aegean-navy sm:text-[14px]">
-            <img
-              src="/images/mythiko/owl.png"
-              alt="Athena Owl"
-              className="h-7 w-7 shrink-0 rounded-full border-2 border-olympus-gold-border object-cover"
-              draggable={false}
-            />
-            <span>
-              Αθηνά • Owl Hint: Σχεδόν έτοιμο! Πάτα ένα γράμμα από πάνω για αλλαγή ή Καθάρισε.
-            </span>
-          </div>
-        ) : (
-          <div className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-aegean-navy-muted sm:text-[13.5px]">
-            <Volume2 className="h-4 w-4 shrink-0 text-aegean-cobalt" aria-hidden="true" />
-            <span>Πάτα γράμματα για να σχηματίσεις τη λέξη • Tap tiles in order!</span>
-          </div>
-        )}
-      </div>
+      <LetterBuilderStatusBanner
+        round={round}
+        roundSolved={roundSolved}
+        awaitingTonos={awaitingTonos}
+        roundMismatch={roundMismatch}
+        isLastRound={isLastRound}
+        autoAdvanceSeconds={autoAdvanceSeconds}
+        onNextOrFinish={handleNextOrFinish}
+      />
     </MythCard>
   );
 }

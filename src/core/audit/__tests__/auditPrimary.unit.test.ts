@@ -178,9 +178,9 @@ vi.mock('../../miniGamesEngine', () => ({
     input
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
-      .replace(/ς/g, 'σ')
-      .toUpperCase()
-      .replace(/[^Α-Ω]/g, ''),
+      .toLowerCase()
+      .replace(/[^α-ως]/g, '')
+      .replace(/([α-ω])σ$/g, '$1ς'),
 }));
 vi.mock('../../villageScavengerHunt', () => ({
   VILLAGE_DISCOVERY_ITEMS: mockVillageItems,
@@ -275,7 +275,7 @@ describe('auditPrimary', () => {
     expect(asteri.emoji).toBe('⭐');
     expect(asteri.audioId).toBe('word_asteri');
     expect(asteri.usedIn).toEqual(['Mini-Games']);
-    expect(asteri.normalizedTiles).toEqual(['Α', 'Σ', 'Τ', 'Ε', 'Ρ', 'Α', 'Κ', 'Ι']);
+    expect(asteri.normalizedTiles).toEqual(['α', 'σ', 'τ', 'ε', 'ρ', 'α', 'κ', 'ι']);
     const asteriDrift = asteri.flags.find((f) => f.code === 'db_code_drift');
     expect(asteriDrift?.message).toContain('wordEl');
     expect(asteriDrift?.message).toContain('wordEn');

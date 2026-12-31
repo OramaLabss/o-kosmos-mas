@@ -74,16 +74,17 @@ export const DEFAULT_VOCABULARY_WORDS: VocabularyWord[] = (
 }));
 
 /**
- * Normalizes a Greek word for letter-tile matching:
- * strips tonos/dialytika, converts final sigma (ς) to Σ, keeps only Greek letters.
+ * Normalizes a Greek word for lowercase letter-tile matching:
+ * strips tonos/dialytika, lowercases, keeps only Greek letters (α–ω, ς),
+ * and ensures trailing sigma uses final sigma (ς).
  */
 export function normalizeGreekLetters(word: string): string {
   return word
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ς/g, 'σ')
-    .toUpperCase()
-    .replace(/[^Α-Ω]/g, '');
+    .toLowerCase()
+    .replace(/[^α-ως]/g, '')
+    .replace(/([α-ω])σ$/g, '$1ς');
 }
 
 export function seededShuffle<T>(items: readonly T[], seed?: number): T[] {
@@ -187,6 +188,27 @@ export function isColorWordId(id: GreekAudioId): boolean {
 
 export function isShapeWordId(id: GreekAudioId): boolean {
   return SHAPE_DIFFICULTY_INDEX.has(id);
+}
+
+const GREEK_DIGRAPH_RE = /(ου|αι|ει|οι|υι|αυ|ευ|μπ|ντ|γκ|γγ|τσ|τζ)/;
+const GREEK_HOMOPHONE_VOWEL_RE = /[ηυω]/;
+
+/**
+ * Returns a pedagogical difficulty score for Greek Letter Builder:
+ * - Level 1 (lowest score): phonetically transparent words without digraphs or η/υ/ω homophones.
+ * - Level 2 (100+): words containing historical vowel homophones (η, υ, ω).
+ * - Level 3 (200+): words containing Greek digraphs (ου, αι, ει, οι, μπ, ντ, γκ, τσ, τζ, αυ, ευ).
+ */
+export function getLetterBuilderDifficultyScore(word: VocabularyWord): number {
+  const normalized = normalizeGreekLetters(word.wordEl);
+  const len = normalized.length;
+  if (GREEK_DIGRAPH_RE.test(normalized)) {
+    return 200 + len;
+  }
+  if (GREEK_HOMOPHONE_VOWEL_RE.test(normalized)) {
+    return 100 + len;
+  }
+  return len;
 }
 
 /**
