@@ -26,7 +26,7 @@ vi.mock('../../../lib/supabase', () => ({
   supabase: null,
 }));
 
-import { getGreekLetterById } from '../../../core/greekAlphabetCurriculum';
+import { getGreekLetterById, getTracingSpecForRep } from '../../../core/greekAlphabetCurriculum';
 import type { ChildProfile } from '../../../core/types';
 import { usePlatformStore } from '../../../store/usePlatformStore';
 import { AlphabetHomeworkScreen } from '../AlphabetHomeworkScreen';
@@ -39,11 +39,11 @@ class FakePointerEvent extends MouseEvent {
   }
 }
 
-function drawAlphaStrokes(canvas: Element, size = 300) {
+function drawAlphaStrokes(canvas: Element, repIndex = 0, size = 300) {
   const alpha = getGreekLetterById('alpha-01');
   if (!alpha) throw new Error('Missing alpha-01 fixture');
 
-  for (const stroke of alpha.guideStrokes) {
+  for (const stroke of getTracingSpecForRep(alpha, repIndex).strokes) {
     const start = stroke[0];
     act(() => {
       canvas.dispatchEvent(
@@ -209,11 +209,13 @@ describe('Alphabet Homework end-to-end user journey', () => {
     expect(mockPlayGreekAudio).toHaveBeenCalledWith('word_alepou');
     fireEvent.click(screen.getByRole('button', { name: /Start Tracing/ }));
 
-    // Stage 2: Guided tracing (3 reps)
+    // Stage 2: Guided tracing (rep 0 capital Α, reps 1-2 lowercase α)
     expect(screen.getByLabelText('Stage 2 of 5')).toBeTruthy();
-    const guidedCanvas = screen.getByLabelText('Draw Greek letter Α (guided)');
     for (let rep = 0; rep < 3; rep++) {
-      drawAlphaStrokes(guidedCanvas);
+      const guidedCanvas = screen.getByLabelText(
+        `Draw Greek letter ${rep === 0 ? 'Α' : 'α'} (guided)`,
+      );
+      drawAlphaStrokes(guidedCanvas, rep);
       fireEvent.click(screen.getByRole('button', { name: /Check/ }));
       act(() => {
         vi.advanceTimersByTime(950);
@@ -221,11 +223,13 @@ describe('Alphabet Homework end-to-end user journey', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: /Draw Freehand!/ }));
 
-    // Stage 3: Freehand tracing (3 reps)
+    // Stage 3: Freehand tracing (rep 0 capital Α, reps 1-2 lowercase α)
     expect(screen.getByLabelText('Stage 3 of 5')).toBeTruthy();
-    const freehandCanvas = screen.getByLabelText('Draw Greek letter Α (freehand)');
     for (let rep = 0; rep < 3; rep++) {
-      drawAlphaStrokes(freehandCanvas);
+      const freehandCanvas = screen.getByLabelText(
+        `Draw Greek letter ${rep === 0 ? 'Α' : 'α'} (freehand)`,
+      );
+      drawAlphaStrokes(freehandCanvas, rep);
       fireEvent.click(screen.getByRole('button', { name: /Check/ }));
       act(() => {
         vi.advanceTimersByTime(950);

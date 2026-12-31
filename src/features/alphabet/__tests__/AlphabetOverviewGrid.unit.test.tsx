@@ -96,6 +96,10 @@ vi.mock('../../../utils/dateFormatting', () => ({
   formatShortDateEn: mockFormatShortDateEn,
 }));
 
+vi.mock('../DigraphsExplorerPanel', () => ({
+  DigraphsExplorerPanel: () => <div data-testid="digraphs-explorer" />,
+}));
+
 import { AlphabetOverviewGrid } from '../AlphabetOverviewGrid';
 
 function makeDue(id: string, isCompleted: boolean, isLatestRelease = true, dueAt: string | null = '2026-01-20T00:00:00Z'): DueAssignment {

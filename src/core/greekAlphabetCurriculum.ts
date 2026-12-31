@@ -4,6 +4,19 @@ import { LETTERS_IOTA_PI } from './data/alphabet/lettersIotaPi';
 import { LETTERS_RHO_OMEGA } from './data/alphabet/lettersRhoOmega';
 import type { ClassLevelRelease } from './types';
 
+export {
+  FRIENDS_OF_I_LETTERS,
+  GREEK_DIGRAPHS,
+  splitWordByDigraph,
+  type DigraphExampleWord,
+  type GreekDigraphEntry,
+} from './data/alphabet/greekDigraphs';
+export {
+  FINAL_SIGMA_STROKES,
+  getTracingSpecForRep,
+  LOWERCASE_LETTER_STROKES,
+  type ActiveTracingSpec,
+} from './data/alphabet/lowercaseStrokes';
 export type {
   AlphabetWordCard,
   GreekLetterCurriculum,

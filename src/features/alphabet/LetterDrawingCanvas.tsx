@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Check, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { MythButton } from '../../components/ui/MythPrimitives';
-import type { GreekLetterCurriculum, StrokePoint } from '../../core/greekAlphabetCurriculum';
+import {
+  getTracingSpecForRep,
+  type GreekLetterCurriculum,
+  type StrokePoint,
+} from '../../core/greekAlphabetCurriculum';
 import {
   evaluateFreehandLetter,
   evaluateGuidedTrace,
@@ -45,6 +49,10 @@ function LetterDrawingCanvasInner({
   const [lastResult, setLastResult] = useState<StrokeEvaluationResult | null>(null);
 
   const isDone = completedReps >= requiredReps;
+  const activeTracing = getTracingSpecForRep(
+    letter,
+    Math.min(completedReps, Math.max(0, requiredReps - 1)),
+  );
 
   const drawAllStrokes = useCallback(() => {
     const canvas = canvasRef.current;
@@ -205,8 +213,8 @@ function LetterDrawingCanvasInner({
     const drawn = strokesRef.current;
     const result =
       mode === 'guided'
-        ? evaluateGuidedTrace(drawn, letter.guideStrokes)
-        : evaluateFreehandLetter(drawn, letter.guideStrokes);
+        ? evaluateGuidedTrace(drawn, activeTracing.strokes)
+        : evaluateFreehandLetter(drawn, activeTracing.strokes);
 
     setLastResult(result);
     onFeedback?.({
@@ -263,6 +271,14 @@ function LetterDrawingCanvasInner({
         <span className="ml-1 text-[13px] font-black text-aegean-navy">
           {Math.min(completedReps, requiredReps)}/{requiredReps}
         </span>
+        {!isDone ? (
+          <span
+            data-testid="active-tracing-form"
+            className="ml-1 rounded-full border border-aegean-border bg-aegean-mist px-2.5 py-0.5 text-[11.5px] font-extrabold text-aegean-cobalt"
+          >
+            {activeTracing.labelEl} • {activeTracing.labelEn}
+          </span>
+        ) : null}
       </div>
 
       {/* Square handwriting canvas pad */}
@@ -274,7 +290,7 @@ function LetterDrawingCanvasInner({
             : 'border-aegean-border'
         }`}
       >
-        <LetterCanvasGuideSvg mode={mode} guideStrokes={letter.guideStrokes} />
+        <LetterCanvasGuideSvg mode={mode} guideStrokes={activeTracing.strokes} />
 
         {/* Interactive HTML5 drawing canvas */}
         <canvas
@@ -284,14 +300,14 @@ function LetterDrawingCanvasInner({
           onPointerUp={finishActiveStroke}
           onPointerCancel={finishActiveStroke}
           className="relative z-10 h-full w-full cursor-crosshair touch-none select-none"
-          aria-label={`Draw Greek letter ${letter.upper} (${mode === 'guided' ? 'guided' : 'freehand'})`}
+          aria-label={`Draw Greek letter ${activeTracing.glyph} (${mode === 'guided' ? 'guided' : 'freehand'})`}
         />
 
         {/* Subtle empty hint when in freehand mode */}
         {mode === 'freehand' && !hasInk && !celebrating && !isDone ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-2.5 z-0 text-center">
             <span className="rounded-full bg-aegean-mist/85 px-2.5 py-0.5 text-[11.5px] font-extrabold text-aegean-navy-muted">
-              Γράψε το {letter.upper} εδώ • Draw {letter.upper} here
+              Γράψε το {activeTracing.glyph} εδώ • Draw {activeTracing.glyph} here
             </span>
           </div>
         ) : null}
