@@ -66,7 +66,8 @@ export function VillageTrophiesModal({
       <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         {VILLAGE_TROPHIES.map((trophy) => {
           const unlocked = isTrophyUnlockedForChild(activeChild, trophy);
-          const canAfford = (activeChild?.starBalance ?? 0) >= trophy.starCost;
+          const canAfford =
+            activeChild !== undefined && activeChild.starBalance >= trophy.starCost;
 
           return (
             <div

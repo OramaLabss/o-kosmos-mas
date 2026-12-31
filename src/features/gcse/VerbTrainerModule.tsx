@@ -22,7 +22,7 @@ export function VerbTrainerModule({
   onComplete: (payload: ModuleCompletionPayload) => void;
 }) {
   const [showRefTable, setShowRefTable] = useState(false);
-  const [refVerbId, setRefVerbId] = useState<string>(GCSE_VERBS[0].id);
+  const [refVerbId, setRefVerbId] = useState<string>(GCSE_VERBS[0]?.id ?? '');
   const [seed] = useState<number>(() => hashString(tenseMeta.levelId));
 
   const questions = useMemo(() => buildVerbDrillQuestions(tenseMeta, seed), [tenseMeta, seed]);
@@ -32,7 +32,7 @@ export function VerbTrainerModule({
 
   const currentQ = questions[qIndex];
   const refVerb = useMemo(
-    () => GCSE_VERBS.find((v) => v.id === refVerbId) ?? GCSE_VERBS[0],
+    () => GCSE_VERBS.find((v) => v.id === refVerbId) ?? GCSE_VERBS[0] ?? null,
     [refVerbId],
   );
 
@@ -94,7 +94,7 @@ export function VerbTrainerModule({
         </div>
 
         {/* Toggleable Conjugation Reference Table */}
-        {showRefTable && (
+        {showRefTable && refVerb && (
           <div className="mt-4 rounded-xl border border-slate-700 bg-slate-950/75 p-3.5">
             <div className="flex flex-wrap gap-1.5">
               {GCSE_VERBS.map((v) => (
@@ -142,6 +142,12 @@ export function VerbTrainerModule({
           </div>
         )}
       </div>
+
+      {questions.length === 0 && (
+        <div className="rounded-2xl border border-slate-700/80 bg-[#10203D] p-6 text-center text-sm font-semibold text-slate-300">
+          No verb conjugation drills available for this tense.
+        </div>
+      )}
 
       {/* 10-Question Conjugation Drill */}
       {currentQ && (

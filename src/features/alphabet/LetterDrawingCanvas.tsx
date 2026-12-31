@@ -134,6 +134,7 @@ function LetterDrawingCanvasInner({
     };
 
     updateSize();
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
@@ -148,6 +149,7 @@ function LetterDrawingCanvasInner({
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
+    if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return null;
     return {
       x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
       y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
@@ -223,6 +225,7 @@ function LetterDrawingCanvasInner({
         window.clearTimeout(clearTimerRef.current);
       }
       clearTimerRef.current = window.setTimeout(() => {
+        clearTimerRef.current = null;
         strokesRef.current = [];
         activeStrokeRef.current = null;
         activePointerIdRef.current = null;

@@ -84,6 +84,9 @@ export function WelcomeAuthScreen() {
       try {
         const res = await previewCloudClassInvite(cleaned);
         applyInvitePreviewResult(cleaned, res, autoSwitchRole);
+      } catch {
+        setInvitePreview(null);
+        setInviteError('Could not check invite code. Please check your connection and try again.');
       } finally {
         setManualInviteLoading(false);
       }
@@ -101,6 +104,10 @@ export function WelcomeAuthScreen() {
         const res = await previewCloudClassInvite(cleaned);
         if (cancelled) return;
         applyInvitePreviewResult(cleaned, res, true);
+      } catch {
+        if (cancelled) return;
+        setInvitePreview(null);
+        setInviteError('Could not check invite code. Please check your connection and try again.');
       } finally {
         if (!cancelled) {
           setSettledRouteCode(trimmedRouteInvite);

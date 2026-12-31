@@ -118,7 +118,7 @@ export function useScavengerHunt({
             accuracy: 1,
             timeSpentSecs: 90,
             hintsUsed: 0,
-            attempts: 4,
+            attempts: huntItems.length,
           });
         }
         scheduleDelayedGreekCue('ui_telos_paichnidiou');
@@ -152,6 +152,7 @@ export function useScavengerHunt({
 
   const handlePlayfulAction = useCallback(
     (actionId: PlayfulVillageActionId) => {
+      if (!PLAYFUL_VILLAGE_REACTIONS[actionId]) return;
       setPlayfulReaction({ actionId, stamp: Date.now() });
       trackChildLearningEvent({
         childId,
@@ -164,16 +165,19 @@ export function useScavengerHunt({
   );
 
   const handleReplayWord = useCallback((wordId: GreekAudioId) => {
+    if (!GREEK_AUDIO_CATALOG[wordId]) return;
     playGreekAudio(wordId);
     setTappedWord({ wordId, stamp: Date.now() });
   }, []);
 
   const currentTarget = !huntComplete ? huntItems[huntIndex] ?? null : null;
-  const currentTargetEntry = currentTarget ? GREEK_AUDIO_CATALOG[currentTarget.wordId] : null;
+  const currentTargetEntry = currentTarget
+    ? (GREEK_AUDIO_CATALOG[currentTarget.wordId] ?? null)
+    : null;
   const currentTargetZone = currentTarget ? getVillageZoneById(currentTarget.zoneId) : null;
-  const tappedWordEntry = tappedWord ? GREEK_AUDIO_CATALOG[tappedWord.wordId] : null;
+  const tappedWordEntry = tappedWord ? (GREEK_AUDIO_CATALOG[tappedWord.wordId] ?? null) : null;
   const activePlayfulReaction = playfulReaction
-    ? PLAYFUL_VILLAGE_REACTIONS[playfulReaction.actionId]
+    ? (PLAYFUL_VILLAGE_REACTIONS[playfulReaction.actionId] ?? null)
     : null;
 
   return {

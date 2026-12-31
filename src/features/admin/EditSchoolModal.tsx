@@ -39,6 +39,7 @@ function EditSchoolForm({
 
   const handleEditSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!editName.trim()) return;
     onSubmittingChange(true);
     try {
       const parsedMaxT = parseOptionalInt(editMaxTeachers);

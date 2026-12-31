@@ -16,6 +16,8 @@ dist-ssr
 # Editor / OS
 .DS_Store
 
-# Playwright E2E artifacts
+# Playwright & Coverage artifacts
+coverage
 playwright-report
+playwright-report-integration
 test-results

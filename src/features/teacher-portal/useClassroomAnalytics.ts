@@ -43,11 +43,17 @@ export function useClassroomAnalytics(
     if (ids.length === 0) return;
 
     let cancelled = false;
-    void fetchChildLearningEvents(ids).then((records) => {
-      if (!cancelled) {
-        setEventsCache({ studentIdsKey: activeStudentIdsKey, records });
-      }
-    });
+    void fetchChildLearningEvents(ids)
+      .then((records) => {
+        if (!cancelled) {
+          setEventsCache({ studentIdsKey: activeStudentIdsKey, records });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setEventsCache({ studentIdsKey: activeStudentIdsKey, records: [] });
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -65,15 +71,32 @@ export function useClassroomAnalytics(
         localChildren,
       }),
       fetchClassroomHomeworkProgress(activeClassroomId),
-    ]).then(([bundle, hwProgress]) => {
-      if (!cancelled) {
-        setAnalyticsCache({
-          classroomId: activeClassroomId,
-          bundle,
-          homeworkProgress: hwProgress,
-        });
-      }
-    });
+    ])
+      .then(([bundle, hwProgress]) => {
+        if (!cancelled) {
+          setAnalyticsCache({
+            classroomId: activeClassroomId,
+            bundle,
+            homeworkProgress: hwProgress,
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAnalyticsCache({
+            classroomId: activeClassroomId,
+            bundle: {
+              source: 'local',
+              avgAccuracyPct: 0,
+              totalLevelsCompleted: 0,
+              totalGamesPlayed: 0,
+              totalStoriesCompleted: 0,
+              students: [],
+            },
+            homeworkProgress: [],
+          });
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -139,6 +162,14 @@ export function useClassroomAnalytics(
                 ? 'Synced live with your classroom.'
                 : 'Updated from local student progress.',
             tone: 'olive',
+          });
+        }
+      } catch {
+        if (showFeedback) {
+          showToast({
+            message: 'Could not refresh classroom insights',
+            subMessage: 'Please try again.',
+            tone: 'danger',
           });
         }
       } finally {

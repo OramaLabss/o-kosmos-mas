@@ -51,6 +51,8 @@ export function ParentAuthModal({ isOpen, onClose }: ParentAuthModalProps) {
           setFeedback('Check your email to confirm your family account!');
         }
       }
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Unable to connect. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -59,9 +61,15 @@ export function ParentAuthModal({ isOpen, onClose }: ParentAuthModalProps) {
   const handleSignOut = async () => {
     if (!supabase) return;
     setSubmitting(true);
-    await supabase.auth.signOut();
-    setSubmitting(false);
-    onClose();
+    setFeedback(null);
+    try {
+      await supabase.auth.signOut();
+      onClose();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Could not sign out. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -123,6 +131,12 @@ export function ParentAuthModal({ isOpen, onClose }: ParentAuthModalProps) {
               </div>
             </div>
 
+            {feedback && (
+              <div role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                {feedback}
+              </div>
+            )}
+
             <button
               type="button"
               disabled={submitting}
@@ -174,7 +188,7 @@ export function ParentAuthModal({ isOpen, onClose }: ParentAuthModalProps) {
             />
 
             {feedback && (
-              <div className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+              <div role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
                 {feedback}
               </div>
             )}

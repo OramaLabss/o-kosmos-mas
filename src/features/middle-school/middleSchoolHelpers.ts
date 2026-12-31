@@ -94,29 +94,43 @@ export const ARTICLE_OPTIONS: ArticleOption[] = [
   },
 ];
 
+export function normalizeGreekText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function calculateStars(correctFirstTry: number, total: number): number {
-  if (total <= 0) return 3;
-  const ratio = correctFirstTry / total;
+  if (!Number.isFinite(total) || total <= 0) return 3;
+  const safeCorrect = Number.isFinite(correctFirstTry)
+    ? Math.max(0, Math.min(total, correctFirstTry))
+    : 0;
+  const ratio = safeCorrect / total;
   if (ratio >= 0.85) return 3;
   if (ratio >= 0.6) return 2;
   return 1;
 }
 
 export function buildShuffledSentenceTiles(item: MsSentenceItem): ShuffledTile[] {
-  const base: ShuffledTile[] = item.tokensEl.map((token, idx) => ({
+  const tokens = Array.isArray(item?.tokensEl) ? item.tokensEl : [];
+  const base: ShuffledTile[] = tokens.map((token, idx) => ({
     tileId: `${item.id}-t-${idx}`,
     token,
   }));
-  const shuffled = deterministicShuffle(base, hashString(item.id));
-  // Ensure shuffled order differs from exact solution order when length > 1
+  const shuffled = deterministicShuffle(base, hashString(item?.id ?? ''));
+  // Ensure shuffled order differs from exact solution order when distinct tokens exist
   if (
     shuffled.length > 1 &&
-    shuffled.every((t, idx) => t.token === item.tokensEl[idx])
+    shuffled.every((t, idx) => t.token === tokens[idx])
   ) {
     const swapped = [...shuffled];
+    const swapIdx = swapped.findIndex((t, idx) => idx > 0 && t.token !== swapped[0].token);
+    const targetIdx = swapIdx > 0 ? swapIdx : swapped.length - 1;
     const first = swapped[0];
-    swapped[0] = swapped[swapped.length - 1];
-    swapped[swapped.length - 1] = first;
+    swapped[0] = swapped[targetIdx];
+    swapped[targetIdx] = first;
     return swapped;
   }
   return shuffled;
@@ -129,23 +143,24 @@ export function getModuleAvailability(
   classroom: Classroom | null,
   completedLevelIds: Set<string>,
 ): LevelAvailability {
+  const prevLevel = idx > 0 ? MIDDLE_SCHOOL_LEVELS[idx - 1] : undefined;
+  const isPrevCompleted = prevLevel !== undefined && completedLevelIds.has(prevLevel.id);
+
   if (isSchoolLinked && classroom) {
-    const release = classroom.releases[level.id];
+    const release = classroom.releases?.[level.id];
     if (!isReleaseCurrentlyActive(release)) {
       return 'teacher_locked';
     }
     if (completedLevelIds.has(level.id)) {
       return 'completed';
     }
-    return idx === 0 || completedLevelIds.has(MIDDLE_SCHOOL_LEVELS[idx - 1].id)
-      ? 'current'
-      : 'unlocked';
+    return idx === 0 || isPrevCompleted ? 'current' : 'unlocked';
   }
 
   if (completedLevelIds.has(level.id)) {
     return 'completed';
   }
-  if (idx === 0 || completedLevelIds.has(MIDDLE_SCHOOL_LEVELS[idx - 1].id)) {
+  if (idx === 0 || isPrevCompleted) {
     return 'current';
   }
   return 'sequence_locked';

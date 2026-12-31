@@ -1,13 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, GraduationCap, Volume2, VolumeX } from 'lucide-react';
-import { GCSE_ALL_LEVEL_IDS } from '../../core/gcseCurriculum';
-import {
-  getDueNextAssignments,
-  isReleaseCurrentlyActive,
-  type DueAssignment,
-} from '../../core/levelRelease';
-import type { HomeworkCategory } from '../../core/types';
+import type { DueAssignment } from '../../core/levelRelease';
 import { trackChildLearningEvent } from '../../services/analyticsTracker';
 import { playTactileSfx } from '../../services/mythAudio';
 import { usePlatformStore } from '../../store/usePlatformStore';
@@ -15,7 +9,11 @@ import { GcseActiveModule } from './GcseActiveModule';
 import { GcseCompletionSummary } from './GcseCompletionSummary';
 import { GcseOverviewGrid } from './GcseOverviewGrid';
 import {
-  scoreToStars,
+  buildGcseCompletionState,
+  getGcseDueAssignments,
+  getMasteredGcseCount,
+  getNextGcseDueLevelId,
+  isGcseModuleUnlocked,
   type CompletionState,
   type ModuleCompletionPayload,
 } from './gcseTypes';
@@ -47,14 +45,10 @@ export function GcseHubScreen() {
 
   const isSchoolLinked = Boolean(activeChild?.classroomId && classroom);
 
-  const dueAssignments = useMemo<DueAssignment[]>(() => {
-    if (!isSchoolLinked || !classroom) return [];
-    return getDueNextAssignments({
-      releases: classroom.releases,
-      completedLevelIds,
-      category: 'gcse' as HomeworkCategory,
-    });
-  }, [isSchoolLinked, classroom, completedLevelIds]);
+  const dueAssignments = useMemo<DueAssignment[]>(
+    () => getGcseDueAssignments(isSchoolLinked, classroom, completedLevelIds),
+    [isSchoolLinked, classroom, completedLevelIds],
+  );
 
   const dueMap = useMemo(() => {
     const map = new Map<string, DueAssignment>();
@@ -65,11 +59,8 @@ export function GcseHubScreen() {
   }, [dueAssignments]);
 
   const isModuleUnlocked = useCallback(
-    (id: string): boolean => {
-      if (completedLevelIds.has(id)) return true; // Permanent replay for completed modules
-      if (!isSchoolLinked || !classroom) return true; // Family Mode: open study
-      return isReleaseCurrentlyActive(classroom.releases[id]);
-    },
+    (id: string): boolean =>
+      isGcseModuleUnlocked(id, completedLevelIds, isSchoolLinked, classroom),
     [completedLevelIds, isSchoolLinked, classroom],
   );
 
@@ -89,63 +80,42 @@ export function GcseHubScreen() {
 
   const handleModuleComplete = useCallback(
     (payload: ModuleCompletionPayload) => {
-      const accuracyPct =
-        payload.totalCount > 0
-          ? Math.round((payload.correctCount / payload.totalCount) * 100)
-          : 100;
-      const stars = scoreToStars(accuracyPct);
+      const nextCompletion = buildGcseCompletionState(payload);
 
       playTactileSfx('sparkle');
 
       if (activeChild) {
-        completeLevel(activeChild.id, payload.levelId, stars);
+        completeLevel(activeChild.id, nextCompletion.levelId, nextCompletion.stars);
         trackChildLearningEvent({
           childId: activeChild.id,
           classroomId: activeChild.classroomId,
           eventType: 'mini_game_round',
-          targetId: payload.levelId,
+          targetId: nextCompletion.levelId,
           metadata: {
             category: 'gcse',
             gameMode: payload.gameMode,
-            correctCount: payload.correctCount,
-            totalCount: payload.totalCount,
-            accuracyPct,
-            stars,
+            correctCount: nextCompletion.correctCount,
+            totalCount: nextCompletion.totalCount,
+            accuracyPct: nextCompletion.accuracyPct,
+            stars: nextCompletion.stars,
           },
         });
       }
 
-      setCompletionState({
-        levelId: payload.levelId,
-        correctCount: payload.correctCount,
-        totalCount: payload.totalCount,
-        accuracyPct,
-        stars,
-        isHigher: Boolean(payload.isHigher),
-      });
+      setCompletionState(nextCompletion);
     },
     [activeChild, completeLevel],
   );
 
   const masteredCount = useMemo(
-    () => GCSE_ALL_LEVEL_IDS.filter((id) => completedLevelIds.has(id)).length,
+    () => getMasteredGcseCount(completedLevelIds),
     [completedLevelIds],
   );
 
-  const nextDueLevelId = useMemo(() => {
-    const nextDue = dueAssignments.find((a) => !a.isCompleted && a.level.id !== levelId);
-    if (nextDue) return nextDue.level.id;
-
-    if (!levelId) return null;
-    const currentIdx = GCSE_ALL_LEVEL_IDS.indexOf(levelId as (typeof GCSE_ALL_LEVEL_IDS)[number]);
-    if (currentIdx >= 0) {
-      for (let i = currentIdx + 1; i < GCSE_ALL_LEVEL_IDS.length; i += 1) {
-        const candidate = GCSE_ALL_LEVEL_IDS[i];
-        if (isModuleUnlocked(candidate)) return candidate;
-      }
-    }
-    return null;
-  }, [dueAssignments, levelId, isModuleUnlocked]);
+  const nextDueLevelId = useMemo(
+    () => getNextGcseDueLevelId(levelId, dueAssignments, isModuleUnlocked),
+    [dueAssignments, levelId, isModuleUnlocked],
+  );
 
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b from-[#091326] via-[#0E1C38] to-[#081021] text-slate-100">

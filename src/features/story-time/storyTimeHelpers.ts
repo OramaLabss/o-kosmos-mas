@@ -28,7 +28,10 @@ export const WORD_CALLOUT_DURATION_MS = 4500;
 export const AUTO_ADVANCE_DELAY_MS = 1500;
 
 export function formatClock(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
+  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {
+    return '0:00';
+  }
+  const safe = Math.floor(totalSeconds);
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${mins}:${secs.toString().padStart(2, '0')}`;
@@ -36,14 +39,20 @@ export function formatClock(totalSeconds: number): string {
 
 export function resolveFableNode(fable: AesopFable, nodeKey: string): StoryChapterNode {
   const fallbackKey = fable.startNodeKey || 'intro';
-  return fable.nodes[nodeKey] ?? fable.nodes[fallbackKey] ?? fable.nodes.intro;
+  return (
+    fable.nodes[nodeKey] ??
+    fable.nodes[fallbackKey] ??
+    fable.nodes.intro ??
+    Object.values(fable.nodes)[0]
+  );
 }
 
 export function isCatalogWordId(wordId: string): wordId is GreekAudioId {
-  return wordId in GREEK_AUDIO_CATALOG;
+  return typeof wordId === 'string' && Object.hasOwn(GREEK_AUDIO_CATALOG, wordId);
 }
 
 export function normalizeGreekForMatch(value: string): string {
+  if (typeof value !== 'string') return '';
   return value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -58,6 +67,7 @@ export function findMatchingWordId(
   if (normToken.length < 3) return null;
 
   for (const wordId of candidateIds) {
+    if (!Object.hasOwn(GREEK_AUDIO_CATALOG, wordId)) continue;
     const entry = GREEK_AUDIO_CATALOG[wordId];
     if (!entry) continue;
     const normWord = normalizeGreekForMatch(entry.el);
@@ -84,20 +94,22 @@ export function getCalloutPositionStyle(xPct: number, yPct: number): {
   style: CSSProperties;
   alignClass: string;
 } {
-  const placeBelow = yPct < 28;
+  const safeX = Number.isFinite(xPct) ? Math.min(100, Math.max(0, xPct)) : 50;
+  const safeY = Number.isFinite(yPct) ? Math.min(100, Math.max(0, yPct)) : 52;
+  const placeBelow = safeY < 28;
   const style: CSSProperties = placeBelow
-    ? { top: `calc(${yPct}% + 24px)` }
-    : { bottom: `calc(${100 - yPct}% + 24px)` };
+    ? { top: `calc(${safeY}% + 24px)` }
+    : { bottom: `calc(${100 - safeY}% + 24px)` };
 
-  if (xPct < 25) {
-    style.left = `${Math.max(3, xPct - 6)}%`;
+  if (safeX < 25) {
+    style.left = `${Math.max(3, safeX - 6)}%`;
     return { style, alignClass: '' };
   }
-  if (xPct > 75) {
-    style.right = `${Math.max(3, 100 - xPct - 6)}%`;
+  if (safeX > 75) {
+    style.right = `${Math.max(3, 100 - safeX - 6)}%`;
     return { style, alignClass: '' };
   }
-  style.left = `${xPct}%`;
+  style.left = `${safeX}%`;
   return { style, alignClass: '-translate-x-1/2' };
 }
 

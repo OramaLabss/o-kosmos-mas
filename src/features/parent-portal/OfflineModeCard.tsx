@@ -34,15 +34,23 @@ export function OfflineModeCard() {
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      void syncQueuedOfflineProgress().then(() => {
-        setPendingSyncCount(getPendingOfflineProgressCount());
-      });
-      void syncOfflinePackIfNeeded((p) => setProgress(p)).then((res) => {
-        if (res.action === 'updated') {
-          setState(getOfflineModeState());
+      void syncQueuedOfflineProgress()
+        .then(() => {
+          setPendingSyncCount(getPendingOfflineProgressCount());
+        })
+        .catch(() => {
+          setPendingSyncCount(getPendingOfflineProgressCount());
+        });
+      void syncOfflinePackIfNeeded((p) => setProgress(p))
+        .then((res) => {
+          if (res.action === 'updated') {
+            setState(getOfflineModeState());
+          }
           setProgress(null);
-        }
-      });
+        })
+        .catch(() => {
+          setProgress(null);
+        });
     };
     const handleOffline = () => {
       setIsOnline(false);
@@ -59,14 +67,20 @@ export function OfflineModeCard() {
   const handleToggleOffline = async (nextEnabled: boolean) => {
     setErrorMsg(null);
     if (!nextEnabled) {
-      const next = await disableOfflineMode();
-      setState(next);
-      setProgress(null);
-      showToast({
-        message: 'Offline Play Mode disabled',
-        subMessage: 'Downloaded offline assets were removed from this device.',
-        tone: 'cobalt',
-      });
+      try {
+        const next = await disableOfflineMode();
+        setState(next);
+        setProgress(null);
+        showToast({
+          message: 'Offline Play Mode disabled',
+          subMessage: 'Downloaded offline assets were removed from this device.',
+          tone: 'cobalt',
+        });
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Could not clear offline pack. Please try again.',
+        );
+      }
       return;
     }
 
@@ -116,6 +130,9 @@ export function OfflineModeCard() {
           tone: 'olive',
         });
       }
+    } catch (err) {
+      setProgress(null);
+      setErrorMsg(err instanceof Error ? err.message : 'Could not refresh offline pack.');
     } finally {
       setDownloading(false);
     }

@@ -32,37 +32,45 @@ export function useSleepTimer({ onExpire }: UseSleepTimerOptions) {
     onExpireRef.current = onExpire;
   }, [onExpire]);
 
+  const isTimerActive = sleepRemainingSeconds !== null;
+
   useEffect(() => {
-    if (sleepRemainingSeconds === null) {
+    if (!isTimerActive) {
       setGreekAudioVolume(1);
       return;
     }
 
-    if (sleepRemainingSeconds <= 10) {
-      setGreekAudioVolume(Math.max(0.08, sleepRemainingSeconds / 10));
+    const initial = sleepRemainingRef.current;
+    if (initial !== null && initial <= 10) {
+      setGreekAudioVolume(Math.max(0.08, initial / 10));
+    } else {
+      setGreekAudioVolume(1);
     }
 
     const id = window.setInterval(() => {
-      setSleepRemainingSeconds((prev) => {
-        if (prev === null) return null;
-        if (prev <= 1) {
-          sleepExpiredRef.current = true;
-          pauseGreekAudio();
-          setGreekAudioVolume(1);
-          onExpireRef.current();
-          setSleepTimerOption('Off');
-          return null;
-        }
-        const next = prev - 1;
-        if (next <= 10) {
-          setGreekAudioVolume(Math.max(0.08, next / 10));
-        }
-        return next;
-      });
+      const current = sleepRemainingRef.current;
+      if (current === null) return;
+      if (current <= 1) {
+        sleepExpiredRef.current = true;
+        sleepRemainingRef.current = null;
+        sleepTimerOptionRef.current = 'Off';
+        pauseGreekAudio();
+        setGreekAudioVolume(1);
+        onExpireRef.current();
+        setSleepTimerOption('Off');
+        setSleepRemainingSeconds(null);
+        return;
+      }
+      const next = current - 1;
+      sleepRemainingRef.current = next;
+      if (next <= 10) {
+        setGreekAudioVolume(Math.max(0.08, next / 10));
+      }
+      setSleepRemainingSeconds(next);
     }, 1000);
 
     return () => window.clearInterval(id);
-  }, [sleepRemainingSeconds]);
+  }, [isTimerActive, sleepTimerOption]);
 
   const getSleepFadeVolume = useCallback(() => {
     const rem = sleepRemainingRef.current;

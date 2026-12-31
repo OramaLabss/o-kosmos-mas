@@ -30,6 +30,7 @@ export function useLetterAudio(): LetterAudioControls {
   const playLetterAudio = useCallback(
     (audioPath: string) => {
       if (usePlatformStore.getState().soundMuted) return;
+      if (!audioPath.trim()) return;
       stopGreekAudio();
       stopLetterAudio();
       try {

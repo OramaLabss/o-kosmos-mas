@@ -146,7 +146,7 @@ export const createClassroomAndSettingsSlice: PlatformSliceCreator<
 
   scheduleLevelRelease: (levelId, releaseAtIso, dueAtIso = null) => {
     const active = get().classroom;
-    if (!active) return;
+    if (!active || !releaseAtIso || Number.isNaN(new Date(releaseAtIso).getTime())) return;
 
     const status: ReleaseStatus = new Date(releaseAtIso) <= new Date() ? 'unlocked' : 'scheduled';
     const resolvedDueAt = dueAtIso ?? null;
@@ -188,7 +188,14 @@ export const createClassroomAndSettingsSlice: PlatformSliceCreator<
 
   scheduleBatchLevelRelease: (levelIds, releaseAtIso, dueAtIso = null) => {
     const active = get().classroom;
-    if (!active || levelIds.length === 0) return;
+    if (
+      !active ||
+      levelIds.length === 0 ||
+      !releaseAtIso ||
+      Number.isNaN(new Date(releaseAtIso).getTime())
+    ) {
+      return;
+    }
 
     const status: ReleaseStatus = new Date(releaseAtIso) <= new Date() ? 'unlocked' : 'scheduled';
     const resolvedDueAt = dueAtIso ?? null;
@@ -266,13 +273,14 @@ export const createClassroomAndSettingsSlice: PlatformSliceCreator<
     const student = state.classroom.students.find((s) => s.id === studentId);
     if (!student) return;
 
-    const eventNote = note?.trim() || `Earned +${points} ${skillName} Laurel Points in class!`;
+    const safePoints = Number.isFinite(points) ? Math.max(1, Math.min(50, Math.round(points))) : 1;
+    const eventNote = note?.trim() || `Earned +${safePoints} ${skillName} Laurel Points in class!`;
     const newEvent: LaurelPointEvent = {
       id: `evt-${Date.now()}`,
       childId: student.linkedChildId ?? student.id,
       childName: student.displayName,
       skillName,
-      points,
+      points: safePoints,
       note: eventNote,
       createdAtLabel: 'Just now',
     };
@@ -283,7 +291,7 @@ export const createClassroomAndSettingsSlice: PlatformSliceCreator<
       authorName: state.classroom.teacherDisplayName,
       schoolName: state.classroom.schoolName,
       childName: student.displayName,
-      message: `${student.displayName} earned +${points} ${skillName} Laurel Points — ${eventNote}`,
+      message: `${student.displayName} earned +${safePoints} ${skillName} Laurel Points — ${eventNote}`,
       createdAtLabel: 'Just now',
     };
 
@@ -292,7 +300,7 @@ export const createClassroomAndSettingsSlice: PlatformSliceCreator<
       const updatedClassroom: Classroom = {
         ...s.classroom,
         students: s.classroom.students.map((st) =>
-          st.id === studentId ? { ...st, laurelPoints: st.laurelPoints + points } : st,
+          st.id === studentId ? { ...st, laurelPoints: st.laurelPoints + safePoints } : st,
         ),
       };
       return {
@@ -302,7 +310,7 @@ export const createClassroomAndSettingsSlice: PlatformSliceCreator<
         ),
         children: s.children.map((c) =>
           student.linkedChildId && c.id === student.linkedChildId
-            ? { ...c, laurelPoints: c.laurelPoints + points }
+            ? { ...c, laurelPoints: c.laurelPoints + safePoints }
             : c,
         ),
         laurelEvents: [newEvent, ...s.laurelEvents],
@@ -319,7 +327,7 @@ export const createClassroomAndSettingsSlice: PlatformSliceCreator<
         classroomId: state.classroom.id,
         childId: student.linkedChildId ?? student.id,
         skillName,
-        points,
+        points: safePoints,
         note: newPost.message,
         authorName: state.classroom.teacherDisplayName,
       });
@@ -327,7 +335,7 @@ export const createClassroomAndSettingsSlice: PlatformSliceCreator<
   },
 
   postClassStory: (message) => {
-    const trimmed = message.trim();
+    const trimmed = typeof message === 'string' ? message.trim() : '';
     const { classroom, authUser } = get();
     if (!trimmed || !classroom) return;
 
@@ -354,11 +362,19 @@ export const createClassroomAndSettingsSlice: PlatformSliceCreator<
   },
 
   updateFamilySettings: (patch) => {
-    set((s) => ({ family: { ...s.family, ...patch } }));
+    const safePatch = { ...patch };
+    if (safePatch.dailyLimitMinutes !== undefined) {
+      if (Number.isFinite(safePatch.dailyLimitMinutes)) {
+        safePatch.dailyLimitMinutes = Math.max(5, Math.min(240, Math.round(safePatch.dailyLimitMinutes)));
+      } else {
+        delete safePatch.dailyLimitMinutes;
+      }
+    }
+    set((s) => ({ family: { ...s.family, ...safePatch } }));
 
     const fid = get().cloudFamilyId;
     if (get().authUser && fid) {
-      void updateCloudFamilySettings(fid, patch);
+      void updateCloudFamilySettings(fid, safePatch);
     }
   },
 

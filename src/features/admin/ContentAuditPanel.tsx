@@ -14,22 +14,11 @@ import { buildContentAuditSnapshot } from '../../core/contentAuditCatalog';
 import type { GreekAudioId } from '../../core/greekAudioCatalog';
 import type { AesopFable, VocabularyWord } from '../../core/types';
 import { playGreekAudio } from '../../services/mythAudio';
-import { AlphabetAuditSection } from './audit/AlphabetAuditSection';
-import { GcseAuditSection } from './audit/GcseAuditSection';
-import { MiddleSchoolAuditSection } from './audit/MiddleSchoolAuditSection';
-import { QuestsAuditSection } from './audit/QuestsAuditSection';
-import { ScoringRulesSection } from './audit/ScoringRulesSection';
-import { StoriesAuditSection } from './audit/StoriesAuditSection';
-import { VocabAuditSection, type VocabFilter } from './audit/VocabAuditSection';
-
-type AuditSubTab =
-  | 'vocab'
-  | 'quests'
-  | 'alphabet'
-  | 'stories'
-  | 'middle_school'
-  | 'gcse'
-  | 'scoring';
+import {
+  ContentAuditTabPanels,
+  type AuditSubTab,
+} from './audit/ContentAuditTabPanels';
+import type { VocabFilter } from './audit/VocabAuditSection';
 
 interface ContentAuditPanelProps {
   cloudVocabularyWords: readonly VocabularyWord[];
@@ -242,54 +231,17 @@ export function ContentAuditPanel({
         ) : null}
       </div>
 
-      {subTab === 'vocab' ? (
-        <VocabAuditSection
-          snapshot={snapshot}
-          searchQuery={searchQuery}
-          vocabFilter={vocabFilter}
-          onVocabFilterChange={setVocabFilter}
-          brokenImages={brokenImages}
-          onImageError={handleImageError}
-          activeAudioId={activeAudioId}
-          onPlayAudio={handlePlayAudio}
-        />
-      ) : null}
-
-      {subTab === 'quests' ? (
-        <QuestsAuditSection
-          snapshot={snapshot}
-          searchQuery={searchQuery}
-          activeAudioId={activeAudioId}
-          onPlayAudio={handlePlayAudio}
-        />
-      ) : null}
-
-      {subTab === 'alphabet' ? (
-        <AlphabetAuditSection
-          snapshot={snapshot}
-          searchQuery={searchQuery}
-          activeAudioId={activeAudioId}
-          onPlayAudio={handlePlayAudio}
-        />
-      ) : null}
-
-      {subTab === 'stories' ? (
-        <StoriesAuditSection
-          snapshot={snapshot}
-          activeAudioId={activeAudioId}
-          onPlayAudio={handlePlayAudio}
-        />
-      ) : null}
-
-      {subTab === 'middle_school' ? (
-        <MiddleSchoolAuditSection snapshot={snapshot} searchQuery={searchQuery} />
-      ) : null}
-
-      {subTab === 'gcse' ? (
-        <GcseAuditSection snapshot={snapshot} searchQuery={searchQuery} />
-      ) : null}
-
-      {subTab === 'scoring' ? <ScoringRulesSection snapshot={snapshot} /> : null}
+      <ContentAuditTabPanels
+        subTab={subTab}
+        snapshot={snapshot}
+        searchQuery={searchQuery}
+        vocabFilter={vocabFilter}
+        onVocabFilterChange={setVocabFilter}
+        brokenImages={brokenImages}
+        onImageError={handleImageError}
+        activeAudioId={activeAudioId}
+        onPlayAudio={handlePlayAudio}
+      />
     </div>
   );
 }

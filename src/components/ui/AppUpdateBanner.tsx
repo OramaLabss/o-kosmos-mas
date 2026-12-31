@@ -91,7 +91,8 @@ export function AppUpdateBanner() {
     void clearCachesAndRestart();
   };
 
-  const isDismissed = deployedVersion !== null && dismissedVersion === deployedVersion;
+  const isDismissed =
+    dismissedVersion !== null && dismissedVersion === (deployedVersion ?? 'dismissed');
   if (!updateAvailable || isDismissed) {
     return null;
   }

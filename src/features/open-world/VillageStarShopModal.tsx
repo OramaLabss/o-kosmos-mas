@@ -68,7 +68,7 @@ export function VillageStarShopModal({
       <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         {VILLAGE_STAR_PROPS.map((prop) => {
           const unlocked = isVillagePropUnlocked(activeChild, prop);
-          const canAfford = (activeChild?.starBalance ?? 0) >= prop.starCost;
+          const canAfford = activeChild !== undefined && activeChild.starBalance >= prop.starCost;
 
           return (
             <div

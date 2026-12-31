@@ -43,7 +43,6 @@ const TRANSITION_KEYFRAMES_CSS = `
 `;
 
 function ensureTransitionStylesInjected(): void {
-  if (typeof document === 'undefined') return;
   if (document.getElementById(TRANSITION_STYLE_ID)) return;
   const styleEl = document.createElement('style');
   styleEl.id = TRANSITION_STYLE_ID;

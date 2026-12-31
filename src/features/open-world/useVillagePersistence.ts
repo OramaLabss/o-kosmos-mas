@@ -32,7 +32,9 @@ export function useVillagePersistence({
   // Load each child's isolated 3D village room (localStorage + EU Supabase public.child_rooms)
   useEffect(() => {
     if (!childId) return;
-    void loadRoomForChild(childId, authUserEmail);
+    void loadRoomForChild(childId, authUserEmail).catch(() => {
+      // Defensive guard against unexpected async rejection
+    });
     return () => {
       if (!isAuthenticated) clearAuthSession();
     };
@@ -44,14 +46,26 @@ export function useVillagePersistence({
     saveLocalRoomState(currentState, childId);
 
     if (!isAuthenticated) return;
+    let cancelled = false;
     setSyncStatus('syncing');
     const timer = window.setTimeout(() => {
-      void saveCloudRoomState(childId, currentState).then((ok) => {
-        setSyncStatus(ok ? 'synced' : 'local');
-      });
+      void saveCloudRoomState(childId, currentState)
+        .then((ok) => {
+          if (!cancelled) {
+            setSyncStatus(ok ? 'synced' : 'local');
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setSyncStatus('error');
+          }
+        });
     }, 700);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [currentState, childId, isAuthenticated, setSyncStatus]);
 
   const handleEnterPlayCorner = useCallback(() => {

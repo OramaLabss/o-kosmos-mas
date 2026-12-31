@@ -40,17 +40,20 @@ export const DAILY_LIMIT_PRESETS = [15, 30, 45, 60, 90];
 export const BEDTIME_PRESETS = ['19:00', '19:30', '20:00', '20:30'];
 
 export function getChildCurrentLevel(completedLevelIds: string[]): CurriculumLevel {
+  const safeCompleted = Array.isArray(completedLevelIds) ? completedLevelIds : [];
   return (
-    CURRICULUM_LEVELS.find((lvl) => !completedLevelIds.includes(lvl.id)) ??
+    CURRICULUM_LEVELS.find((lvl) => !safeCompleted.includes(lvl.id)) ??
     CURRICULUM_LEVELS[CURRICULUM_LEVELS.length - 1]
   );
 }
 
 export function formatTime12h(time24: string): string {
-  const [hStr, mStr] = time24.split(':');
-  const h = Number(hStr);
-  const m = Number(mStr);
-  if (Number.isNaN(h) || Number.isNaN(m)) return time24;
+  if (typeof time24 !== 'string') return '';
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time24.trim());
+  if (!match) return time24;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return time24;
   const period = h >= 12 ? 'PM' : 'AM';
   const hour12 = h % 12 === 0 ? 12 : h % 12;
   return `${hour12}:${String(m).padStart(2, '0')} ${period}`;

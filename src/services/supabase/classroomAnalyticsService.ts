@@ -42,7 +42,9 @@ export async function fetchClassroomAnalytics(params: {
   students: ClassroomStudentSummary[];
   localChildren: ChildProfile[];
 }): Promise<ClassroomAnalyticsBundle> {
-  const { classroomId, students, localChildren } = params;
+  const classroomId = params.classroomId;
+  const students = Array.isArray(params.students) ? params.students : [];
+  const localChildren = Array.isArray(params.localChildren) ? params.localChildren : [];
 
   // Live EU Supabase query when connected to a real cloud classroom
   if (supabase && isUuid(classroomId) && students.length > 0) {
@@ -51,92 +53,102 @@ export async function fetchClassroomAnalytics(params: {
       .filter((id) => isUuid(id));
 
     if (childIds.length > 0) {
-      const [progRes, scoresRes, storiesRes, souvRes] = await Promise.all([
-        supabase
-          .from('child_level_progress')
-          .select('child_id, level_id, completed, stars_earned')
-          .in('child_id', childIds),
-        supabase
-          .from('game_scores')
-          .select('child_id, game_type, score, accuracy, completed_at')
-          .in('child_id', childIds)
-          .order('completed_at', { ascending: false })
-          .limit(200),
-        supabase
-          .from('story_sessions')
-          .select('child_id, story_id, completed, updated_at')
-          .in('child_id', childIds),
-        supabase
-          .from('child_souvenirs')
-          .select('child_id, label_en, souvenir_type')
-          .in('child_id', childIds),
-      ]);
+      try {
+        const [progRes, scoresRes, storiesRes, souvRes] = await Promise.all([
+          supabase
+            .from('child_level_progress')
+            .select('child_id, level_id, completed, stars_earned')
+            .in('child_id', childIds),
+          supabase
+            .from('game_scores')
+            .select('child_id, game_type, score, accuracy, completed_at')
+            .in('child_id', childIds)
+            .order('completed_at', { ascending: false })
+            .limit(200),
+          supabase
+            .from('story_sessions')
+            .select('child_id, story_id, completed, updated_at')
+            .in('child_id', childIds),
+          supabase
+            .from('child_souvenirs')
+            .select('child_id, label_en, souvenir_type')
+            .in('child_id', childIds),
+        ]);
 
-      if (!progRes.error && !scoresRes.error && !storiesRes.error && !souvRes.error) {
-        const summaries: StudentAnalyticsSummary[] = students.map((st) => {
-          const cid = st.linkedChildId ?? st.id;
-          const progs = (progRes.data ?? []).filter((r) => r.child_id === cid);
-          const scores = (scoresRes.data ?? []).filter((r) => r.child_id === cid);
-          const stories = (storiesRes.data ?? []).filter((r) => r.child_id === cid && r.completed);
-          const souvs = (souvRes.data ?? []).filter((r) => r.child_id === cid);
+        if (!progRes.error && !scoresRes.error && !storiesRes.error && !souvRes.error) {
+          const summaries: StudentAnalyticsSummary[] = students.map((st) => {
+            const cid = st.linkedChildId ?? st.id;
+            const progs = (progRes.data ?? []).filter((r) => r.child_id === cid);
+            const scores = (scoresRes.data ?? []).filter((r) => r.child_id === cid);
+            const stories = (storiesRes.data ?? []).filter((r) => r.child_id === cid && r.completed);
+            const souvs = (souvRes.data ?? []).filter((r) => r.child_id === cid);
 
-          const levelsCompleted = progs.filter((p) => p.completed).length;
-          const totalStars = progs.reduce((acc, p) => acc + Number(p.stars_earned ?? 0), 0);
-          const accVals = scores
-            .map((s) => Number(s.accuracy))
-            .filter((n) => Number.isFinite(n) && n >= 0);
-          const avgAccuracyPct =
-            accVals.length > 0
-              ? Math.round((accVals.reduce((a, b) => a + b, 0) / accVals.length) * 100)
-              : 0;
-          const bestScore = scores.reduce((max, s) => Math.max(max, Number(s.score ?? 0)), 0);
+            const levelsCompleted = progs.filter((p) => p.completed).length;
+            const totalStars = progs.reduce((acc, p) => {
+              const stVal = Number(p.stars_earned ?? 0);
+              return acc + (Number.isFinite(stVal) ? stVal : 0);
+            }, 0);
+            const accVals = scores
+              .map((s) => Number(s.accuracy))
+              .filter((n) => Number.isFinite(n) && n >= 0);
+            const avgAccuracyPct =
+              accVals.length > 0
+                ? Math.round((accVals.reduce((a, b) => a + b, 0) / accVals.length) * 100)
+                : 0;
+            const bestScore = scores.reduce((max, s) => {
+              const scVal = Number(s.score ?? 0);
+              return Math.max(max, Number.isFinite(scVal) ? scVal : 0);
+            }, 0);
 
-          const freq = new Map<string, number>();
-          for (const sc of scores) {
-            const gt = String(sc.game_type ?? 'listen_match');
-            freq.set(gt, (freq.get(gt) ?? 0) + 1);
-          }
-          let topType = 'listen_match';
-          let topCount = -1;
-          for (const [k, v] of freq.entries()) {
-            if (v > topCount) {
-              topType = k;
-              topCount = v;
+            const freq = new Map<string, number>();
+            for (const sc of scores) {
+              const gt = String(sc.game_type ?? 'listen_match');
+              freq.set(gt, (freq.get(gt) ?? 0) + 1);
             }
-          }
+            let topType = 'listen_match';
+            let topCount = -1;
+            for (const [k, v] of freq.entries()) {
+              if (v > topCount) {
+                topType = k;
+                topCount = v;
+              }
+            }
 
+            return {
+              studentId: st.id,
+              displayName: st.displayName,
+              levelsCompleted,
+              totalStars,
+              gamesPlayed: scores.length,
+              avgAccuracyPct,
+              bestScore,
+              favoriteGame:
+                scores.length > 0 ? (GAME_TYPE_LABELS[topType] ?? topType) : 'Ready to explore',
+              storiesCompleted: new Set(stories.map((s) => s.story_id as string)).size,
+              souvenirLabels: souvs.map(
+                (s) => (s.label_en as string) || (s.souvenir_type as string),
+              ),
+              lastActiveLabel: scores[0]?.completed_at
+                ? formatRelativeTime(scores[0].completed_at as string)
+                : 'Joined class',
+            };
+          });
+
+          const accList = summaries.filter((s) => s.gamesPlayed > 0).map((s) => s.avgAccuracyPct);
           return {
-            studentId: st.id,
-            displayName: st.displayName,
-            levelsCompleted,
-            totalStars,
-            gamesPlayed: scores.length,
-            avgAccuracyPct,
-            bestScore,
-            favoriteGame:
-              scores.length > 0 ? (GAME_TYPE_LABELS[topType] ?? topType) : 'Ready to explore',
-            storiesCompleted: new Set(stories.map((s) => s.story_id as string)).size,
-            souvenirLabels: souvs.map(
-              (s) => (s.label_en as string) || (s.souvenir_type as string),
-            ),
-            lastActiveLabel: scores[0]?.completed_at
-              ? formatRelativeTime(scores[0].completed_at as string)
-              : 'Joined class',
+            source: 'cloud',
+            avgAccuracyPct:
+              accList.length > 0
+                ? Math.round(accList.reduce((a, b) => a + b, 0) / accList.length)
+                : 0,
+            totalLevelsCompleted: summaries.reduce((a, s) => a + s.levelsCompleted, 0),
+            totalGamesPlayed: summaries.reduce((a, s) => a + s.gamesPlayed, 0),
+            totalStoriesCompleted: summaries.reduce((a, s) => a + s.storiesCompleted, 0),
+            students: summaries,
           };
-        });
-
-        const accList = summaries.filter((s) => s.gamesPlayed > 0).map((s) => s.avgAccuracyPct);
-        return {
-          source: 'cloud',
-          avgAccuracyPct:
-            accList.length > 0
-              ? Math.round(accList.reduce((a, b) => a + b, 0) / accList.length)
-              : 0,
-          totalLevelsCompleted: summaries.reduce((a, s) => a + s.levelsCompleted, 0),
-          totalGamesPlayed: summaries.reduce((a, s) => a + s.gamesPlayed, 0),
-          totalStoriesCompleted: summaries.reduce((a, s) => a + s.storiesCompleted, 0),
-          students: summaries,
-        };
+        }
+      } catch {
+        // Degrade gracefully to local fallback below when offline
       }
     }
   }
@@ -232,11 +244,13 @@ export async function fetchClassroomHomeworkProgress(
           : null;
       const completed = Boolean(row.completed);
 
+      const rawStars = Number(row.stars_earned ?? 0);
+
       return {
         childId: String(row.child_id),
         levelId: String(row.level_id),
         completed,
-        starsEarned: Number(row.stars_earned ?? 0),
+        starsEarned: Number.isFinite(rawStars) ? rawStars : 0,
         bestScore: numericScore,
         completedAt: completed && row.updated_at ? String(row.updated_at) : null,
       };

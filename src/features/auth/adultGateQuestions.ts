@@ -11,7 +11,9 @@ export const ADULT_CHECK_QUESTIONS = [
 
 export function pickAdultQuestionIndex(excludeIndex?: number): number {
   if (ADULT_CHECK_QUESTIONS.length <= 1) return 0;
-  let next = Math.floor(Math.random() * ADULT_CHECK_QUESTIONS.length);
+  const randomBuf = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(randomBuf);
+  let next = randomBuf[0]! % ADULT_CHECK_QUESTIONS.length;
   if (excludeIndex !== undefined && next === excludeIndex) {
     next = (next + 1) % ADULT_CHECK_QUESTIONS.length;
   }
@@ -23,10 +25,9 @@ export function isValidAdultBirthYear(
   currentYear = new Date().getFullYear(),
 ): boolean {
   const trimmed = rawBirthYear.trim();
+  if (!/^\d{4}$/.test(trimmed)) return false;
   const parsedBirthYear = Number.parseInt(trimmed, 10);
   return (
-    trimmed.length === 4 &&
-    !Number.isNaN(parsedBirthYear) &&
     parsedBirthYear >= 1900 &&
     parsedBirthYear <= currentYear &&
     currentYear - parsedBirthYear >= 18
@@ -34,12 +35,11 @@ export function isValidAdultBirthYear(
 }
 
 export function isValidAdultMathAnswer(rawAnswer: string, questionIndex: number): boolean {
+  if (!Number.isInteger(questionIndex)) return false;
   const activeQuestion = ADULT_CHECK_QUESTIONS[questionIndex];
+  if (!activeQuestion) return false;
   const trimmed = rawAnswer.trim();
+  if (!/^\d+$/.test(trimmed)) return false;
   const parsedAnswer = Number.parseInt(trimmed, 10);
-  return (
-    Boolean(trimmed) &&
-    !Number.isNaN(parsedAnswer) &&
-    parsedAnswer === activeQuestion.a * activeQuestion.b
-  );
+  return parsedAnswer === activeQuestion.a * activeQuestion.b;
 }

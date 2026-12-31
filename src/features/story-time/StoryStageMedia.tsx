@@ -88,7 +88,7 @@ export function StoryStageMedia({
         src={activeImageSrc}
         alt={`${activeFable.titleEl} (${activeFable.title})`}
         decoding="async"
-        {...({ fetchpriority: 'high' } as Record<string, string>)}
+        fetchPriority="high"
         className={`relative h-full w-full object-cover transition-opacity duration-500 ease-out ${
           fadeInActive ? 'opacity-100' : 'opacity-0'
         }`}

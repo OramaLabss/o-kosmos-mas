@@ -22,13 +22,15 @@ interface ToastStoreState {
 
 export const useToastStore = create<ToastStoreState>((set) => ({
   toasts: [],
-  showToast: ({ message, subMessage, tone = 'olive', durationMs = 3200 }) => {
+  showToast: (input) => {
+    if (!input || typeof input.message !== 'string' || !input.message.trim()) return;
+    const { message, subMessage, tone = 'olive', durationMs = 3200 } = input;
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     set((s) => ({
       toasts: [...s.toasts.slice(-2), { id, message, subMessage, tone }],
     }));
-    if (durationMs > 0) {
-      window.setTimeout(() => {
+    if (Number.isFinite(durationMs) && durationMs > 0) {
+      globalThis.setTimeout(() => {
         set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
       }, durationMs);
     }

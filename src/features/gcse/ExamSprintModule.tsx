@@ -15,6 +15,14 @@ const VERDICT_OPTIONS: { value: ReadingVerdict; labelEl: string; labelEn: string
   { value: 'not_mentioned', labelEl: 'Δεν αναφέρεται', labelEn: 'Not Mentioned' },
 ];
 
+function normalizeGreekExamText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function ExamSprintModule({
   examPack,
   onComplete,
@@ -92,8 +100,10 @@ export function ExamSprintModule({
 
   const handleCheckTranslation = () => {
     if (!currentTranslation || translationChecked) return;
-    const assembled = placedTiles.map((t) => t.text).join(' ').trim();
-    const isRight = assembled === currentTranslation.expectedGreek.trim();
+    const assembled = placedTiles.map((t) => t.text).join(' ');
+    const isRight =
+      normalizeGreekExamText(assembled) ===
+      normalizeGreekExamText(currentTranslation.expectedGreek);
     setTranslationChecked(true);
     setTranslationCorrect(isRight);
     playTactileSfx(isRight ? 'sparkle' : 'owl');
@@ -135,8 +145,9 @@ export function ExamSprintModule({
           </div>
 
           <span className="rounded-xl border border-slate-600 bg-slate-900/80 px-3 py-1.5 text-xs font-bold text-amber-300">
-            {isReadingPart ? 'Part A: Reading' : 'Part B: Translation'} • {stepIndex + 1}/
-            {totalSteps}
+            {totalSteps === 0
+              ? 'No Tasks'
+              : `${isReadingPart ? 'Part A: Reading' : 'Part B: Translation'} • ${stepIndex + 1}/${totalSteps}`}
           </span>
         </div>
 
@@ -145,12 +156,38 @@ export function ExamSprintModule({
             className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300"
             style={{
               width: `${
-                ((stepIndex + (selectedVerdict || translationChecked ? 1 : 0)) / totalSteps) * 100
+                totalSteps > 0
+                  ? ((stepIndex + (selectedVerdict || translationChecked ? 1 : 0)) / totalSteps) *
+                    100
+                  : 0
               }%`,
             }}
           />
         </div>
       </div>
+
+      {totalSteps === 0 && (
+        <div className="rounded-2xl border border-slate-700/80 bg-[#10203D] p-6 text-center">
+          <p className="text-sm font-semibold text-slate-300">
+            No exam questions available in this pack.
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              onComplete({
+                levelId: examPack.levelId,
+                correctCount: 0,
+                totalCount: 0,
+                gameMode: examPack.levelId,
+                isHigher: examPack.levelId === 'gcse-exam-higher',
+              })
+            }
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow transition hover:bg-amber-300"
+          >
+            Finish Exam Sprint
+          </button>
+        </div>
+      )}
 
       {/* Part A: Reading Comprehension */}
       {isReadingPart && currentReading && (

@@ -7,6 +7,14 @@ import { supabase } from '../../lib/supabase';
 import { usePlatformStore } from '../../store/usePlatformStore';
 import { showToast } from '../../store/useToastStore';
 
+function safeDecodeErrorMessage(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export function AuthCallbackScreen() {
   const navigate = useNavigate();
   const setAuthSession = usePlatformStore((s) => s.setAuthSession);
@@ -54,6 +62,7 @@ export function AuthCallbackScreen() {
         failWithError('Cloud authentication is not configured in this environment.');
         return;
       }
+      const client = supabase;
 
       const url = new URL(window.location.href);
       const searchError =
@@ -63,7 +72,7 @@ export function AuthCallbackScreen() {
 
       if (searchError || hashError) {
         failWithError(
-          decodeURIComponent(
+          safeDecodeErrorMessage(
             searchError || hashError || 'Verification link is invalid or has expired.',
           ),
         );
@@ -71,7 +80,7 @@ export function AuthCallbackScreen() {
       }
 
       // 1. Check if Supabase client already detected/established the session from URL
-      const { data: existingData } = await supabase.auth.getSession();
+      const { data: existingData } = await client.auth.getSession();
       if (existingData.session?.user) {
         await finalizeUser(
           existingData.session.user.id,
@@ -84,7 +93,7 @@ export function AuthCallbackScreen() {
       const code = url.searchParams.get('code');
       if (code) {
         const { data: exchangeData, error: exchangeError } =
-          await supabase.auth.exchangeCodeForSession(code);
+          await client.auth.exchangeCodeForSession(code);
         if (exchangeData.session?.user) {
           await finalizeUser(
             exchangeData.session.user.id,
@@ -93,7 +102,7 @@ export function AuthCallbackScreen() {
           return;
         }
         // Re-check getSession in case detectSessionInUrl exchanged the code concurrently
-        const { data: retryData } = await supabase.auth.getSession();
+        const { data: retryData } = await client.auth.getSession();
         if (retryData.session?.user) {
           await finalizeUser(retryData.session.user.id, retryData.session.user.email ?? '');
           return;
@@ -107,29 +116,43 @@ export function AuthCallbackScreen() {
 
       // 3. Implicit/hash session detection via onAuthStateChange
       let resolved = false;
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
         if (resolved || !session?.user) return;
         resolved = true;
         if (timeoutId !== null) window.clearTimeout(timeoutId);
-        void finalizeUser(session.user.id, session.user.email ?? '');
+        void finalizeUser(session.user.id, session.user.email ?? '').catch(() => {
+          failWithError('We could not complete your sign-in. Please try signing in again.');
+        });
       });
       unsubscribeAuth = () => listener.subscription.unsubscribe();
 
-      timeoutId = window.setTimeout(async () => {
-        if (resolved || unmounted || !supabase) return;
-        const { data: lateCheck } = await supabase.auth.getSession();
-        if (lateCheck.session?.user) {
-          resolved = true;
-          await finalizeUser(lateCheck.session.user.id, lateCheck.session.user.email ?? '');
-          return;
-        }
-        failWithError(
-          'We could not verify this link. It may have expired or already been used.',
-        );
+      timeoutId = window.setTimeout(() => {
+        if (resolved || unmounted) return;
+        void (async () => {
+          try {
+            const { data: lateCheck } = await client.auth.getSession();
+            if (lateCheck.session?.user) {
+              resolved = true;
+              await finalizeUser(lateCheck.session.user.id, lateCheck.session.user.email ?? '');
+              return;
+            }
+            failWithError(
+              'We could not verify this link. It may have expired or already been used.',
+            );
+          } catch {
+            failWithError(
+              'We could not verify this link. Please check your connection and try again.',
+            );
+          }
+        })();
       }, 4500);
     };
 
-    void run();
+    void run().catch(() => {
+      failWithError(
+        'We could not verify this link. Please check your connection and try again.',
+      );
+    });
 
     return () => {
       unmounted = true;

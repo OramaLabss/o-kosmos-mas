@@ -89,7 +89,7 @@ export function parseCsvOrLines(raw: string): string[] {
 
 export function parseOptionalInt(raw: string): number | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed || !/^\d+$/.test(trimmed)) return null;
   const n = Number.parseInt(trimmed, 10);
   return Number.isNaN(n) || n < 1 ? null : n;
 }

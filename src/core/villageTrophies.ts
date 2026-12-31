@@ -143,9 +143,11 @@ export function isTrophyUnlockedForChild(
   child: Pick<ChildProfile, 'unlockedGifts'> | null | undefined,
   trophy: VillageTrophyDef,
 ): boolean {
-  if (!child) return false;
+  if (!child || !Array.isArray(child.unlockedGifts)) return false;
   return child.unlockedGifts.some(
-    (g) => g.toLowerCase() === trophy.giftNameEn.toLowerCase() || g === trophy.id,
+    (g) =>
+      typeof g === 'string' &&
+      (g.toLowerCase() === trophy.giftNameEn.toLowerCase() || g === trophy.id),
   );
 }
 

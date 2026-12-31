@@ -119,7 +119,9 @@ export function GcseOverviewGrid({
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all"
-                style={{ width: `${(masteredCount / GCSE_ALL_LEVEL_IDS.length) * 100}%` }}
+                style={{
+                  width: `${Math.min(100, Math.max(0, (masteredCount / Math.max(1, GCSE_ALL_LEVEL_IDS.length)) * 100))}%`,
+                }}
               />
             </div>
             <p className="mt-1.5 text-[11px] text-slate-400">
@@ -311,6 +313,7 @@ export function GcseOverviewGrid({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(['gcse-exam-foundation', 'gcse-exam-higher'] as const).map((examId) => {
             const pack = GCSE_EXAM_TASKS[examId];
+            if (!pack) return null;
             const unlocked = isModuleUnlocked(examId);
             const isHigher = examId === 'gcse-exam-higher';
             return (

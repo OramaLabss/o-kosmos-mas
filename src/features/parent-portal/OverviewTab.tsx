@@ -188,9 +188,13 @@ export function OverviewTab({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {childrenList.map((child) => {
               const isLinked = Boolean(child.classroomId);
-              const pct = Math.round(
-                (child.completedLevelIds.length / CURRICULUM_LEVELS.length) * 100,
-              );
+              const pct =
+                CURRICULUM_LEVELS.length > 0
+                  ? Math.min(
+                      100,
+                      Math.round((child.completedLevelIds.length / CURRICULUM_LEVELS.length) * 100),
+                    )
+                  : 0;
               const currentLevel = getChildCurrentLevel(child.completedLevelIds);
               return (
                 <MythCard

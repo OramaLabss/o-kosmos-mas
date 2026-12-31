@@ -35,6 +35,8 @@ export function StaffTab({ school, copiedSchoolCode, onCopySchoolJoinCode }: Sta
             tone: 'olive',
           });
         }
+      } catch {
+        setStaffError('Could not load school staff.');
       } finally {
         setLoadingStaff(false);
       }
@@ -53,6 +55,9 @@ export function StaffTab({ school, copiedSchoolCode, onCopySchoolJoinCode }: Sta
         }
         setStaffError(null);
         setStaffMembers(res.staff);
+      })
+      .catch(() => {
+        if (!cancelled) setStaffError('Could not load school staff.');
       })
       .finally(() => {
         if (!cancelled) setLoadingStaff(false);
@@ -88,6 +93,12 @@ export function StaffTab({ school, copiedSchoolCode, onCopySchoolJoinCode }: Sta
         tone: nextStatus === 'revoked' ? 'gold' : 'olive',
       });
       await loadStaff(false);
+    } catch {
+      showToast({
+        message: 'Could not update staff access',
+        subMessage: 'Please try again.',
+        tone: 'danger',
+      });
     } finally {
       setUpdatingStaffUserId(null);
     }

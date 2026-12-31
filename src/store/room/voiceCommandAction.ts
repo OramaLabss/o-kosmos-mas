@@ -18,10 +18,16 @@ export interface VoiceCommandActions {
 }
 
 export function runVoiceCommand(rawTranscript: string, actions: VoiceCommandActions): boolean {
+      if (typeof rawTranscript !== 'string') return false;
       const text = rawTranscript.toLowerCase().trim();
       if (!text) return false;
 
-      if (text.includes('undo') || text.includes('go back')) {
+      if (
+        text.includes('undo') ||
+        text.includes('go back') ||
+        text.includes('αναίρεση') ||
+        text.includes('πίσω')
+      ) {
         actions.undo();
         return true;
       }
