@@ -254,11 +254,11 @@ export function buildAlphabetAudits(vocab: readonly VocabAuditItem[]): AlphabetA
   // Alphabet audit
   const alphabet: AlphabetAuditItem[] = GREEK_ALPHABET_CURRICULUM.map((letter) => {
     const flags: AuditFlag[] = [];
-    const targetUpper = normalizeGreekLetters(letter.upper);
+    const targetLetter = normalizeGreekLetters(letter.upper).replace(/ς/g, 'σ');
 
     for (const tw of letter.targetWords) {
-      const norm = normalizeGreekLetters(tw.wordEl);
-      if (!norm.startsWith(targetUpper)) {
+      const norm = normalizeGreekLetters(tw.wordEl).replace(/ς/g, 'σ');
+      if (!norm.startsWith(targetLetter)) {
         flags.push({
           code: 'letter_mismatch',
           severity: 'error',
@@ -275,8 +275,8 @@ export function buildAlphabetAudits(vocab: readonly VocabAuditItem[]): AlphabetA
     }
 
     for (const dw of letter.distractorWords) {
-      const norm = normalizeGreekLetters(dw.wordEl);
-      if (norm.startsWith(targetUpper)) {
+      const norm = normalizeGreekLetters(dw.wordEl).replace(/ς/g, 'σ');
+      if (norm.startsWith(targetLetter)) {
         flags.push({
           code: 'letter_mismatch',
           severity: 'error',
@@ -286,8 +286,8 @@ export function buildAlphabetAudits(vocab: readonly VocabAuditItem[]): AlphabetA
     }
 
     for (const sw of letter.spotInWords) {
-      const norm = normalizeGreekLetters(sw.wordEl);
-      if (!norm.includes(targetUpper)) {
+      const norm = normalizeGreekLetters(sw.wordEl).replace(/ς/g, 'σ');
+      if (!norm.includes(targetLetter)) {
         flags.push({
           code: 'letter_mismatch',
           severity: 'error',

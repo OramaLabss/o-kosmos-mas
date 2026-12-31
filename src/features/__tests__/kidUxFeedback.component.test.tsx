@@ -145,43 +145,57 @@ describe('Kid UX feedback flows', () => {
     expect(screen.getByRole('button', { name: /Back to Odyssey Map/i })).toBeInTheDocument();
   });
 
-  it('plays Greek letter sound and animates letter for 1s to single-line slot in Greek Letter Builder', () => {
-    vi.useFakeTimers();
-    try {
-      vi.mocked(playGreekLetterAudio).mockClear();
+  it('plays Greek letter sound on tap and places lowercase letter via drag into generous drop zone in Greek Letter Builder', () => {
+    vi.mocked(playGreekLetterAudio).mockClear();
 
-      render(
-        <MemoryRouter initialEntries={['/kid/games?game=letter_builder&theme=colors']}>
-          <Routes>
-            <Route path="/kid/games" element={<MiniGamesScreen />} />
-          </Routes>
-        </MemoryRouter>,
-      );
+    render(
+      <MemoryRouter initialEntries={['/kid/games?game=letter_builder&theme=colors']}>
+        <Routes>
+          <Route path="/kid/games" element={<MiniGamesScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    );
 
-      const slotsRow = screen.getByLabelText('Word letter slots');
-      expect(slotsRow.className).toContain('flex-nowrap');
+    const slotsRow = screen.getByLabelText('Word letter slots');
+    expect(slotsRow.className).toContain('flex-nowrap');
 
-      const letterButtons = screen.getAllByRole('button', { name: /^Letter /i });
-      expect(letterButtons.length).toBeGreaterThan(0);
+    const letterButtons = screen.getAllByRole('button', { name: /^Letter /i });
+    expect(letterButtons.length).toBeGreaterThan(0);
+    expect(letterButtons.every((btn) => /^[α-ως]$/.test(btn.textContent ?? ''))).toBe(true);
 
-      fireEvent.click(letterButtons[0]!);
+    // Tapping a letter plays its sound without placing it into slot 1
+    fireEvent.pointerDown(letterButtons[0]!, { pointerId: 1, clientX: 150, clientY: 320, button: 0 });
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 151, clientY: 320 }));
+    });
+    expect(playGreekLetterAudio).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /Slot 1: .*drag out to remove/i })).not.toBeInTheDocument();
 
-      // Immediately plays the phonetic Greek letter sound
-      expect(playGreekLetterAudio).toHaveBeenCalledTimes(1);
+    // Dragging the letter into the generous word-slots box snaps it to slot 1
+    const dropZone = screen.getByTestId('letter-builder-drop-zone');
+    dropZone.getBoundingClientRect = () => ({
+      left: 100,
+      top: 100,
+      width: 300,
+      height: 100,
+      right: 400,
+      bottom: 200,
+      x: 100,
+      y: 100,
+      toJSON: () => ({}),
+    });
 
-      // Spawns the 1-second flying letter animation tile
-      const flyingTile = screen.getByTestId('flying-letter-tile');
-      expect(flyingTile.style.transition).toContain('1000ms');
+    fireEvent.pointerDown(letterButtons[0]!, { pointerId: 2, clientX: 150, clientY: 320, button: 0 });
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, clientX: 160, clientY: 140 }));
+    });
+    expect(screen.getByTestId('dragging-letter-ghost')).toBeInTheDocument();
 
-      // Lands in slot 1 after 1000ms
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-      expect(screen.queryByTestId('flying-letter-tile')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Slot 1: .*Tap to remove/i })).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2, clientX: 160, clientY: 140 }));
+    });
+    expect(screen.queryByTestId('dragging-letter-ghost')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Slot 1: .*drag out to remove/i })).toBeInTheDocument();
   });
 
   it('offers separate Colours, Shapes, and Mixed Agora Memory games with paint splatters and level scaling', () => {

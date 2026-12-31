@@ -5,6 +5,7 @@ import type { VocabThemeKey } from '../../../core/islandQuests';
 import {
   buildLetterBuilderRounds,
   calculateMiniGameStars,
+  formatGreekWordWithArticle,
   MINI_GAME_LEVEL_META,
   type LetterTile,
   type MiniGameLevel,
@@ -21,6 +22,7 @@ import { getTileVariantClass, LetterBuilderBoard } from './LetterBuilderBoard';
 import { MiniGameCompleteCard } from './MiniGameCompleteCard';
 import { MiniGameLevelSelector } from './MiniGameLevelSelector';
 import { useAutoAdvanceCountdown } from './useAutoAdvanceCountdown';
+import { useLetterDragAndDrop } from './useLetterDragAndDrop';
 
 interface GreekLetterBuilderGameProps {
   words: readonly VocabularyWord[];
@@ -63,6 +65,7 @@ export function GreekLetterBuilderGame({
   const slotsRef = useRef<(LetterTile | null)[]>(slots);
   const tileRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
   const slotRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const slotBoxRef = useRef<HTMLDivElement | null>(null);
 
   const {
     flyingLetters,
@@ -106,9 +109,10 @@ export function GreekLetterBuilderGame({
         setFirstTryCorrect((prev) => prev + 1);
         setStreak((prev) => prev + 1);
       }
+      const displayGreek = formatGreekWordWithArticle(round.word.id, round.word.wordEl);
       showToast({
         message: 'Μπράβο! +1 ★',
-        subMessage: `«${round.word.wordEl}» (${round.word.wordEn})`,
+        subMessage: `«${displayGreek}» (${round.word.wordEn})`,
         tone: 'olive',
       });
     } else {
@@ -152,25 +156,65 @@ export function GreekLetterBuilderGame({
     });
   };
 
-  const handleTileTap = (tile: LetterTile, tileIdx: number) => {
+  const handleDropTileToSlot = (tile: LetterTile, targetSlotIdx: number) => {
     if (!round || roundSolved || usedTileIds.has(tile.tileId)) return;
-    const emptyIdx = slots.findIndex((s, idx) => s === null && !inFlightSlotIndices.has(idx));
-    if (emptyIdx === -1) return;
-    launchLetterToSlot(tile, emptyIdx, getTileVariantClass(tileIdx), false);
+    if (slotsRef.current[targetSlotIdx] !== null || inFlightSlotIndices.has(targetSlotIdx)) return;
+
+    playGreekLetterAudio(tile.letter);
+    playTactileSfx('pop');
+    const nextSlots = [...slotsRef.current];
+    nextSlots[targetSlotIdx] = tile;
+    slotsRef.current = nextSlots;
+    setSlots(nextSlots);
+    setRoundMismatch(false);
+    evaluateCompletedSlots(nextSlots);
   };
 
-  const handleSlotTap = (slotIdx: number) => {
-    if (roundSolved || !slots[slotIdx] || inFlightSlotIndices.has(slotIdx)) return;
+  const handleMoveSlotToSlot = (fromSlotIdx: number, toSlotIdx: number) => {
+    if (!round || roundSolved) return;
+    const movingTile = slotsRef.current[fromSlotIdx];
+    if (!movingTile || slotsRef.current[toSlotIdx] !== null || inFlightSlotIndices.has(toSlotIdx)) {
+      return;
+    }
+
     playTactileSfx('pop');
-    const nextSlots = [...slots];
+    const nextSlots = [...slotsRef.current];
+    nextSlots[fromSlotIdx] = null;
+    nextSlots[toSlotIdx] = movingTile;
+    slotsRef.current = nextSlots;
+    setSlots(nextSlots);
+    setRoundMismatch(false);
+    evaluateCompletedSlots(nextSlots);
+  };
+
+  const handleRemoveFromSlot = (slotIdx: number) => {
+    if (roundSolved || !slotsRef.current[slotIdx] || inFlightSlotIndices.has(slotIdx)) return;
+    playTactileSfx('pop');
+    const nextSlots = [...slotsRef.current];
     nextSlots[slotIdx] = null;
     slotsRef.current = nextSlots;
     setSlots(nextSlots);
     setRoundMismatch(false);
   };
 
+  const { activeDrag, startTilePointerDown, startSlotPointerDown, cancelDrag } =
+    useLetterDragAndDrop({
+      disabled: roundSolved,
+      slots,
+      inFlightSlotIndices,
+      slotBoxRef,
+      slotRefs,
+      onTapLetter: (letter) => {
+        playGreekLetterAudio(letter);
+      },
+      onDropTileToSlot: handleDropTileToSlot,
+      onMoveSlotToSlot: handleMoveSlotToSlot,
+      onRemoveFromSlot: handleRemoveFromSlot,
+    });
+
   const handleClear = () => {
     if (!round || roundSolved) return;
+    cancelDrag();
     clearInFlightAnimations();
     playTactileSfx('pop');
     const cleared = Array(round.targetLetters.length).fill(null);
@@ -356,12 +400,16 @@ export function GreekLetterBuilderGame({
         usedTileIds={usedTileIds}
         inFlightSlotIndices={inFlightSlotIndices}
         hasActiveFlights={flyingLetters.length > 0}
+        activeDrag={activeDrag}
         roundSolved={roundSolved}
         roundMismatch={roundMismatch}
-        onTileTap={handleTileTap}
-        onSlotTap={handleSlotTap}
+        onTilePointerDown={startTilePointerDown}
+        onSlotPointerDown={startSlotPointerDown}
         onClear={handleClear}
         onHint={handleHint}
+        onRegisterSlotBoxRef={(el) => {
+          slotBoxRef.current = el;
+        }}
         onRegisterSlotRef={(idx, el) => {
           slotRefs.current[idx] = el;
         }}
@@ -391,7 +439,8 @@ export function GreekLetterBuilderGame({
                 aria-hidden="true"
               />
               <span className="truncate">
-                Μπράβο! «{round.word.wordEl}» = {round.word.wordEn}
+                Μπράβο! «{formatGreekWordWithArticle(round.word.id, round.word.wordEl)}» ={' '}
+                {round.word.wordEn}
               </span>
             </div>
             <MythButton
@@ -416,13 +465,13 @@ export function GreekLetterBuilderGame({
               draggable={false}
             />
             <span>
-              Αθηνά • Owl Hint: Σχεδόν έτοιμο! Πάτα ένα γράμμα από πάνω για αλλαγή ή Καθάρισε.
+              Αθηνά • Owl Hint: Σχεδόν έτοιμο! Σύρε ένα γράμμα έξω για αλλαγή ή πάτα Καθάρισε.
             </span>
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-aegean-navy-muted sm:text-[13.5px]">
             <Volume2 className="h-4 w-4 shrink-0 text-aegean-cobalt" aria-hidden="true" />
-            <span>Πάτα γράμματα για να σχηματίσεις τη λέξη • Tap tiles in order!</span>
+            <span>Σύρε τα γράμματα στις θέσεις τους • Drag letters into the word slots!</span>
           </div>
         )}
       </div>

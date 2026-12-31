@@ -218,13 +218,13 @@ export const SCORING_AND_VALIDATION_RULES: ScoringRuleAudit[] = [
   {
     id: 'mini-letter-builder',
     gameArea: 'Mini-Games — Greek Letter Builder',
-    ruleName: 'Normalized Uppercase Greek Tile Match',
+    ruleName: 'Normalized Lowercase Greek Tile Match',
     sourceFile: 'src/core/miniGamesEngine.ts',
     howAnswersAreValidated:
-      '`normalizeGreekLetters()` strips NFD accents/tonos/dialytika, converts final sigma `ς → σ`, uppercases, and keeps only `Α–Ω`. Child taps letter tiles in exact normalized order.',
+      '`normalizeGreekLetters()` strips NFD accents/tonos/dialytika, lowercases, keeps only `α–ω` and final sigma `ς` (normalizing trailing `σ → ς`). Child taps letter tiles in exact normalized order.',
     scoringThresholds: 'Each round requires exact normalized letter sequence match.',
     notes:
-      'Words with spaces or punctuation have non-Greek characters stripped before generating tiles (e.g. «Γεια σου» → `Γ Ε Ι Α Σ Ο Υ`).',
+      'Words with spaces or punctuation have non-Greek characters stripped before generating tiles (e.g. «Γεια σου» → `γ ε ι α σ ο υ`).',
   },
   {
     id: 'mini-agora-memory',

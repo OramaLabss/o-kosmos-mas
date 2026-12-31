@@ -5,6 +5,7 @@ import type { VocabThemeKey } from '../../../core/islandQuests';
 import {
   buildAgoraMemoryDeck,
   calculateMiniGameStars,
+  formatGreekWordWithArticle,
   MINI_GAME_LEVEL_META,
   type AgoraMemoryCard,
   type MiniGameLevel,
@@ -281,7 +282,7 @@ export function AgoraMemoryGame({
               <MemoryCardVisual word={card.word} themeKey={themeKey} size="card" />
               <div className="w-full min-w-0 leading-tight">
                 <div className="truncate text-[12px] font-black text-aegean-navy sm:text-[14px] [@media(max-height:520px)]:text-[11.5px]">
-                  {card.word.wordEl}
+                  {formatGreekWordWithArticle(card.word.id, card.word.wordEl)}
                 </div>
                 <div className="truncate text-[10.5px] font-bold text-aegean-navy-muted sm:text-[11.5px] [@media(max-height:520px)]:hidden">
                   {card.word.wordEn}
@@ -308,7 +309,7 @@ export function AgoraMemoryGame({
           <div className="flex min-w-0 items-center gap-2 text-[13.5px] font-black text-aegean-navy sm:text-[14px]">
             <CheckCircle2 className="h-5 w-5 shrink-0 stroke-[2.6] text-olive-green" aria-hidden="true" />
             <span className="truncate">
-              Μπράβο! Ταίριαξες «{lastMatchedWord.wordEl}» ({lastMatchedWord.wordEn})!
+              Μπράβο! Ταίριαξες «{formatGreekWordWithArticle(lastMatchedWord.id, lastMatchedWord.wordEl)}» ({lastMatchedWord.wordEn})!
             </span>
           </div>
         ) : hadRecentMismatch ? (

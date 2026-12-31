@@ -58,9 +58,9 @@ const {
     word
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
-      .replace(/ς/g, 'σ')
-      .toUpperCase()
-      .replace(/[^Α-Ω]/g, '');
+      .toLowerCase()
+      .replace(/[^α-ως]/g, '')
+      .replace(/([α-ω])σ$/g, '$1ς');
   const seededShuffle = <T,>(items: readonly T[], seed?: number): T[] => {
     const arr = [...items];
     let s = seed ?? 17;
@@ -96,6 +96,7 @@ vi.mock('../memoryPairsEngine', () => ({
   buildAgoraMemoryDeck: () => mockBuildAgoraMemoryDeck(),
   COLOR_WORD_DIFFICULTY_ORDER: ['word_mple'],
   DEFAULT_VOCABULARY_WORDS: mockDefaultWords,
+  getLetterBuilderDifficultyScore: (w: VocabularyWord) => mockNormalizeGreekLetters(w.wordEl).length,
   getWordDifficultyScore: (w: VocabularyWord) => mockNormalizeGreekLetters(w.wordEl).length,
   isColorWordId: (id: string) => id === 'word_mple',
   isShapeWordId: (id: string) => id === 'word_kyklos',
@@ -249,10 +250,12 @@ describe('miniGamesEngine', () => {
       expect(buildLetterBuilderRounds(mockDefaultWords, -2, 1)).toEqual([]);
     });
 
-    it('normalizes diacritics and final sigma when building target letters', () => {
+    it('normalizes diacritics to lowercase with final sigma and lowercase distractors', () => {
       const words = [makeWord('word_acc', 'Ήλιος', 'Sun', null)];
       const [round] = buildLetterBuilderRounds(words, 1, 5, 1);
-      expect(round.targetLetters).toEqual(['Η', 'Λ', 'Ι', 'Ο', 'Σ']);
+      expect(round.targetLetters).toEqual(['η', 'λ', 'ι', 'ο', 'ς']);
+      expect(round.tiles.every((t) => /^[α-ως]$/.test(t.letter))).toBe(true);
+      expect(round.tiles.some((t) => t.letter === 'σ')).toBe(false);
     });
   });
 

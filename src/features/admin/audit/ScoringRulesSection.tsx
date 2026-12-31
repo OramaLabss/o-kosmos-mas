@@ -18,8 +18,8 @@ export function ScoringRulesSection({ snapshot }: ScoringRulesSectionProps) {
         </h3>
         <p className="mt-0.5 text-xs font-semibold text-aegean-navy-muted">
           Test how <code className="font-mono">normalizeGreekLetters()</code> strips accents,
-          converts final sigma (<code className="font-mono">ς → Σ</code>), and builds answer
-          tiles.
+          lowercases letters, preserves final sigma (<code className="font-mono">ς</code>), and
+          builds answer tiles.
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
           <input

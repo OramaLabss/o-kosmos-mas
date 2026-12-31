@@ -68,6 +68,12 @@ vi.mock('../../../../core/miniGamesEngine', () => ({
   buildListenMatchRounds: (...args: [readonly VocabularyWord[], number, number]) =>
     mockBuildRounds(...args),
   calculateMiniGameStars: (...args: [number, number]) => mockCalcStars(...args),
+  formatGreekWordWithArticle: (_id: string, wordEl: string) => wordEl,
+}));
+
+vi.mock('../../../../store/useLearningPrefsStore', () => ({
+  useLearningPrefsStore: (selector: (s: { showPhoneticHints: boolean }) => boolean) =>
+    selector({ showPhoneticHints: true }),
 }));
 
 vi.mock('../../../../services/mythAudio', () => ({

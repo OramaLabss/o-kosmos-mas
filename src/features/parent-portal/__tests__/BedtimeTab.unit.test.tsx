@@ -10,10 +10,21 @@ const showToastMock = vi.fn<
 >();
 
 vi.mock('lucide-react', () => ({
+  BookOpen: () => <span data-testid="icon-book" />,
   Clock: () => <span data-testid="icon-clock" />,
   KeyRound: () => <span data-testid="icon-key" />,
   Lock: () => <span data-testid="icon-lock" />,
   Moon: () => <span data-testid="icon-moon" />,
+}));
+
+const setShowPhoneticHintsMock = vi.fn<(enabled: boolean) => void>();
+vi.mock('../../../store/useLearningPrefsStore', () => ({
+  useLearningPrefsStore: (
+    selector: (s: {
+      showPhoneticHints: boolean;
+      setShowPhoneticHints: (enabled: boolean) => void;
+    }) => unknown,
+  ) => selector({ showPhoneticHints: false, setShowPhoneticHints: setShowPhoneticHintsMock }),
 }));
 
 vi.mock('../../../components/ui/CloudAccountGdprPanel', () => ({

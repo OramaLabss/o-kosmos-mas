@@ -17,10 +17,11 @@ vi.mock('../../../../components/ui/MythPrimitives', () => ({
 vi.mock('../../../../core/miniGamesEngine', () => ({
   normalizeGreekLetters: (raw: string) =>
     raw
-      .toUpperCase()
-      .replaceAll('ς', 'Σ')
-      .replaceAll('Έ', 'Ε')
-      .replace(/[^Α-Ω]/g, ''),
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^α-ως]/g, '')
+      .replace(/([α-ω])σ$/g, '$1ς'),
 }));
 
 import { ScoringRulesSection } from '../ScoringRulesSection';
@@ -55,8 +56,8 @@ describe('ScoringRulesSection', () => {
 
     fireEvent.change(input, { target: { value: 'ΑΒ' } });
     expect(input.value).toBe('ΑΒ');
-    expect(screen.getByText('Α')).toBeTruthy();
-    expect(screen.getByText('Β')).toBeTruthy();
+    expect(screen.getByText('α')).toBeTruthy();
+    expect(screen.getByText('β')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset Sample' }));
     expect(input.value).toBe('Καλημέρα! Γεια σου, λαγός');
