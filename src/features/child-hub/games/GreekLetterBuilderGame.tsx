@@ -13,9 +13,15 @@ import {
 } from '../../../core/miniGamesEngine';
 import type { MiniGameResult, VocabularyWord } from '../../../core/types';
 import {
+  pickHintAudioId,
+  pickPraiseAudioId,
+  pickStreakAudioId,
+  pickTryAgainAudioId,
   playGreekAudio,
+  playGreekAudioSequence,
   playGreekLetterAudio,
   playTactileSfx,
+  stopGreekAudio,
 } from '../../../services/mythAudio';
 import { showToast } from '../../../store/useToastStore';
 import { FlyingLetterOverlay, useFlyingLetters } from './FlyingLetterOverlay';
@@ -60,9 +66,11 @@ export function GreekLetterBuilderGame({
     rounds[0] ? Array(rounds[0].targetLetters.length).fill(null) : [],
   );
   const [roundSolved, setRoundSolved] = useState(false);
+  const [celebrationAudioDone, setCelebrationAudioDone] = useState(false);
   const [awaitingTonos, setAwaitingTonos] = useState(false);
   const [tonosPlacedIdx, setTonosPlacedIdx] = useState<number | null>(null);
   const [roundMismatch, setRoundMismatch] = useState(false);
+  const [mismatchCount, setMismatchCount] = useState(0);
   const [roundHadMistake, setRoundHadMistake] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [firstTryCorrect, setFirstTryCorrect] = useState(0);
@@ -76,25 +84,24 @@ export function GreekLetterBuilderGame({
   const slotRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const slotBoxRef = useRef<HTMLDivElement | null>(null);
 
-  const {
-    flyingLetters,
-    inFlightTileIds,
-    inFlightSlotIndices,
-    startLetterFlight,
-    clearInFlightAnimations,
-  } = useFlyingLetters();
+  const { flyingLetters, inFlightTileIds, inFlightSlotIndices, startLetterFlight, clearInFlightAnimations } =
+    useFlyingLetters();
 
-  useEffect(() => {
-    slotsRef.current = slots;
-  }, [slots]);
-
-  useEffect(() => {
-    startTimeRef.current = Date.now();
-  }, []);
+  useEffect(() => { slotsRef.current = slots; }, [slots]);
+  useEffect(() => { startTimeRef.current = Date.now(); }, []);
 
   const round = rounds[roundIndex];
+  const roundWordId = round?.word.id;
   const isLastRound = roundIndex >= rounds.length - 1;
   const levelMeta = MINI_GAME_LEVEL_META[gameLevel];
+
+  useEffect(() => {
+    if (completedResult || !roundWordId) return;
+    playGreekAudio(roundWordId);
+    return () => {
+      stopGreekAudio();
+    };
+  }, [roundWordId, roundIndex, seed, gameLevel, completedResult]);
 
   const usedTileIds = useMemo(() => {
     const ids = new Set<string>(inFlightTileIds);
@@ -104,16 +111,22 @@ export function GreekLetterBuilderGame({
     return ids;
   }, [slots, inFlightTileIds]);
 
-  const markRoundSolved = () => {
+  const markRoundSolved = (initialDelayMs = 0) => {
     if (!round) return;
-    playGreekAudio('ui_bravo');
+    const nextStreak = !roundHadMistake ? streak + 1 : streak;
+    const praiseId = !roundHadMistake && nextStreak >= 3 ? pickStreakAudioId() : pickPraiseAudioId();
     setAwaitingTonos(false);
     setRoundSolved(true);
+    setCelebrationAudioDone(false);
     setRoundMismatch(false);
     if (!roundHadMistake) {
       setFirstTryCorrect((prev) => prev + 1);
-      setStreak((prev) => prev + 1);
+      setStreak(nextStreak);
     }
+    playGreekAudioSequence([praiseId, round.word.id], {
+      initialDelayMs,
+      onComplete: () => setCelebrationAudioDone(true),
+    });
     const displayGreek = formatGreekWordWithArticle(round.word.id, round.word.wordEl);
     showToast({
       message: 'Μπράβο! +1 ★',
@@ -134,13 +147,14 @@ export function GreekLetterBuilderGame({
         setAwaitingTonos(true);
         setRoundMismatch(false);
         playTactileSfx('sparkle');
-        playGreekAudio(round.word.id);
+        playGreekAudioSequence(['ui_tonos_prompt', round.word.id], { initialDelayMs: 320 });
       } else {
-        markRoundSolved();
+        markRoundSolved(320);
       }
     } else {
-      playGreekAudio('ui_prospathise_xana');
+      playGreekAudioSequence([pickTryAgainAudioId(), round.word.id], { initialDelayMs: 320 });
       setRoundMismatch(true);
+      setMismatchCount((prev) => prev + 1);
       setRoundHadMistake(true);
       setStreak(0);
     }
@@ -151,13 +165,23 @@ export function GreekLetterBuilderGame({
     const tonosIdx = getTonosTargetIndex(round.word.wordEl);
     if (slotIdx === tonosIdx) {
       setTonosPlacedIdx(slotIdx);
-      markRoundSolved();
+      markRoundSolved(0);
     } else {
       setAttempts((prev) => prev + 1);
       setRoundHadMistake(true);
       setStreak(0);
-      playGreekAudio('ui_prospathise_xana');
+      playGreekAudioSequence([pickTryAgainAudioId(), round.word.id]);
     }
+  };
+
+  const resetRoundFlags = () => {
+    setRoundSolved(false);
+    setCelebrationAudioDone(false);
+    setAwaitingTonos(false);
+    setTonosPlacedIdx(null);
+    setRoundMismatch(false);
+    setMismatchCount(0);
+    setRoundHadMistake(false);
   };
 
   const launchLetterToSlot = (
@@ -167,8 +191,12 @@ export function GreekLetterBuilderGame({
     withSparkle: boolean,
     baseSlotsOverride?: (LetterTile | null)[],
   ) => {
-    playGreekLetterAudio(tile.letter);
-    if (withSparkle) playTactileSfx('sparkle');
+    if (withSparkle) {
+      playTactileSfx('sparkle');
+      playGreekAudio(pickHintAudioId());
+    } else {
+      playGreekLetterAudio(tile.letter);
+    }
 
     if (baseSlotsOverride) {
       slotsRef.current = baseSlotsOverride;
@@ -289,13 +317,7 @@ export function GreekLetterBuilderGame({
     if (!candidateTile) return;
 
     setHintsUsed((prev) => prev + 1);
-    launchLetterToSlot(
-      candidateTile,
-      targetIdx,
-      getTileVariantClass(candidateIdx),
-      true,
-      nextSlots,
-    );
+    launchLetterToSlot(candidateTile, targetIdx, getTileVariantClass(candidateIdx), true, nextSlots);
   };
 
   const resetForLevel = (nextLevel: MiniGameLevel) => {
@@ -310,18 +332,13 @@ export function GreekLetterBuilderGame({
       : [];
     slotsRef.current = initialSlots;
     setSlots(initialSlots);
-    setRoundSolved(false);
-    setAwaitingTonos(false);
-    setTonosPlacedIdx(null);
-    setRoundMismatch(false);
-    setRoundHadMistake(false);
+    resetRoundFlags();
     setAttempts(0);
     setFirstTryCorrect(0);
     setHintsUsed(0);
     setStreak(0);
     setCompletedResult(null);
     startTimeRef.current = Date.now();
-    if (nextRounds[0]) playGreekAudio(nextRounds[0].word.id);
   };
 
   const handleNextOrFinish = () => {
@@ -334,10 +351,7 @@ export function GreekLetterBuilderGame({
       const nextSlots = nextRound ? Array(nextRound.targetLetters.length).fill(null) : [];
       slotsRef.current = nextSlots;
       setSlots(nextSlots);
-      setRoundSolved(false);
-      setRoundMismatch(false);
-      setRoundHadMistake(false);
-      if (nextRound) playGreekAudio(nextRound.word.id);
+      resetRoundFlags();
       return;
     }
 
@@ -365,7 +379,7 @@ export function GreekLetterBuilderGame({
     onComplete(result);
   };
 
-  const autoAdvanceSeconds = useAutoAdvanceCountdown(roundSolved, handleNextOrFinish, 5);
+  const autoAdvanceSeconds = useAutoAdvanceCountdown(roundSolved && celebrationAudioDone, handleNextOrFinish, 4);
 
   if (completedResult) {
     const nextLevel = gameLevel < 3 ? ((gameLevel + 1) as MiniGameLevel) : null;
@@ -444,20 +458,15 @@ export function GreekLetterBuilderGame({
         tonosPlacedIdx={tonosPlacedIdx}
         roundSolved={roundSolved}
         roundMismatch={roundMismatch}
+        mismatchCount={mismatchCount}
         onTilePointerDown={startTilePointerDown}
         onSlotPointerDown={startSlotPointerDown}
         onTonosTap={handleTonosTap}
         onClear={handleClear}
         onHint={handleHint}
-        onRegisterSlotBoxRef={(el) => {
-          slotBoxRef.current = el;
-        }}
-        onRegisterSlotRef={(idx, el) => {
-          slotRefs.current[idx] = el;
-        }}
-        onRegisterTileRef={(tileId, el) => {
-          tileRefs.current.set(tileId, el);
-        }}
+        onRegisterSlotBoxRef={(el) => { slotBoxRef.current = el; }}
+        onRegisterSlotRef={(idx, el) => { slotRefs.current[idx] = el; }}
+        onRegisterTileRef={(tileId, el) => { tileRefs.current.set(tileId, el); }}
       />
 
       <FlyingLetterOverlay flyingLetters={flyingLetters} />

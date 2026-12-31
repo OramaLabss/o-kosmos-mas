@@ -47,6 +47,11 @@ vi.mock('../../../../store/useLearningPrefsStore', () => ({
     }),
 }));
 
+vi.mock('../FireworksCelebrationOverlay', () => ({
+  FireworksCelebrationOverlay: ({ active }: { active: boolean }) =>
+    active ? <div data-testid="fireworks-overlay" /> : null,
+}));
+
 vi.mock('../MemoryCardVisual', () => ({
   MemoryCardVisual: ({ word }: { word: { wordEn: string } }) => (
     <div data-testid="memory-visual">{word.wordEn}</div>
@@ -257,8 +262,39 @@ describe('LetterBuilderBoard', () => {
     expect(screen.getByTestId('dragging-letter-ghost').textContent).toBe('τ');
     expect(screen.getByTestId('letter-builder-drop-zone').className).toContain('bg-aegean-sky-soft/60');
     expect(screen.getByLabelText('Word letter slots').className).toContain('gap-1 sm:gap-2');
+    expect(screen.getByLabelText('Word letter slots').className).toContain('myth-shake-x');
+    // Slot 1 ('γ') does not match target letter 'κ' -> terracotta highlight
     expect(
       screen.getByRole('button', { name: 'Slot 1: γ. Tap to hear, drag out to remove' }).className,
+    ).toContain('border-terracotta');
+
+    // Matching slot on mismatch receives soft olive-green border
+    rerender(
+      <LetterBuilderBoard
+        round={baseRound}
+        levelLabelEn="Easy"
+        slots={[baseTiles[0]!, baseTiles[2]!, null, null]}
+        usedTileIds={new Set(['t0', 't2'])}
+        inFlightSlotIndices={new Set()}
+        hasActiveFlights={false}
+        activeDrag={null}
+        roundSolved={false}
+        roundMismatch
+        mismatchCount={2}
+        onTilePointerDown={vi.fn<() => void>()}
+        onSlotPointerDown={vi.fn<() => void>()}
+        onClear={vi.fn<() => void>()}
+        onHint={vi.fn<() => void>()}
+        onRegisterSlotBoxRef={vi.fn<() => void>()}
+        onRegisterSlotRef={vi.fn<() => void>()}
+        onRegisterTileRef={vi.fn<() => void>()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Slot 1: γ. Tap to hear, drag out to remove' }).className,
+    ).toContain('border-olive-green');
+    expect(
+      screen.getByRole('button', { name: 'Slot 2: τ. Tap to hear, drag out to remove' }).className,
     ).toContain('border-terracotta');
 
     // Dragging slot outside highlights drop zone with terracotta border
@@ -315,7 +351,9 @@ describe('LetterBuilderBoard', () => {
       />,
     );
 
-    expect((screen.getByRole('button', { name: 'Άκουσε • Listen' }) as HTMLButtonElement).disabled).toBe(true);
+    // Solved state keeps Listen enabled, shows fireworks, and disables Clear, Hint, slots, and tiles
+    expect((screen.getByRole('button', { name: 'Άκουσε • Listen' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByTestId('fireworks-overlay')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Καθάρισε • Clear' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Βοήθεια • Hint' }) as HTMLButtonElement).disabled).toBe(true);
     expect(

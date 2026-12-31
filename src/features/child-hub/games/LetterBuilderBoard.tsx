@@ -11,6 +11,7 @@ import {
   type LetterTile,
 } from '../../../core/miniGamesEngine';
 import { useLearningPrefsStore } from '../../../store/useLearningPrefsStore';
+import { FireworksCelebrationOverlay } from './FireworksCelebrationOverlay';
 import { MemoryCardVisual } from './MemoryCardVisual';
 import type { ActiveLetterDrag } from './useLetterDragAndDrop';
 
@@ -41,6 +42,7 @@ export interface LetterBuilderBoardProps {
   tonosPlacedIdx?: number | null;
   roundSolved: boolean;
   roundMismatch: boolean;
+  mismatchCount?: number;
   onTilePointerDown: (
     e: React.PointerEvent<HTMLButtonElement>,
     tile: LetterTile,
@@ -73,6 +75,7 @@ export function LetterBuilderBoard({
   tonosPlacedIdx = null,
   roundSolved,
   roundMismatch,
+  mismatchCount = 0,
   onTilePointerDown,
   onSlotPointerDown,
   onTonosTap,
@@ -96,7 +99,8 @@ export function LetterBuilderBoard({
   );
 
   return (
-    <div className="mt-3 flex flex-col gap-3.5">
+    <div className="relative mt-3 flex flex-col gap-3.5">
+      <FireworksCelebrationOverlay active={roundSolved} burstKey={round.word.id} />
       <div className="flex flex-col gap-3 rounded-2xl border-2 border-aegean-border bg-aegean-mist p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <div className="flex min-w-0 items-center gap-3.5">
           <MemoryCardVisual word={round.word} themeKey={themeKey} size="clue" />
@@ -139,12 +143,9 @@ export function LetterBuilderBoard({
         <MythButton
           variant="cobalt"
           size="kid"
-          disabled={roundSolved}
           audioId={round.word.id}
           icon={<Volume2 className="h-5 w-5 stroke-[2.6] sm:h-6 sm:w-6" />}
-          className={`min-h-[48px] w-full shrink-0 sm:min-h-[52px] sm:w-auto sm:min-w-[200px] ${
-            roundSolved ? 'opacity-50' : ''
-          }`}
+          className="min-h-[48px] w-full shrink-0 sm:min-h-[52px] sm:w-auto sm:min-w-[200px]"
         >
           Άκουσε • Listen
         </MythButton>
@@ -163,7 +164,10 @@ export function LetterBuilderBoard({
         }`}
       >
         <div
-          className={`flex w-full flex-nowrap items-center justify-center ${slotGapClass}`}
+          key={roundMismatch ? `slots-shake-${mismatchCount}` : 'slots-steady'}
+          className={`flex w-full flex-nowrap items-center justify-center ${slotGapClass} ${
+            roundMismatch ? 'myth-shake-x' : ''
+          }`}
           aria-label="Word letter slots"
         >
           {article ? (
@@ -230,7 +234,9 @@ export function LetterBuilderBoard({
                         ? 'border-dashed border-aegean-cobalt/60 bg-aegean-mist/60 text-aegean-navy-muted opacity-40 shadow-none'
                         : isFilled
                           ? roundMismatch
-                            ? 'myth-tactile border-terracotta bg-olympus-cream text-aegean-navy shadow-[0_4px_0_#B45309]'
+                            ? placed.letter === round.targetLetters[idx]
+                              ? 'myth-tactile border-olive-green bg-olive-tint text-aegean-navy shadow-[0_4px_0_#15803D]'
+                              : 'myth-tactile border-terracotta bg-olympus-cream text-aegean-navy shadow-[0_4px_0_#B45309]'
                             : 'myth-tactile myth-btn-white'
                           : isDropTarget
                             ? 'scale-105 border-aegean-cobalt bg-aegean-sky-soft text-aegean-cobalt ring-2 ring-aegean-cobalt/40 shadow-none'

@@ -4,12 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockPlayGreekAudio,
+  mockPlayGreekAudioSequence,
   mockPlayGreekLetterAudio,
   mockPlayTactileSfx,
   mockSetAudioMuted,
   mockTrackEvent,
 } = vi.hoisted(() => ({
   mockPlayGreekAudio: vi.fn<(audioId: string) => void>(),
+  mockPlayGreekAudioSequence: vi.fn<
+    (ids: readonly string[], options?: { onComplete?: () => void }) => () => void
+  >((_ids, options) => {
+    options?.onComplete?.();
+    return () => {};
+  }),
   mockPlayGreekLetterAudio: vi.fn<(letter: string) => void>(),
   mockPlayTactileSfx: vi.fn<(sfx: string) => void>(),
   mockSetAudioMuted: vi.fn<(muted: boolean) => void>(),
@@ -18,6 +25,14 @@ const {
 
 vi.mock('../../../../services/mythAudio', () => ({
   playGreekAudio: (...args: [string]) => mockPlayGreekAudio(...args),
+  playGreekAudioSequence: (
+    ids: readonly string[],
+    options?: { onComplete?: () => void },
+  ) => mockPlayGreekAudioSequence(ids, options),
+  pickPraiseAudioId: () => 'ui_bravo',
+  pickTryAgainAudioId: () => 'ui_prospathise_xana',
+  pickStreakAudioId: () => 'ui_streak_01',
+  pickHintAudioId: () => 'ui_hint_01',
   playGreekLetterAudio: (...args: [string]) => mockPlayGreekLetterAudio(...args),
   playTactileSfx: (...args: [string]) => mockPlayTactileSfx(...args),
   setAudioMuted: (...args: [boolean]) => mockSetAudioMuted(...args),
@@ -234,6 +249,11 @@ describe('Mini-Games full user journeys', () => {
       window.clearTimeout(id);
     });
     mockPlayGreekAudio.mockReset();
+    mockPlayGreekAudioSequence.mockReset();
+    mockPlayGreekAudioSequence.mockImplementation((_ids, options) => {
+      options?.onComplete?.();
+      return () => {};
+    });
     mockPlayGreekLetterAudio.mockReset();
     mockPlayTactileSfx.mockReset();
     mockTrackEvent.mockReset();
@@ -310,11 +330,12 @@ describe('Mini-Games full user journeys', () => {
       mockPlayGreekLetterAudio.mockClear();
       solveCurrentBuilderRound(SHORT_BUILDER_WORDS);
 
-      // Every dragged letter played its phonics sound and immediately solved the word
+      // Every dragged letter played its phonics sound, showed fireworks, and started 4s countdown
       expect(mockPlayGreekLetterAudio).toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: /\(5s\)/ })).toBeTruthy();
+      expect(screen.getByTestId('fireworks-celebration-overlay')).toBeTruthy();
+      expect(screen.getByRole('button', { name: /\(4s\)/ })).toBeTruthy();
 
-      // Auto-advance after 5s countdown
+      // Auto-advance after countdown
       advanceAutoCountdown5s();
     }
 
