@@ -113,7 +113,7 @@ test.describe('Full-Stack Auth & Family Persistence (Local GoTrue + Postgres)', 
     await page.locator('#first-explorer-age').selectOption('6');
     await page.getByRole('button', { name: /Create First Explorer/i }).click();
 
-    await expect(page.getByText(childName)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(childName, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 
     // Confirm real Postgres persistence
     const dbChildren = await queryRest<{ id: string; family_id: string; display_name: string }>(
@@ -125,7 +125,7 @@ test.describe('Full-Stack Auth & Family Persistence (Local GoTrue + Postgres)', 
 
     // Reload page and confirm true Postgres hydration
     await page.reload();
-    await expect(page.getByText(childName)).toBeVisible({ timeout: 12_000 });
+    await expect(page.getByText(childName, { exact: true }).first()).toBeVisible({ timeout: 12_000 });
 
     // Switch into child profile -> Kid Hub
     await page.getByText(childName).first().click();

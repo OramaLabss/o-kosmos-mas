@@ -22,25 +22,31 @@ describe('adultGateQuestions', () => {
   });
 
   describe('pickAdultQuestionIndex', () => {
-    it('returns an index within bounds derived from Math.random', () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0);
+    const mockCryptoValue = (val: number) =>
+      vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
+        (arr as Uint32Array)[0] = val;
+        return arr;
+      });
+
+    it('returns an index within bounds derived from crypto.getRandomValues', () => {
+      mockCryptoValue(0);
       expect(pickAdultQuestionIndex()).toBe(0);
 
-      vi.spyOn(Math, 'random').mockReturnValue(0.9999);
+      mockCryptoValue(ADULT_CHECK_QUESTIONS.length - 1);
       expect(pickAdultQuestionIndex()).toBe(ADULT_CHECK_QUESTIONS.length - 1);
     });
 
     it('advances cyclically when random matches excludeIndex', () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0);
+      mockCryptoValue(0);
       expect(pickAdultQuestionIndex(0)).toBe(1);
 
       const lastIdx = ADULT_CHECK_QUESTIONS.length - 1;
-      vi.spyOn(Math, 'random').mockReturnValue(0.9999);
+      mockCryptoValue(lastIdx);
       expect(pickAdultQuestionIndex(lastIdx)).toBe(0);
     });
 
     it('keeps random index when it differs from excludeIndex', () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0);
+      mockCryptoValue(0);
       expect(pickAdultQuestionIndex(2)).toBe(0);
     });
   });

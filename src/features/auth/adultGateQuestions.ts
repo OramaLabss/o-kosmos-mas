@@ -11,7 +11,9 @@ export const ADULT_CHECK_QUESTIONS = [
 
 export function pickAdultQuestionIndex(excludeIndex?: number): number {
   if (ADULT_CHECK_QUESTIONS.length <= 1) return 0;
-  let next = Math.floor(Math.random() * ADULT_CHECK_QUESTIONS.length);
+  const randomBuf = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(randomBuf);
+  let next = randomBuf[0]! % ADULT_CHECK_QUESTIONS.length;
   if (excludeIndex !== undefined && next === excludeIndex) {
     next = (next + 1) % ADULT_CHECK_QUESTIONS.length;
   }

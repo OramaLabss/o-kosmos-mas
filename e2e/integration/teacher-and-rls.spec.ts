@@ -89,21 +89,27 @@ test.describe('Multi-Tenant Teacher Classroom & PostgREST RLS Isolation', () => 
       }),
     ]);
 
-    // Teacher A creates School A + Classroom A + unlocks level-1 and alpha-01
-    const schoolARes = await callRpc<{ ok: boolean; school: { id: string; name: string } }>(
-      'create_school_and_membership',
-      { p_school_name: `Alpha Greek School ${tag}`, p_country_code: 'GB' },
-      sessionTA.access_token,
-    );
-    expect(schoolARes.ok).toBe(true);
+    // Seed School A (Platform-Admin provisioned in production) & Teacher A membership
+    const schoolA = await insertRest<{ id: string; name: string }>('schools', {
+      name: `Alpha Greek School ${tag}`,
+      country_code: 'GB',
+      teacher_join_code: `SCHA-${tag.slice(-5).toUpperCase()}`,
+      created_by_user_id: teacherA.id,
+    });
+    await insertRest('school_memberships', {
+      school_id: schoolA.id,
+      user_id: teacherA.id,
+      role: 'school_admin',
+      status: 'active',
+    });
 
     const classCodeA = `ALPHA-${tag.slice(-4).toUpperCase()}`;
     const classroomA = await insertRest<{ id: string; class_code: string }>(
       'classrooms',
       {
         teacher_user_id: teacherA.id,
-        school_id: schoolARes.school.id,
-        school_name: schoolARes.school.name,
+        school_id: schoolA.id,
+        school_name: schoolA.name,
         class_name: 'Year 1 Alpha',
         teacher_display_name: teacherA.displayName,
         class_code: classCodeA,
@@ -125,20 +131,26 @@ test.describe('Multi-Tenant Teacher Classroom & PostgREST RLS Isolation', () => 
       sessionTA.access_token,
     );
 
-    // Teacher B creates separate School B + Classroom B (Tenant B)
-    const schoolBRes = await callRpc<{ ok: boolean; school: { id: string; name: string } }>(
-      'create_school_and_membership',
-      { p_school_name: `Beta Greek School ${tag}`, p_country_code: 'GB' },
-      sessionTB.access_token,
-    );
-    expect(schoolBRes.ok).toBe(true);
+    // Seed separate School B & Classroom B (Tenant B)
+    const schoolB = await insertRest<{ id: string; name: string }>('schools', {
+      name: `Beta Greek School ${tag}`,
+      country_code: 'GB',
+      teacher_join_code: `SCHB-${tag.slice(-5).toUpperCase()}`,
+      created_by_user_id: teacherB.id,
+    });
+    await insertRest('school_memberships', {
+      school_id: schoolB.id,
+      user_id: teacherB.id,
+      role: 'school_admin',
+      status: 'active',
+    });
 
     await insertRest(
       'classrooms',
       {
         teacher_user_id: teacherB.id,
-        school_id: schoolBRes.school.id,
-        school_name: schoolBRes.school.name,
+        school_id: schoolB.id,
+        school_name: schoolB.name,
         class_name: 'Year 2 Beta',
         teacher_display_name: teacherB.displayName,
         class_code: `BETA-${tag.slice(-4).toUpperCase()}`,
