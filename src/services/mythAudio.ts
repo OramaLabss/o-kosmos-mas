@@ -1,5 +1,11 @@
 import { GREEK_AUDIO_CATALOG, type GreekAudioId } from '../core/greekAudioCatalog';
 import { voiceAudioPath } from '../core/data/audio/voices';
+export {
+  pickHintAudioId,
+  pickPraiseAudioId,
+  pickStreakAudioId,
+  pickTryAgainAudioId,
+} from '../core/greekFeedbackPhrases';
 
 /**
  * Mythiko Chorio MP3 Audio Engine
@@ -12,11 +18,24 @@ let sharedCtx: AudioContext | null = null;
 let currentAudio: HTMLAudioElement | null = null;
 let currentClipId: GreekAudioId | null = null;
 let audioMuted = false;
+let playbackGeneration = 0;
+let sequenceTimerId: ReturnType<typeof setTimeout> | null = null;
+
+function clearSequenceTimer(): void {
+  if (sequenceTimerId !== null) {
+    clearTimeout(sequenceTimerId);
+    sequenceTimerId = null;
+  }
+}
 
 export function setAudioMuted(muted: boolean): void {
   audioMuted = muted;
-  if (muted && currentAudio && !currentAudio.paused) {
-    currentAudio.pause();
+  if (muted) {
+    playbackGeneration += 1;
+    clearSequenceTimer();
+    if (currentAudio && !currentAudio.paused) {
+      currentAudio.pause();
+    }
   }
 }
 
@@ -86,15 +105,32 @@ export interface PlayGreekAudioOptions {
   withSfx?: boolean;
   onTimeUpdate?: (currentTime: number, duration: number) => void;
   onEnded?: () => void;
+  onError?: () => void;
 }
 
-export function stopGreekAudio(): void {
+export interface PlayGreekAudioSequenceOptions {
+  volume?: number;
+  withSfx?: boolean;
+  /** Optional beat before starting the first clip (e.g. so a letter sound is not cut off). */
+  initialDelayMs?: number;
+  /** Natural pause between sequential clips (default 120 ms). */
+  gapMs?: number;
+  onComplete?: () => void;
+}
+
+function stopCurrentAudioElement(): void {
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.currentTime = 0;
     currentAudio = null;
     currentClipId = null;
   }
+}
+
+export function stopGreekAudio(): void {
+  playbackGeneration += 1;
+  clearSequenceTimer();
+  stopCurrentAudioElement();
 }
 
 export function pauseGreekAudio(): void {
@@ -185,11 +221,114 @@ export function playGreekAudio(
     options.onEnded?.();
   });
 
+  audio.addEventListener('error', () => {
+    if (currentAudio === audio) {
+      currentClipId = null;
+    }
+    options.onError?.();
+  });
+
   void audio.play().catch(() => {
-    // Autoplay blocked before user gesture; safe no-op
+    // Autoplay blocked before user gesture; notify error handler if provided
+    options.onError?.();
   });
 
   return audio;
+}
+
+/**
+ * Plays a sequence of Greek audio clips back-to-back (e.g. praise phrase -> target word).
+ * Cancels cleanly if `stopGreekAudio()`, `playGreekAudio()`, `playGreekLetterAudio()`,
+ * or another sequence starts. Returns a cancel callback.
+ */
+export function playGreekAudioSequence(
+  ids: readonly GreekAudioId[],
+  options: PlayGreekAudioSequenceOptions = {},
+): () => void {
+  const validIds = ids.filter((id) => Boolean(GREEK_AUDIO_CATALOG[id]));
+  if (validIds.length === 0) {
+    options.onComplete?.();
+    return () => {};
+  }
+
+  const generation = ++playbackGeneration;
+  clearSequenceTimer();
+
+  const initialDelayMs = Math.max(0, options.initialDelayMs ?? 0);
+  const gapMs = Math.max(0, options.gapMs ?? 120);
+
+  if (audioMuted) {
+    options.onComplete?.();
+    return () => {};
+  }
+
+  const playStep = (index: number) => {
+    if (generation !== playbackGeneration || audioMuted) return;
+    const id = validIds[index];
+    if (!id) {
+      options.onComplete?.();
+      return;
+    }
+
+    const advance = () => {
+      if (generation !== playbackGeneration) return;
+      if (index + 1 >= validIds.length) {
+        options.onComplete?.();
+        return;
+      }
+      if (gapMs > 0) {
+        sequenceTimerId = setTimeout(() => {
+          sequenceTimerId = null;
+          playStep(index + 1);
+        }, gapMs);
+      } else {
+        playStep(index + 1);
+      }
+    };
+
+    const entry = GREEK_AUDIO_CATALOG[id];
+    if (index === 0 && options.withSfx !== false && entry.sfx) {
+      playTactileSfx(entry.sfx);
+    }
+
+    stopCurrentAudioElement();
+    const audio = new Audio(entry.src);
+    audio.preload = 'auto';
+    audio.volume = options.volume ?? 1;
+    currentAudio = audio;
+    currentClipId = id;
+
+    let finished = false;
+    const finishOnce = () => {
+      if (finished) return;
+      finished = true;
+      if (currentAudio === audio) {
+        currentClipId = null;
+      }
+      advance();
+    };
+
+    audio.addEventListener('ended', finishOnce);
+    audio.addEventListener('error', finishOnce);
+    void audio.play().catch(() => {
+      finishOnce();
+    });
+  };
+
+  if (initialDelayMs > 0) {
+    sequenceTimerId = setTimeout(() => {
+      sequenceTimerId = null;
+      playStep(0);
+    }, initialDelayMs);
+  } else {
+    playStep(0);
+  }
+
+  return () => {
+    if (generation === playbackGeneration) {
+      stopGreekAudio();
+    }
+  };
 }
 
 const GREEK_LETTER_AUDIO_MAP: Record<string, string> = {

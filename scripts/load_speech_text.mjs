@@ -11,6 +11,9 @@ async function load(entry) {
 const { AESOP_FABLES } = await load('src/core/aesopFablesData.ts');
 const { GREEK_AUDIO_CATALOG } = await load('src/core/greekAudioCatalog.ts');
 const { GREEK_ALPHABET_CURRICULUM } = await load('src/core/greekAlphabetCurriculum.ts');
+const { formatGreekWordWithArticle, getGreekWordArticle } = await load(
+  'src/core/greekWordArticles.ts',
+);
 
 const stories = AESOP_FABLES.flatMap((fable) =>
   Object.values(fable.nodes).map((node) => ({
@@ -22,7 +25,16 @@ const stories = AESOP_FABLES.flatMap((fable) =>
 );
 const clips = Object.values(GREEK_AUDIO_CATALOG)
   .filter((entry) => entry.category !== 'story')
-  .map((entry) => ({ path: entry.src.replace(/^\/audio\/el\/(voices\/[^/]+\/)?/, ''), text: entry.el }));
+  .map((entry) => {
+    const hasArticle = entry.category === 'word' && Boolean(getGreekWordArticle(entry.id));
+    return {
+      id: entry.id,
+      category: entry.category,
+      hasArticle,
+      path: entry.src.replace(/^\/audio\/el\/(voices\/[^/]+\/)?/, ''),
+      text: entry.category === 'word' ? formatGreekWordWithArticle(entry.id, entry.el) : entry.el,
+    };
+  });
 const letters = GREEK_ALPHABET_CURRICULUM.map((letter) => ({
   number: letter.index,
   id: letter.id,

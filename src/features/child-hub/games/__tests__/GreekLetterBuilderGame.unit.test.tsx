@@ -11,6 +11,13 @@ import type { MiniGameResult, VocabularyWord } from '../../../../core/types';
 import type { UseLetterDragAndDropParams } from '../useLetterDragAndDrop';
 
 const mockPlayGreekAudio = vi.fn<(id: string) => void>();
+const mockPlayGreekAudioSequence = vi.fn<
+  (ids: readonly string[], options?: { initialDelayMs?: number; onComplete?: () => void }) => () => void
+>((_ids, options) => {
+  options?.onComplete?.();
+  return () => {};
+});
+const mockStopGreekAudio = vi.fn<() => void>();
 const mockPlayGreekLetterAudio = vi.fn<(letter: string) => void>();
 const mockPlayTactileSfx = vi.fn<(sfx: string) => void>();
 const mockShowToast = vi.fn<(toast: unknown) => void>();
@@ -63,6 +70,14 @@ vi.mock('../../../../core/miniGamesEngine', () => ({
 
 vi.mock('../../../../services/mythAudio', () => ({
   playGreekAudio: (...args: [string]) => mockPlayGreekAudio(...args),
+  playGreekAudioSequence: (
+    ...args: [readonly string[], { initialDelayMs?: number; onComplete?: () => void }?]
+  ) => mockPlayGreekAudioSequence(...args),
+  stopGreekAudio: () => mockStopGreekAudio(),
+  pickPraiseAudioId: () => 'ui_bravo',
+  pickTryAgainAudioId: () => 'ui_prospathise_xana',
+  pickStreakAudioId: () => 'ui_streak_01',
+  pickHintAudioId: () => 'ui_hint_01',
   playGreekLetterAudio: (...args: [string]) => mockPlayGreekLetterAudio(...args),
   playTactileSfx: (...args: [string]) => mockPlayTactileSfx(...args),
 }));
@@ -228,6 +243,12 @@ import { GreekLetterBuilderGame } from '../GreekLetterBuilderGame';
 describe('GreekLetterBuilderGame', () => {
   beforeEach(() => {
     mockPlayGreekAudio.mockReset();
+    mockPlayGreekAudioSequence.mockReset();
+    mockPlayGreekAudioSequence.mockImplementation((_ids, options) => {
+      options?.onComplete?.();
+      return () => {};
+    });
+    mockStopGreekAudio.mockReset();
     mockPlayGreekLetterAudio.mockReset();
     mockPlayTactileSfx.mockReset();
     mockShowToast.mockReset();
@@ -262,23 +283,30 @@ describe('GreekLetterBuilderGame', () => {
     const onComplete = vi.fn<(r: MiniGameResult) => void>();
     render(<GreekLetterBuilderGame words={[]} levelId="lb-1" onComplete={onComplete} />);
 
+    // Round 1 automatically speaks the new word on mount
+    expect(mockPlayGreekAudio).toHaveBeenCalledWith('word_ena');
+
     // Tapping a letter only plays sound (does not place into slot)
     fireEvent.click(screen.getByRole('button', { name: 'tap-α' }));
     expect(mockPlayGreekLetterAudio).toHaveBeenCalledWith('α');
     expect(screen.getByTestId('slots-view').textContent).toBe('__');
 
-    // Drag wrong order: β into slot 0, α into slot 1 -> mismatch
+    // Drag wrong order: β into slot 0, α into slot 1 -> mismatch speaks try-again + word
     act(() => {
       lastDragParams?.onDropTileToSlot({ tileId: '0-t1', letter: 'β' }, 0);
       lastDragParams?.onDropTileToSlot({ tileId: '0-t0', letter: 'α' }, 1);
     });
-    expect(mockPlayGreekAudio).toHaveBeenCalledWith('ui_prospathise_xana');
+    expect(mockPlayGreekAudioSequence).toHaveBeenCalledWith(
+      ['ui_prospathise_xana', 'word_ena'],
+      { initialDelayMs: 320 },
+    );
     expect(screen.getByTestId('board').getAttribute('data-mismatch')).toBe('true');
     expect(screen.getByText(/Owl Hint/)).toBeTruthy();
 
-    // Hint pulls misplaced 'α' from slot 1 into slot 0
+    // Hint plays hint cue + pulls misplaced 'α' from slot 1 into slot 0
     fireEvent.click(screen.getByRole('button', { name: 'hint' }));
     expect(mockPlayTactileSfx).toHaveBeenCalledWith('sparkle');
+    expect(mockPlayGreekAudio).toHaveBeenCalledWith('ui_hint_01');
     expect(screen.getByTestId('slots-view').textContent).toBe('α_');
 
     // Move slot 0 -> slot 1, then remove slot 1 by dragging out
@@ -296,12 +324,15 @@ describe('GreekLetterBuilderGame', () => {
     expect(mockCancelDrag).toHaveBeenCalled();
     expect(mockClearFlights).toHaveBeenCalled();
 
-    // Solve round 1 by dragging α then β
+    // Solve round 1 by dragging α then β -> speaks praise + word
     act(() => {
       lastDragParams?.onDropTileToSlot({ tileId: '0-t0', letter: 'α' }, 0);
       lastDragParams?.onDropTileToSlot({ tileId: '0-t1', letter: 'β' }, 1);
     });
-    expect(mockPlayGreekAudio).toHaveBeenCalledWith('ui_bravo');
+    expect(mockPlayGreekAudioSequence).toHaveBeenCalledWith(
+      ['ui_bravo', 'word_ena'],
+      expect.objectContaining({ initialDelayMs: 320 }),
+    );
     expect(mockShowToast).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Επόμενη Λέξη • Next Word (5s)' })).toBeTruthy();
 
@@ -419,17 +450,48 @@ describe('GreekLetterBuilderGame', () => {
       lastDragParams?.onDropTileToSlot({ tileId: '0-t1', letter: 'β' }, 1);
     });
 
-    // Enters awaitingTonos instead of solving immediately
+    // Enters awaitingTonos instead of solving immediately & speaks tonos prompt + word
     expect(screen.getByTestId('board').getAttribute('data-tonos')).toBe('true');
     expect(screen.getByText('Tap the stressed vowel')).toBeTruthy();
+    expect(mockPlayGreekAudioSequence).toHaveBeenCalledWith(
+      ['ui_tonos_prompt', 'word_ena'],
+      { initialDelayMs: 320 },
+    );
 
-    // Wrong vowel tap plays retry audio
+    // Wrong vowel tap plays retry + word sequence
     fireEvent.click(screen.getByRole('button', { name: 'slot-1' }));
-    expect(mockPlayGreekAudio).toHaveBeenCalledWith('ui_prospathise_xana');
+    expect(mockPlayGreekAudioSequence).toHaveBeenCalledWith(['ui_prospathise_xana', 'word_ena']);
 
-    // Correct vowel tap solves the round
+    // Correct vowel tap solves the round and speaks praise + word
     fireEvent.click(screen.getByRole('button', { name: 'slot-0' }));
-    expect(mockPlayGreekAudio).toHaveBeenCalledWith('ui_bravo');
+    expect(mockPlayGreekAudioSequence).toHaveBeenCalledWith(
+      ['ui_bravo', 'word_ena'],
+      expect.objectContaining({ initialDelayMs: 0 }),
+    );
     expect(screen.getByRole('button', { name: /Next Word/ })).toBeTruthy();
+  });
+
+  it('plays a streak cheer on a 3-word first-try streak', () => {
+    mockBuildRounds.mockReturnValue([
+      makeRound(0, 'word_ena', 'ένα', 'One'),
+      makeRound(1, 'word_dyo', 'δύο', 'Two'),
+      makeRound(2, 'word_ena', 'ένα', 'One'),
+    ]);
+    render(<GreekLetterBuilderGame words={[]} onComplete={vi.fn<(r: MiniGameResult) => void>()} />);
+
+    for (let i = 0; i < 3; i += 1) {
+      act(() => {
+        lastDragParams?.onDropTileToSlot({ tileId: `${i}-t0`, letter: 'α' }, 0);
+        lastDragParams?.onDropTileToSlot({ tileId: `${i}-t1`, letter: 'β' }, 1);
+      });
+      if (i < 2) {
+        fireEvent.click(screen.getByRole('button', { name: /Next Word/ }));
+      }
+    }
+
+    expect(mockPlayGreekAudioSequence).toHaveBeenLastCalledWith(
+      ['ui_streak_01', 'word_ena'],
+      expect.objectContaining({ initialDelayMs: 320 }),
+    );
   });
 });
