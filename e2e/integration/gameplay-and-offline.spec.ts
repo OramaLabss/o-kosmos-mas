@@ -225,11 +225,9 @@ test.describe('Full-Stack Gameplay Persistence & Offline Play Mode', () => {
       window.dispatchEvent(new Event('online'));
     });
     await page.goto('/parent?tab=bedtime');
-    const pinModal = page.getByText(/Parent Corner Gate/i);
-    if (await pinModal.isVisible({ timeout: 12_000 }).catch(() => false)) {
-      for (const digit of ['1', '2', '3', '4']) {
-        await page.getByRole('button', { name: digit, exact: true }).click();
-      }
+    await expect(page.getByText(/Parent Corner Gate/i)).toBeVisible({ timeout: 12_000 });
+    for (const digit of ['1', '2', '3', '4']) {
+      await page.getByRole('button', { name: digit, exact: true }).click();
     }
     await expect(page.getByRole('button', { name: /Sync & Check Updates/i })).toBeVisible({
       timeout: 15_000,
