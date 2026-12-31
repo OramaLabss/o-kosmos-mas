@@ -1,0 +1,71 @@
+name: Production Release Slack Notifications
+
+on:
+  push:
+    branches: [main]
+  check_run:
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  notify-release-started:
+    name: Notify Slack — Production Release Started
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Send release-started notification to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RELEASE_PHASE: start
+          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+          ACTOR: ${{ github.actor }}
+        run: node scripts/notify-release-slack.mjs
+
+  notify-release-completed:
+    name: Notify Slack — Production Release Completed
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'check_run' &&
+      github.event.check_run.name == 'Workers Builds: mythiko-chorio' &&
+      github.event.check_run.check_suite.head_branch == 'main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.check_run.head_sha }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Read commit subject
+        id: commit
+        run: |
+          SUBJECT="$(git log -1 --pretty=%s)"
+          echo "subject=$SUBJECT" >> "$GITHUB_OUTPUT"
+
+      - name: Send release-completed notification to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RELEASE_PHASE: complete
+          COMMIT_SHA: ${{ github.event.check_run.head_sha }}
+          COMMIT_MESSAGE: ${{ steps.commit.outputs.subject }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.check_run.head_sha }}
+          CHECK_CONCLUSION: ${{ github.event.check_run.conclusion }}
+          BUILD_URL: ${{ github.event.check_run.details_url }}
+        run: node scripts/notify-release-slack.mjs
