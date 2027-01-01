@@ -45,7 +45,10 @@ type AuthAndSchoolActions = Pick<
 export const createAuthAndSchoolSlice: PlatformSliceCreator<AuthAndSchoolActions> = (
   set,
   get,
-) => ({
+) => {
+  let inFlightRefresh: { key: string; promise: Promise<void> } | null = null;
+
+  return {
   hydratePublicCatalog: async () => {
     try {
       const bundle = await fetchSharedCatalog('ages_4_7');
@@ -76,54 +79,69 @@ export const createAuthAndSchoolSlice: PlatformSliceCreator<AuthAndSchoolActions
     const user = get().authUser;
     if (!user) return;
     const preferredClassroomId = get().classroom?.id ?? null;
-    set({ cloudSyncing: true });
-    try {
-      const snap = await hydrateCloudAccountState(user.userId, preferredClassroomId);
-      if (!snap) return;
-
-      // Preserve any pending invite from sessionStorage or verified auth metadata (until parent links a child)
-      const nextPendingInvite =
-        get().pendingInviteCode ??
-        (snap.accountRole === 'parent' && snap.children.length === 0 ? snap.pendingInviteCode : null);
-      if (nextPendingInvite && nextPendingInvite !== get().pendingInviteCode) {
-        savePendingInvite(nextPendingInvite);
-      }
-
-      set((s) => ({
-        accountRole: snap.accountRole,
-        isPlatformAdmin: snap.isPlatformAdmin,
-        accountDisplayName: snap.displayName,
-        pendingInviteCode: nextPendingInvite,
-        pendingSchoolRequest: snap.pendingSchoolRequest,
-        cloudFamilyId: snap.familyId,
-        teacherOwnsCloudClassroom: snap.teacherOwnsClassroom,
-        family: snap.familyPatch ? { ...DEFAULT_FAMILY_SETTINGS, ...snap.familyPatch } : s.family,
-        children: snap.children,
-        activeChildId:
-          snap.children.length > 0
-            ? snap.children.some((c) => c.id === s.activeChildId)
-              ? s.activeChildId
-              : snap.children[0].id
-            : '',
-        school: snap.school,
-        classrooms: snap.classrooms,
-        classroom: snap.classroom,
-        parentInvites: snap.parentInvites,
-        laurelEvents: snap.laurelEvents,
-        classStoryPosts: snap.classStoryPosts,
-      }));
-
-      await Promise.all([
-        get().refreshWeeklyQuests(),
-        snap.accountRole === 'parent' ? get().refreshParentPinStatus() : Promise.resolve(),
-      ]);
-    } finally {
-      set({ cloudSyncing: false });
+    const refreshKey = `${user.userId}:${preferredClassroomId ?? ''}`;
+    if (inFlightRefresh && inFlightRefresh.key === refreshKey) {
+      return inFlightRefresh.promise;
     }
+
+    const promise = (async () => {
+      set({ cloudSyncing: true });
+      try {
+        const snap = await hydrateCloudAccountState(user.userId, preferredClassroomId);
+        if (!snap || get().authUser?.userId !== user.userId) return;
+
+        // Preserve any pending invite from sessionStorage or verified auth metadata (until parent links a child)
+        const nextPendingInvite =
+          get().pendingInviteCode ??
+          (snap.accountRole === 'parent' && snap.children.length === 0 ? snap.pendingInviteCode : null);
+        if (nextPendingInvite && nextPendingInvite !== get().pendingInviteCode) {
+          savePendingInvite(nextPendingInvite);
+        }
+
+        set((s) => ({
+          accountRole: snap.accountRole,
+          isPlatformAdmin: snap.isPlatformAdmin,
+          accountDisplayName: snap.displayName,
+          pendingInviteCode: nextPendingInvite,
+          pendingSchoolRequest: snap.pendingSchoolRequest,
+          cloudFamilyId: snap.familyId,
+          teacherOwnsCloudClassroom: snap.teacherOwnsClassroom,
+          family: snap.familyPatch ? { ...DEFAULT_FAMILY_SETTINGS, ...snap.familyPatch } : s.family,
+          children: snap.children,
+          activeChildId:
+            snap.children.length > 0
+              ? snap.children.some((c) => c.id === s.activeChildId)
+                ? s.activeChildId
+                : snap.children[0].id
+              : '',
+          school: snap.school,
+          classrooms: snap.classrooms,
+          classroom: snap.classroom,
+          parentInvites: snap.parentInvites,
+          laurelEvents: snap.laurelEvents,
+          classStoryPosts: snap.classStoryPosts,
+        }));
+
+        await Promise.all([
+          get().refreshWeeklyQuests(),
+          snap.accountRole === 'parent' ? get().refreshParentPinStatus() : Promise.resolve(),
+        ]);
+      } finally {
+        set({ cloudSyncing: false });
+      }
+    })().finally(() => {
+      if (inFlightRefresh?.promise === promise) {
+        inFlightRefresh = null;
+      }
+    });
+
+    inFlightRefresh = { key: refreshKey, promise };
+    return promise;
   },
 
   setAuthSession: async (user) => {
     if (!user) {
+      inFlightRefresh = null;
       set({
         ...EMPTY_ACCOUNT_STATE,
         authUser: null,
@@ -138,6 +156,7 @@ export const createAuthAndSchoolSlice: PlatformSliceCreator<AuthAndSchoolActions
   },
 
   signOutAndReset: async () => {
+    inFlightRefresh = null;
     try {
       await signOutAccount();
     } catch {
@@ -325,4 +344,5 @@ export const createAuthAndSchoolSlice: PlatformSliceCreator<AuthAndSchoolActions
     }));
     return { ok: true, invite: res.invite };
   },
-});
+  };
+};

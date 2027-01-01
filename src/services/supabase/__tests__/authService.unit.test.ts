@@ -385,5 +385,111 @@ describe('supabase/authService (isolated unit tests)', () => {
         'Account setup failed.',
       );
     });
+
+    it('coalesces concurrent ensureAdultBootstrap calls and recovers idempotently from 23505 unique races', async () => {
+      mocks.supabaseRef.current = mocks.client;
+      mocks.reportAppError.mockClear();
+
+      // 1. Same-tab concurrent calls coalesce onto a single in-flight promise
+      let resolveUpsert!: (v: { error: null }) => void;
+      const upsert = vi.fn<() => Promise<{ error: null }>>(
+        () =>
+          new Promise((resolve) => {
+            resolveUpsert = resolve;
+          }),
+      );
+      const maybeSingle = vi
+        .fn<() => Promise<{ data: { id: string } | null }>>()
+        .mockResolvedValue({ data: null });
+      const single = vi
+        .fn<() => Promise<{ data: { id: string } | null; error: null }>>()
+        .mockResolvedValue({ data: { id: 'fam-coalesced' }, error: null });
+      const consentInsert = vi
+        .fn<(row: unknown) => Promise<{ error: null }>>()
+        .mockResolvedValue({ error: null });
+
+      mocks.api.from.mockImplementation((table: string) => {
+        if (table === 'app_memberships') return { upsert };
+        if (table === 'families') {
+          return {
+            select: () => ({ eq: () => ({ maybeSingle }) }),
+            insert: () => ({ select: () => ({ single }) }),
+          };
+        }
+        return { insert: consentInsert };
+      });
+
+      const first = ensureAdultBootstrap('u-race', 'Eleni', 'parent');
+      const second = ensureAdultBootstrap('u-race', 'Eleni', 'parent');
+      resolveUpsert({ error: null });
+      const [res1, res2] = await Promise.all([first, second]);
+
+      expect(res1).toEqual({ ok: true, familyId: 'fam-coalesced', role: 'parent' });
+      expect(res2).toEqual({ ok: true, familyId: 'fam-coalesced', role: 'parent' });
+      expect(upsert).toHaveBeenCalledTimes(1);
+      expect(single).toHaveBeenCalledTimes(1);
+      expect(consentInsert).toHaveBeenCalledTimes(1);
+      expect(mocks.reportAppError).not.toHaveBeenCalled();
+
+      // 2. Cross-tab 23505 families_owner_user_id_key race recovers by re-selecting existing family
+      const racedUpsert = vi
+        .fn<() => Promise<{ error: null }>>()
+        .mockResolvedValue({ error: null });
+      const racedMaybeSingle = vi
+        .fn<() => Promise<{ data: { id: string } | null }>>()
+        .mockResolvedValueOnce({ data: null })
+        .mockResolvedValueOnce({ data: { id: 'fam-raced' } })
+        .mockResolvedValueOnce({ data: null })
+        .mockResolvedValueOnce({ data: null });
+      const racedSingle = vi
+        .fn<
+          () => Promise<{
+            data: null;
+            error: { code?: string; message: string };
+          }>
+        >()
+        .mockResolvedValueOnce({
+          data: null,
+          error: {
+            code: '23505',
+            message: 'duplicate key value violates unique constraint "families_owner_user_id_key"',
+          },
+        })
+        .mockResolvedValueOnce({
+          data: null,
+          error: {
+            message: 'duplicate key value violates unique constraint "families_owner_user_id_key"',
+          },
+        });
+      const racedConsentInsert = vi
+        .fn<(row: unknown) => Promise<{ error: null }>>()
+        .mockResolvedValue({ error: null });
+
+      mocks.api.from.mockImplementation((table: string) => {
+        if (table === 'app_memberships') return { upsert: racedUpsert };
+        if (table === 'families') {
+          return {
+            select: () => ({ eq: () => ({ maybeSingle: racedMaybeSingle }) }),
+            insert: () => ({ select: () => ({ single: racedSingle }) }),
+          };
+        }
+        return { insert: racedConsentInsert };
+      });
+
+      expect(await ensureAdultBootstrap('u-race', 'Eleni', 'parent')).toEqual({
+        ok: true,
+        familyId: 'fam-raced',
+        role: 'parent',
+      });
+      expect(racedConsentInsert).not.toHaveBeenCalled();
+      expect(mocks.reportAppError).not.toHaveBeenCalled();
+
+      // If 23505 re-select still finds nothing, surface and report the error
+      const unresolved = await ensureAdultBootstrap('u-race', 'Eleni', 'parent');
+      expect(unresolved.ok).toBe(false);
+      expect(mocks.reportAppError).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'ensure_adult_bootstrap_family' }),
+      );
+    });
   });
 });

@@ -183,22 +183,30 @@ export async function signOutAccount(): Promise<void> {
   }
 }
 
-export async function ensureAdultBootstrap(
-  userId: string,
-  displayName: string,
-  role: AccountRole,
-): Promise<{ ok: boolean; familyId: string | null; role: AccountRole; error?: string }> {
-  if (!supabase) return { ok: false, familyId: null, role, error: 'Supabase not configured.' };
-  const cleanUserId = (typeof userId === 'string' ? userId : '').trim();
-  if (!cleanUserId) {
-    return { ok: false, familyId: null, role, error: 'Valid user ID is required.' };
-  }
-  const cleanName =
-    (typeof displayName === 'string' ? displayName : '').trim() ||
-    (role === 'teacher' ? 'Teacher' : 'Parent');
+type EnsureAdultBootstrapResult = {
+  ok: boolean;
+  familyId: string | null;
+  role: AccountRole;
+  error?: string;
+};
 
+const inFlightBootstraps = new Map<string, Promise<EnsureAdultBootstrapResult>>();
+
+function isDuplicateFamilyOwnerError(error: { code?: string; message?: string }): boolean {
+  return (
+    error.code === '23505' ||
+    (typeof error.message === 'string' && error.message.includes('families_owner_user_id_key'))
+  );
+}
+
+async function runAdultBootstrap(
+  client: NonNullable<typeof supabase>,
+  cleanUserId: string,
+  cleanName: string,
+  role: AccountRole,
+): Promise<EnsureAdultBootstrapResult> {
   try {
-    const { error: memError } = await supabase.from('app_memberships').upsert(
+    const { error: memError } = await client.from('app_memberships').upsert(
       {
         user_id: cleanUserId,
         app_id: role === 'teacher' ? 'teacher_portal' : 'mythiko_chorio',
@@ -228,7 +236,7 @@ export async function ensureAdultBootstrap(
     }
 
     if (role === 'parent') {
-      const { data: existingFamily } = await supabase
+      const { data: existingFamily } = await client
         .from('families')
         .select('id')
         .eq('owner_user_id', cleanUserId)
@@ -238,7 +246,7 @@ export async function ensureAdultBootstrap(
         return { ok: true, familyId: existingFamily.id as string, role };
       }
 
-      const { data: created, error: famErr } = await supabase
+      const { data: created, error: famErr } = await client
         .from('families')
         .insert({
           owner_user_id: cleanUserId,
@@ -248,6 +256,16 @@ export async function ensureAdultBootstrap(
         .single();
 
       if (famErr) {
+        if (isDuplicateFamilyOwnerError(famErr)) {
+          const { data: racedFamily } = await client
+            .from('families')
+            .select('id')
+            .eq('owner_user_id', cleanUserId)
+            .maybeSingle();
+          if (racedFamily?.id) {
+            return { ok: true, familyId: racedFamily.id as string, role };
+          }
+        }
         reportAppError({
           action: 'ensure_adult_bootstrap_family',
           error: famErr,
@@ -258,7 +276,7 @@ export async function ensureAdultBootstrap(
       }
 
       if (created?.id) {
-        await supabase.from('parent_consents').insert({
+        await client.from('parent_consents').insert({
           family_id: created.id,
           consent_type: 'family_account',
           policy_version: 'v1.0',
@@ -282,4 +300,32 @@ export async function ensureAdultBootstrap(
       error: error instanceof Error ? error.message : 'Account setup failed.',
     };
   }
+}
+
+export async function ensureAdultBootstrap(
+  userId: string,
+  displayName: string,
+  role: AccountRole,
+): Promise<EnsureAdultBootstrapResult> {
+  if (!supabase) return { ok: false, familyId: null, role, error: 'Supabase not configured.' };
+  const client = supabase;
+  const cleanUserId = (typeof userId === 'string' ? userId : '').trim();
+  if (!cleanUserId) {
+    return { ok: false, familyId: null, role, error: 'Valid user ID is required.' };
+  }
+  const cleanName =
+    (typeof displayName === 'string' ? displayName : '').trim() ||
+    (role === 'teacher' ? 'Teacher' : 'Parent');
+
+  const key = `${cleanUserId}:${role}`;
+  const existing = inFlightBootstraps.get(key);
+  if (existing) return existing;
+
+  const task = runAdultBootstrap(client, cleanUserId, cleanName, role).finally(() => {
+    if (inFlightBootstraps.get(key) === task) {
+      inFlightBootstraps.delete(key);
+    }
+  });
+  inFlightBootstraps.set(key, task);
+  return task;
 }
