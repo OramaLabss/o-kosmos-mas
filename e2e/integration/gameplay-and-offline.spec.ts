@@ -1,4 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test, webkit } from '@playwright/test';
 import {
   bootstrapParentFamily,
   callRpc,
@@ -133,12 +136,34 @@ test.describe('Full-Stack Gameplay Persistence & Offline Play Mode', () => {
   });
 
   test('verifies no-store headers, enables Offline Play Mode, serves cached shell offline, and reconnects', async ({
-    page,
-    context,
+    page: defaultPage,
+    context: defaultContext,
     request,
-  }) => {
+    browserName,
+  }, testInfo) => {
     const cfg = getLocalStackConfig();
 
+    // WebKit's ephemeral browser.newContext() (private-browsing WKWebsiteDataStore) drops
+    // window.caches entries across full top-level navigations. Use a persistent WebKit context
+    // with an isolated temp userDataDir so the test exercises real Safari / iOS PWA Cache Storage.
+    let persistentUserDataDir: string | null = null;
+    let context = defaultContext;
+    let page = defaultPage;
+
+    if (browserName === 'webkit') {
+      persistentUserDataDir = mkdtempSync(join(tmpdir(), 'mythiko-webkit-offline-'));
+      context = await webkit.launchPersistentContext(persistentUserDataDir, {
+        baseURL: cfg.integrationBaseUrl,
+        viewport: testInfo.project.use.viewport,
+        userAgent: testInfo.project.use.userAgent,
+        isMobile: testInfo.project.use.isMobile,
+        hasTouch: testInfo.project.use.hasTouch,
+        deviceScaleFactor: testInfo.project.use.deviceScaleFactor,
+      });
+      page = context.pages()[0] ?? (await context.newPage());
+    }
+
+    try {
     // 1. Verify critical no-store cache headers on Worker responses
     for (const path of ['/', '/offline-manifest.json', '/boot-guard.js']) {
       const res = await request.get(`${cfg.integrationBaseUrl}${path}`);
@@ -236,5 +261,11 @@ test.describe('Full-Stack Gameplay Persistence & Offline Play Mode', () => {
     await expect(page.getByText(/Offline pack is up to date|Offline pack updated/i)).toBeVisible({
       timeout: 15_000,
     });
+    } finally {
+      if (persistentUserDataDir) {
+        await context.close();
+        rmSync(persistentUserDataDir, { recursive: true, force: true });
+      }
+    }
   });
 });

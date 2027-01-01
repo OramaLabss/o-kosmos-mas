@@ -333,6 +333,56 @@ describe('offlinePackService', () => {
     );
   });
 
+  it('caches the root app shell last as a commit marker and preserves an intact cache on failed refresh', async () => {
+    const mockCaches = createMockCacheStorage();
+    const putOrder: string[] = [];
+    const origOpen = mockCaches.open.getMockImplementation()!;
+    mockCaches.open.mockImplementation(async (name) => {
+      const cache = await origOpen(name);
+      const origPut = (cache.put as ReturnType<typeof vi.fn>).getMockImplementation()!;
+      (cache.put as ReturnType<typeof vi.fn>).mockImplementation(
+        async (req: RequestInfo | URL, res: Response) => {
+          putOrder.push(String(req));
+          return origPut(req, res);
+        },
+      );
+      return cache;
+    });
+
+    await downloadOfflinePack(undefined, makeManifestFetch(MANIFEST_V1));
+    expect(putOrder[putOrder.length - 1]).toBe('/');
+    expect(mockCaches._stores.get(`${OFFLINE_CACHE_PREFIX}v1-abc`)?.has('/')).toBe(true);
+
+    // If a refresh of the same version fails mid-download, preserve the existing intact pack
+    const failingRefreshFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/offline-manifest.json')) {
+        return new Response(JSON.stringify(MANIFEST_V1), { status: 200 });
+      }
+      if (url === '/audio/el/words/gata.mp3') {
+        return new Response('offline', { status: 503 });
+      }
+      return new Response('ok', { status: 200 });
+    });
+
+    await expect(downloadOfflinePack(undefined, failingRefreshFetch)).rejects.toThrow('HTTP 503');
+    expect(mockCaches._stores.has(`${OFFLINE_CACHE_PREFIX}v1-abc`)).toBe(true);
+    expect(await verifyOfflineCacheIntact('v1-abc')).toBe(true);
+
+    // Also handles a manifest without a root '/' entry
+    const noRootManifest: OfflineManifest = {
+      version: 'v3-noroot',
+      builtAt: '2026-12-28T00:00:00.000Z',
+      totalBytes: 1000,
+      assets: ['/assets/only.js'],
+    };
+    const noRootState = await downloadOfflinePack(undefined, makeManifestFetch(noRootManifest));
+    expect(noRootState.assetCount).toBe(1);
+    expect(mockCaches._stores.get(`${OFFLINE_CACHE_PREFIX}v3-noroot`)?.has('/assets/only.js')).toBe(
+      true,
+    );
+  });
+
   it('ships Network-First SW fallback script that never caches /api or manifests', () => {
     const swScript = readFileSync(
       resolve(process.cwd(), 'public/offline-sw-fallback.js'),
