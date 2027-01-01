@@ -184,8 +184,11 @@ export async function downloadOfflinePack(
   const run = async (): Promise<OfflineModeState> => {
     const manifest = await fetchOfflineManifest(fetchImpl);
     const cacheName = `${OFFLINE_CACHE_PREFIX}${manifest.version}`;
+    const hadIntactCache = await verifyOfflineCacheIntact(manifest.version);
     const cache = await window.caches.open(cacheName);
-    const total = manifest.assets.length;
+    const hasRootAsset = manifest.assets.includes('/');
+    const nonRootAssets = manifest.assets.filter((asset) => asset !== '/');
+    const total = nonRootAssets.length + (hasRootAsset ? 1 : 0);
     let completed = 0;
     let cursor = 0;
 
@@ -193,12 +196,12 @@ export async function downloadOfflinePack(
 
     try {
       const workers = Array.from(
-        { length: Math.min(DOWNLOAD_CONCURRENCY, Math.max(1, total)) },
+        { length: Math.min(DOWNLOAD_CONCURRENCY, Math.max(1, nonRootAssets.length)) },
         async () => {
-          while (cursor < total) {
+          while (cursor < nonRootAssets.length) {
             const idx = cursor;
             cursor += 1;
-            const assetPath = manifest.assets[idx];
+            const assetPath = nonRootAssets[idx];
             if (!assetPath) continue;
             await fetchAndCacheAsset(cache, assetPath, fetchImpl);
             completed += 1;
@@ -213,9 +216,25 @@ export async function downloadOfflinePack(
       );
 
       await Promise.all(workers);
+
+      // Cache the app shell ('/') last as a commit marker so verifyOfflineCacheIntact()
+      // and the offline SW fallback never treat a partially downloaded pack as complete.
+      if (hasRootAsset) {
+        await fetchAndCacheAsset(cache, '/', fetchImpl);
+        completed += 1;
+        onProgress?.({
+          completed,
+          total,
+          percent: total > 0 ? Math.round((completed / total) * 100) : 100,
+          currentAsset: '/',
+        });
+      }
     } catch (err) {
-      // Remove incomplete partial cache so we never serve half-cached bundles
-      await window.caches.delete(cacheName).catch(() => {});
+      // Remove incomplete partial cache so we never serve half-cached bundles,
+      // but preserve an already-intact pack if a refresh fails (e.g. going offline mid-sync).
+      if (!hadIntactCache) {
+        await window.caches.delete(cacheName).catch(() => {});
+      }
       throw err;
     }
 
