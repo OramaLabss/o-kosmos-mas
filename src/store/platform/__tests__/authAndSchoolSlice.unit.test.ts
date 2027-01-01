@@ -28,39 +28,16 @@ const { FALLBACK_LEVELS, FALLBACK_FABLES, FALLBACK_WORDS, mocks } = vi.hoisted((
         error?: string;
       }>
     >(),
-    submitSchoolOnboardingRequest: vi.fn<
-      (input: unknown) => Promise<{ ok: boolean; request?: SchoolOnboardingRequest; error?: string }>
-    >(),
-    createCloudParentInvite: vi.fn<
-      (input: unknown) => Promise<{ ok: boolean; invite?: ParentInviteSummary; error?: string }>
-    >(),
-    createCloudSchool: vi.fn<
-      (input: unknown) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>
-    >(),
-    createCloudTeacherClassroom: vi.fn<
-      (input: unknown) => Promise<{ ok: boolean; classroom?: Classroom; error?: string }>
-    >(),
-    fetchSharedCatalog: vi.fn<
-      (band: string) => Promise<{
-        levels: CurriculumLevel[];
-        fables: AesopFable[];
-        vocabularyWords: VocabularyWord[];
-        wordCount: number;
-      } | null>
-    >(),
-    hydrateCloudAccountState: vi.fn<
-      (userId: string, classroomId: string | null) => Promise<HydratedCloudSnapshot | null>
-    >(),
-    joinCloudSchoolByCode: vi.fn<
-      (code: string) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>
-    >(),
+    submitSchoolOnboardingRequest: vi.fn<(input: unknown) => Promise<{ ok: boolean; request?: SchoolOnboardingRequest; error?: string }>>(),
+    createCloudParentInvite: vi.fn<(input: unknown) => Promise<{ ok: boolean; invite?: ParentInviteSummary; error?: string }>>(),
+    createCloudSchool: vi.fn<(input: unknown) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>>(),
+    createCloudTeacherClassroom: vi.fn<(input: unknown) => Promise<{ ok: boolean; classroom?: Classroom; error?: string }>>(),
+    fetchSharedCatalog: vi.fn<(band: string) => Promise<{ levels: CurriculumLevel[]; fables: AesopFable[]; vocabularyWords: VocabularyWord[]; wordCount: number } | null>>(),
+    hydrateCloudAccountState: vi.fn<(userId: string, classroomId: string | null) => Promise<HydratedCloudSnapshot | null>>(),
+    joinCloudSchoolByCode: vi.fn<(code: string) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>>(),
     signOutAccount: vi.fn<() => Promise<void>>(),
-    updateCloudSchoolBranding: vi.fn<
-      (input: unknown) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>
-    >(),
-    uploadSchoolLogoFile: vi.fn<
-      (userId: string, file: File) => Promise<{ ok: boolean; publicUrl?: string; error?: string }>
-    >(),
+    updateCloudSchoolBranding: vi.fn<(input: unknown) => Promise<{ ok: boolean; school?: SchoolSummary; error?: string }>>(),
+    uploadSchoolLogoFile: vi.fn<(userId: string, file: File) => Promise<{ ok: boolean; publicUrl?: string; error?: string }>>(),
     savePendingInvite: vi.fn<(code: string | null) => void>(),
     refreshWeeklyQuests: vi.fn<() => Promise<void>>(async () => {}),
     refreshParentPinStatus: vi.fn<() => Promise<void>>(async () => {}),
@@ -305,6 +282,32 @@ describe('createAuthAndSchoolSlice', () => {
 
     // setAuthSession(null) clears account state
     await store.getState().setAuthSession(null);
+    expect(store.getState().authUser).toBeNull();
+    expect(store.getState().accountRole).toBeNull();
+
+    // Concurrent setAuthSession calls coalesce into one hydration (prevents /auth/callback race)
+    mocks.hydrateCloudAccountState.mockClear();
+    let resolveCoalesced!: (v: HydratedCloudSnapshot | null) => void;
+    mocks.hydrateCloudAccountState.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveCoalesced = resolve; }),
+    );
+    const p1 = store.getState().setAuthSession(TEST_USER);
+    const p2 = store.getState().setAuthSession(TEST_USER);
+    resolveCoalesced(baseSnap);
+    await Promise.all([p1, p2]);
+    expect(mocks.hydrateCloudAccountState).toHaveBeenCalledTimes(1);
+    expect(store.getState().cloudFamilyId).toBe('fam-1');
+    expect(store.getState().cloudSyncing).toBe(false);
+
+    // Signing out while hydration is in flight discards the stale snapshot
+    let resolveStale!: (v: HydratedCloudSnapshot | null) => void;
+    mocks.hydrateCloudAccountState.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveStale = resolve; }),
+    );
+    const inFlight = store.getState().refreshCloudState();
+    await store.getState().setAuthSession(null);
+    resolveStale(baseSnap);
+    await inFlight;
     expect(store.getState().authUser).toBeNull();
     expect(store.getState().accountRole).toBeNull();
   });
